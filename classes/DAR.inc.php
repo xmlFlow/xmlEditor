@@ -52,17 +52,68 @@ class DAR {
 
 
 	public function createManuscript($manuscript, $context = null) {
+		$manuscriptXmlDom = new DOMDocument;
+		$manuscriptXmlDom->preserveWhiteSpace = false;
+		$manuscriptXmlDom->formatOutput = true;
+
+		// Try to load the manuscript XML
+		if (!$manuscriptXmlDom->loadXML($manuscript)) {
+			// If loading fails, create a new minimal document
+			$domImpl = new DOMImplementation();
+			$dtd = $domImpl->createDocumentType("article", "-//NLM//DTD JATS (Z39.96) Journal Archiving and Interchange DTD v1.2 20190208//EN", "JATS-archivearticle1.dtd");
+			$editableManuscriptDom = $domImpl->createDocument("", "", $dtd);
+			$editableManuscriptDom->encoding = 'UTF-8';
+			$editableManuscriptDom->article = $editableManuscriptDom->createElement('article');
+			$editableManuscriptDom->article->setAttributeNS(
+				"http://www.w3.org/2000/xmlns/",
+				"xmlns:xlink",
+				"http://www.w3.org/1999/xlink"
+			);
+			$editableManuscriptDom->article->setAttribute("article-type", "research-article");
+			$editableManuscriptDom->appendChild($editableManuscriptDom->article);
+			$this->createEmptyMetadata($editableManuscriptDom, $context);
+			return $editableManuscriptDom->saveXML();
+		}
+
+		$xpath = new DOMXpath($manuscriptXmlDom);
+
+		// Check if the article element exists and has all required content
+		$articleElement = $xpath->query("/article")->item(0);
+		if (!$articleElement) {
+			// No article element - create minimal document
+			$domImpl = new DOMImplementation();
+			$dtd = $domImpl->createDocumentType("article", "-//NLM//DTD JATS (Z39.96) Journal Archiving and Interchange DTD v1.2 20190208//EN", "JATS-archivearticle1.dtd");
+			$editableManuscriptDom = $domImpl->createDocument("", "", $dtd);
+			$editableManuscriptDom->encoding = 'UTF-8';
+			$editableManuscriptDom->article = $editableManuscriptDom->createElement('article');
+			$editableManuscriptDom->article->setAttributeNS(
+				"http://www.w3.org/2000/xmlns/",
+				"xmlns:xlink",
+				"http://www.w3.org/1999/xlink"
+			);
+			$editableManuscriptDom->article->setAttribute("article-type", "research-article");
+			$editableManuscriptDom->appendChild($editableManuscriptDom->article);
+			$this->createEmptyMetadata($editableManuscriptDom, $context);
+			return $editableManuscriptDom->saveXML();
+		}
+
+		// Check if the manuscript has substantial content (body or back sections)
+		$hasBody = $xpath->query("/article/body")->length > 0;
+		$hasBack = $xpath->query("/article/back")->length > 0;
+		$hasFrontContent = $xpath->query("/article/front/*")->length > 0;
+
+		// If the manuscript already has substantial content, return it as-is
+		// This prevents data loss when re-opening existing documents
+		if ($hasBody || $hasBack || $hasFrontContent) {
+			// Just ensure the document is properly formatted
+			return $manuscriptXmlDom->saveXML();
+		}
+
+		// Only create new structure if the document is truly empty
 		$domImpl = new DOMImplementation();
 		$dtd = $domImpl->createDocumentType("article", "-//NLM//DTD JATS (Z39.96) Journal Archiving and Interchange DTD v1.2 20190208//EN", "JATS-archivearticle1.dtd");
 		$editableManuscriptDom = $domImpl->createDocument("", "", $dtd);
 		$editableManuscriptDom->encoding = 'UTF-8';
-
-
-		$manuscriptXmlDom = new DOMDocument;
-		$manuscriptXmlDom->loadXML($manuscript);
-
-		$xpath = new DOMXpath($manuscriptXmlDom);
-
 
 		$editableManuscriptDom->article = $editableManuscriptDom->createElement('article');
 		foreach ($xpath->query('namespace::*', $manuscriptXmlDom->documentElement) as $node) {
@@ -71,38 +122,18 @@ class DAR {
 			if ($nodeName !== "xmlns:xlink") {
 				$editableManuscriptDom->article->setAttribute($nodeName, $nodeValue);
 			}
-
 		}
 		$editableManuscriptDom->article->setAttributeNS(
 			"http://www.w3.org/2000/xmlns/",
 			"xmlns:xlink",
 			"http://www.w3.org/1999/xlink"
 		);
-		$editableManuscriptDom->article->setAttribute("article-type", "research-article");
 
+		$editableManuscriptDom->article->setAttribute("article-type", "research-article");
 		$editableManuscriptDom->appendChild($editableManuscriptDom->article);
 
+		// Create empty metadata for truly empty documents
 		$this->createEmptyMetadata($editableManuscriptDom, $context);
-
-		$manuscriptBody = $xpath->query("/article/body");
-		foreach ($manuscriptBody as $content) {
-			$node = $editableManuscriptDom->importNode($content, true);
-			$editableManuscriptDom->documentElement->appendChild($node);
-		}
-
-		$refTypes = array("mixed-citation", "element-citation");
-		foreach ($refTypes as $ref) {
-			foreach ($xpath->query("/article/back/ref-list/ref/" . $ref . "") as $content) {
-				if (empty($content->getAttribute("publication-type"))) {
-					$content->setAttribute('publication-type', 'journal');
-				}
-			}
-		}
-		$manuscriptBack = $xpath->query("/article/back");
-		foreach ($manuscriptBack as $content) {
-			$node = $editableManuscriptDom->importNode($content, true);
-			$editableManuscriptDom->documentElement->appendChild($node);
-		}
 
 		return $editableManuscriptDom->saveXML();
 	}
@@ -227,7 +258,8 @@ class DAR {
 			// Journal ID
 			$journalPath = $context->getData('urlPath') ?: $context->getPath();
 			if ($journalPath) {
-				$journalId = $dom->createElement('journal-id', htmlspecialchars($journalPath));
+				$journalId = $dom->createElement('journal-id');
+				$journalId->appendChild($dom->createTextNode($journalPath));
 				$journalId->setAttribute('journal-id-type', 'ojs');
 				$dom->journalMeta->appendChild($journalId);
 			}
@@ -240,7 +272,8 @@ class DAR {
 			$primaryLocale = $context->getPrimaryLocale();
 			$journalName = $context->getName($primaryLocale);
 			if ($journalName) {
-				$journalTitle = $dom->createElement('journal-title', htmlspecialchars($journalName));
+				$journalTitle = $dom->createElement('journal-title');
+				$journalTitle->appendChild($dom->createTextNode($journalName));
 				$journalTitle->setAttribute('xml:lang', substr($primaryLocale, 0, 2));
 				$journalTitleGroup->appendChild($journalTitle);
 
@@ -251,7 +284,8 @@ class DAR {
 						if ($locale != $primaryLocale && !empty($title)) {
 							$transGroup = $dom->createElement('trans-title-group');
 							$transGroup->setAttribute('xml:lang', substr($locale, 0, 2));
-							$transTitle = $dom->createElement('trans-title', htmlspecialchars($title));
+							$transTitle = $dom->createElement('trans-title');
+							$transTitle->appendChild($dom->createTextNode($title));
 							$transGroup->appendChild($transTitle);
 							$journalTitleGroup->appendChild($transGroup);
 						}
@@ -262,7 +296,8 @@ class DAR {
 			// ISSN - print
 			$printIssn = $context->getSetting('printIssn');
 			if (!empty($printIssn)) {
-				$issnPrint = $dom->createElement('issn', htmlspecialchars($printIssn));
+				$issnPrint = $dom->createElement('issn');
+				$issnPrint->appendChild($dom->createTextNode($printIssn));
 				$issnPrint->setAttribute('pub-type', 'ppub');
 				$dom->journalMeta->appendChild($issnPrint);
 			}
@@ -270,7 +305,8 @@ class DAR {
 			// ISSN - online
 			$onlineIssn = $context->getSetting('onlineIssn');
 			if (!empty($onlineIssn)) {
-				$issnOnline = $dom->createElement('issn', htmlspecialchars($onlineIssn));
+				$issnOnline = $dom->createElement('issn');
+				$issnOnline->appendChild($dom->createTextNode($onlineIssn));
 				$issnOnline->setAttribute('pub-type', 'epub');
 				$dom->journalMeta->appendChild($issnOnline);
 			}
@@ -279,7 +315,8 @@ class DAR {
 			$publisherInstitution = $context->getSetting('publisherInstitution');
 			if (!empty($publisherInstitution)) {
 				$publisher = $dom->createElement('publisher');
-				$publisherName = $dom->createElement('publisher-name', htmlspecialchars($publisherInstitution));
+				$publisherName = $dom->createElement('publisher-name');
+				$publisherName->appendChild($dom->createTextNode($publisherInstitution));
 				$publisher->appendChild($publisherName);
 				$dom->journalMeta->appendChild($publisher);
 			}
