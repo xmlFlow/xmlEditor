@@ -206,7 +206,8 @@ class XmlEditorHandler extends Handler {
 
 					$newSubmissionFile = DAORegistry::getDao('SubmissionFileDAO')->newDataObject();
 					$newSubmissionFile->setData('fileId', $fileId);
-					$newSubmissionFile->setData('name', array_fill_keys(array_keys($formLocales), $media["fileName"]));
+					$mediaFileName = !empty($media["fileName"]) ? $media["fileName"] : 'media_' . date('YmdHis') . '.' . $extension;
+					$newSubmissionFile->setData('name', array_fill_keys(array_keys($formLocales), $mediaFileName));
 					$newSubmissionFile->setData('submissionId', $submission->getData('id'));
 					$newSubmissionFile->setData('uploaderUserId', $request->getUser()->getId());
 					$newSubmissionFile->setData('assocType', ASSOC_TYPE_SUBMISSION_FILE);
@@ -225,7 +226,65 @@ class XmlEditorHandler extends Handler {
 
 				return new JSONMessage(true);
 			}
-		} else {
+		}
+
+		// POST: Handle post requests (similar to PUT for media upload)
+		elseif ($_SERVER["REQUEST_METHOD"] === "POST") {
+			$postData = file_get_contents('php://input');
+
+			if (!empty($postData)) {
+				$submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
+				$postDataJson = json_decode($postData);
+				// Check both archive.resources (new format) and resources (legacy format)
+				$resources = (isset($postDataJson->archive) && isset($postDataJson->archive->resources))
+					? (array)$postDataJson->archive->resources
+					: ((isset($postDataJson->resources)) ? (array)$postDataJson->resources : []);
+				$media = isset($postDataJson->media) ? (array)$postDataJson->media : [];
+
+				// Upload media file
+				if (!empty($media) && array_key_exists("data", $media)) {
+					import('lib.pkp.classes.file.FileManager');
+					$fileManager = new FileManager();
+					$extension = $fileManager->parseFileExtension($media["fileName"]);
+
+					$genreId = $this->_getGenreId($request, $extension);
+					if (!$genreId) {
+						return new JSONMessage(false);
+					}
+
+					$mediaBlob = base64_decode(preg_replace('#^data:\w+/\w+;base64,#i', '', $media["data"]));
+					$tempMediaFile = tempnam(sys_get_temp_dir(), 'xmleditor');
+					file_put_contents($tempMediaFile, $mediaBlob);
+
+					$submissionDir = Services::get('submissionFile')->getSubmissionDir($context->getData('id'), $submission->getData('id'));
+					$fileId = Services::get('file')->add($tempMediaFile, $submissionDir . '/' . uniqid() . '.' . $extension);
+					unlink($tempMediaFile);
+
+					$newSubmissionFile = DAORegistry::getDao('SubmissionFileDAO')->newDataObject();
+					$newSubmissionFile->setData('fileId', $fileId);
+					$mediaFileName = !empty($media["fileName"]) ? $media["fileName"] : 'media_' . date('YmdHis') . '.' . $extension;
+					$newSubmissionFile->setData('name', array_fill_keys(array_keys($formLocales), $mediaFileName));
+					$newSubmissionFile->setData('submissionId', $submission->getData('id'));
+					$newSubmissionFile->setData('uploaderUserId', $request->getUser()->getId());
+					$newSubmissionFile->setData('assocType', ASSOC_TYPE_SUBMISSION_FILE);
+					$newSubmissionFile->setData('assocId', $submissionFile->getData('id'));
+					$newSubmissionFile->setData('genreId', $this->_getGenreId($request, $extension));
+					$newSubmissionFile->setData('fileStage', SUBMISSION_FILE_DEPENDENT);
+
+					Services::get('submissionFile')->add($newSubmissionFile, $request);
+				}
+				// Save manuscript XML
+				elseif (!empty($resources) && isset($resources[DAR_MANUSCRIPT_FILE]) && is_object($resources[DAR_MANUSCRIPT_FILE])) {
+					$this->updateManuscriptFile($request, $resources, $submission, $submissionFile);
+				} else {
+					return new JSONMessage(false);
+				}
+
+				return new JSONMessage(true);
+			}
+		}
+
+		else {
 			return new JSONMessage(false);
 		}
 	}
@@ -239,40 +298,52 @@ class XmlEditorHandler extends Handler {
 	 * @return SubmissionFile
 	 */
 	protected function updateManuscriptFile($request, $resources, $submission, $submissionFile) {
-		$modifiedDocument = new DOMDocument('1.0', 'utf-8');
 		$modifiedData = $resources[DAR_MANUSCRIPT_FILE]->data;
 		$context = $request->getContext();
 
-		// Write metadata back from original file
-		$modifiedDocument->loadXML($modifiedData);
-		$xpath = new DOMXpath($modifiedDocument);
+		// Data loss prevention: Compare sizes to detect if editor is stripping content
+		$originalContent = Services::get('file')->fs->read($submissionFile->getData('path'));
+		$originalSize = strlen($originalContent);
+		$modifiedSize = strlen($modifiedData);
 
-		$manuscriptXml = Services::get('file')->fs->read($submissionFile->getData('path'));
-		$origDocument = new DOMDocument('1.0', 'utf-8');
-		$origDocument->loadXML($manuscriptXml);
+		// Check if there's significant data loss (more than 50% reduction)
+		if ($modifiedSize > 0 && $originalSize > 0) {
+			$sizeRatio = $modifiedSize / $originalSize;
 
-		// Replace body section
-		$body = $origDocument->documentElement->getElementsByTagName('body')->item(0);
-		$origDocument->documentElement->removeChild($body);
+			// If the modified content is less than 50% of the original, check for actual content
+			if ($sizeRatio < 0.5) {
+				// Parse both XMLs to check if body/back sections are missing
+				$originalDom = new DOMDocument();
+				$modifiedDom = new DOMDocument();
 
-		$manuscriptBody = $xpath->query("//article/body");
-		foreach ($manuscriptBody as $content) {
-			$node = $origDocument->importNode($content, true);
-			$origDocument->documentElement->appendChild($node);
+				$originalDom->loadXML($originalContent);
+				$modifiedDom->loadXML($modifiedData);
+
+				$originalXpath = new DOMXPath($originalDom);
+				$modifiedXpath = new DOMXPath($modifiedDom);
+
+				$originalHasBody = $originalXpath->query('/article/body')->length > 0;
+				$modifiedHasBody = $modifiedXpath->query('/article/body')->length > 0;
+
+				$originalHasBack = $originalXpath->query('/article/back')->length > 0;
+				$modifiedHasBack = $modifiedXpath->query('/article/back')->length > 0;
+
+				// If the original had body/back but the modified doesn't, reject the update
+				if (($originalHasBody && !$modifiedHasBody) || ($originalHasBack && !$modifiedHasBack)) {
+					error_log("XML Editor: Prevented data loss in submission {$submission->getData('id')}. " .
+						"Original size: {$originalSize} bytes, Modified size: {$modifiedSize} bytes. " .
+						"Original had body: " . ($originalHasBody ? 'yes' : 'no') . ", " .
+						"Modified has body: " . ($modifiedHasBody ? 'yes' : 'no'));
+
+					// Return the original file ID without making changes
+					return $submissionFile->getData('fileId');
+				}
+			}
 		}
 
-		// Replace back section
-		$back = $origDocument->documentElement->getElementsByTagName('back')->item(0);
-		$origDocument->documentElement->removeChild($back);
-
-		$manuscriptBack = $xpath->query("//article/back");
-		foreach ($manuscriptBack as $content) {
-			$node = $origDocument->importNode($content, true);
-			$origDocument->documentElement->appendChild($node);
-		}
-
+		// Write the modified data directly to a temporary file
 		$tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
-		file_put_contents($tmpfname, $origDocument->saveXML());
+		file_put_contents($tmpfname, $modifiedData);
 
 		import('lib.pkp.classes.file.FileManager');
 		$fileManager = new FileManager();
@@ -412,8 +483,16 @@ class XmlEditorHandler extends Handler {
 
 			// Create new file name (replace .docx with .xml)
 			$newName = [];
-			foreach ($submissionFile->getData('name') as $localeKey => $name) {
-				$newName[$localeKey] = pathinfo($name, PATHINFO_FILENAME) . '.xml';
+			$existingNames = $submissionFile->getData('name');
+			if (!empty($existingNames)) {
+				foreach ($existingNames as $localeKey => $name) {
+					$newName[$localeKey] = pathinfo($name, PATHINFO_FILENAME) . '.xml';
+				}
+			} else {
+				// Fallback: create a default name if none exists
+				$formLocales = PKPLocale::getSupportedFormLocales();
+				$defaultName = 'manuscript_' . date('YmdHis') . '.xml';
+				$newName = array_fill_keys(array_keys($formLocales), $defaultName);
 			}
 
 			// Create new submission file object
@@ -492,6 +571,7 @@ class XmlEditorHandler extends Handler {
 		);
 
 		// Create dependent file
+		$imageName = !empty($originalName) ? basename($originalName) : 'image_' . date('YmdHis') . '.' . $fileManager->parseFileExtension($originalName);
 		$newSupplementaryFile = $submissionFileDao->newDataObject();
 		$newSupplementaryFile->setAllData([
 			'fileId' => $newFileId,
@@ -500,7 +580,7 @@ class XmlEditorHandler extends Handler {
 			'fileStage' => SUBMISSION_FILE_DEPENDENT,
 			'submissionId' => $submission->getId(),
 			'genreId' => $supplGenreId,
-			'name' => array_fill_keys(array_keys($newSubmissionFile->getData('name')), basename($originalName))
+			'name' => array_fill_keys(array_keys($newSubmissionFile->getData('name')), $imageName)
 		]);
 
 		Services::get('submissionFile')->add($newSupplementaryFile, $request);
@@ -643,9 +723,17 @@ class XmlEditorHandler extends Handler {
 
 			// Create new file name
 			$newName = [];
-			foreach ($submissionFile->getData('name') as $localeKey => $name) {
-				$baseName = pathinfo($name, PATHINFO_FILENAME);
-				$newName[$localeKey] = $baseName . '_jats_converted.xml';
+			$existingNames = $submissionFile->getData('name');
+			if (!empty($existingNames)) {
+				foreach ($existingNames as $localeKey => $name) {
+					$baseName = pathinfo($name, PATHINFO_FILENAME);
+					$newName[$localeKey] = $baseName . '_jats_converted.xml';
+				}
+			} else {
+				// Fallback: create a default name if none exists
+				$formLocales = PKPLocale::getSupportedFormLocales();
+				$defaultName = 'manuscript_jats_converted_' . date('YmdHis') . '.xml';
+				$newName = array_fill_keys(array_keys($formLocales), $defaultName);
 			}
 
 			// Create new submission file object
@@ -666,7 +754,12 @@ class XmlEditorHandler extends Handler {
 			$newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
 
 			// Create and save log file
-			$logFileName = pathinfo($submissionFile->getLocalizedData('name'), PATHINFO_FILENAME) . '_conversion_log.txt';
+			$originalFileName = $submissionFile->getLocalizedData('name');
+			if (!empty($originalFileName)) {
+				$logFileName = pathinfo($originalFileName, PATHINFO_FILENAME) . '_conversion_log.txt';
+			} else {
+				$logFileName = 'jats_conversion_log_' . date('YmdHis') . '.txt';
+			}
 			$logContent = implode("\n", $logMessages);
 			$tmpLogFile = tempnam(sys_get_temp_dir(), 'jats_log_');
 			file_put_contents($tmpLogFile, $logContent);
