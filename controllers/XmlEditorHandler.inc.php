@@ -14,6 +14,7 @@
  */
 
 import('classes.handler.Handler');
+import('classes.notification.NotificationManager');
 require_once __DIR__ . "/../lib/docxToJats/vendor/autoload.php";
 require_once __DIR__ . "/../lib/jatsConverter/vendor/autoload.php";
 use docx2jats\DOCXArchive;
@@ -788,11 +789,16 @@ class XmlEditorHandler extends Handler {
 			unlink($tmpOutputFile);
 			unlink($tmpLogFile);
 
-			return new JSONMessage(true, [
-				'submissionId' => $submissionId,
-				'fileId' => $newSubmissionFile->getData('fileId'),
-				'fileStage' => $newSubmissionFile->getData('fileStage'),
-			]);
+			// Create notification for user
+			$notificationMgr = new NotificationManager();
+			$notificationMgr->createTrivialNotification(
+				$request->getUser()->getId(),
+				NOTIFICATION_TYPE_SUCCESS,
+				['contents' => __('plugins.generic.xmlEditor.jatsConversion.success')]
+			);
+
+			// Return success response
+			return new JSONMessage(true);
 
 		} catch (Exception $e) {
 			error_log('JATS Converter error: ' . $e->getMessage());
@@ -882,11 +888,14 @@ class XmlEditorHandler extends Handler {
 				// Call the conversion with metadata
 				$result = $this->convertJatsToJatsWithMetadata($args, $request, $formData);
 
-				// If successful, close modal and redirect to refresh the page
+				// If successful, redirect to refresh the page
 				if ($result->getStatus()) {
-					$router = $request->getRouter();
-					$dispatcher = $router->getDispatcher();
-					return $result->setEvent('dataChanged');
+					return $request->redirectUrlJson($request->getDispatcher()->url($request, ROUTE_PAGE, null, 'workflow', 'access', null,
+						array(
+							'submissionId' => $request->getUserVar('submissionId'),
+							'stageId' => $request->getUserVar('stageId')
+						)
+					));
 				}
 
 				return $result;
@@ -967,6 +976,7 @@ class XmlEditorHandler extends Handler {
 				$logMessages[] = "- Update Journal Metadata: " . ($metadataOptions['updateJournalMeta'] ? 'Yes' : 'No');
 				$logMessages[] = "- Update Issue Metadata: " . ($metadataOptions['updateIssueMeta'] ? 'Yes' : 'No');
 				$logMessages[] = "- Update Article Metadata: " . ($metadataOptions['updateArticleMeta'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Article Title: " . ($metadataOptions['updateTitle'] ? 'Yes' : 'No');
 				$logMessages[] = "- Update Authors & Affiliations: " . ($metadataOptions['updateAuthors'] ? 'Yes' : 'No');
 				$logMessages[] = "- Update Abstract: " . ($metadataOptions['updateAbstract'] ? 'Yes' : 'No');
 				$logMessages[] = "- Update Keywords: " . ($metadataOptions['updateKeywords'] ? 'Yes' : 'No');
@@ -1110,6 +1120,21 @@ class XmlEditorHandler extends Handler {
 				// Add article metadata
 				if (!empty($metadataOptions['updateArticleMeta'])) {
 					$logMessages[] = "Processing article metadata...";
+
+					// Article title and subtitle
+					if (!empty($metadataOptions['updateTitle'])) {
+						$title = $publication->getLocalizedData('title');
+						$subtitle = $publication->getLocalizedData('subtitle');
+						$logMessages[] = "Adding article title" . ($subtitle ? " and subtitle" : "") . "...";
+						try {
+							JATSMetadata::addArticleTitle($jatsDocument, $publication);
+							$logMessages[] = "✓ Article title added";
+							error_log("SUCCESS: Article title added");
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding article title: " . $e->getMessage();
+							error_log("ERROR adding article title: " . $e->getMessage());
+						}
+					}
 
 					// Authors and affiliations
 					if (!empty($metadataOptions['updateAuthors'])) {
@@ -1359,11 +1384,16 @@ class XmlEditorHandler extends Handler {
 			unlink($tmpOutputFile);
 			unlink($tmpLogFile);
 
-			return new JSONMessage(true, [
-				'submissionId' => $submissionId,
-				'fileId' => $newSubmissionFile->getData('fileId'),
-				'fileStage' => $newSubmissionFile->getData('fileStage'),
-			]);
+			// Create notification for user
+			$notificationMgr = new NotificationManager();
+			$notificationMgr->createTrivialNotification(
+				$request->getUser()->getId(),
+				NOTIFICATION_TYPE_SUCCESS,
+				['contents' => __('plugins.generic.xmlEditor.jatsConversion.success')]
+			);
+
+			// Return success response
+			return new JSONMessage(true);
 
 		} catch (Exception $e) {
 			error_log('JATS Converter error: ' . $e->getMessage());

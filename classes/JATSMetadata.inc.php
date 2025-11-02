@@ -47,6 +47,15 @@ class JATSMetadata extends \DOMDocument
 			$journalTitleGroup = $document->createElement('journal-title-group');
 			$journalTitle = $document->createElement('journal-title', htmlspecialchars($context->getLocalizedName()));
 			$journalTitleGroup->appendChild($journalTitle);
+
+			// Add journal abbreviation
+			$abbrev = $context->getLocalizedSetting('abbreviation');
+			if ($abbrev) {
+				$abbrevJournalTitle = $document->createElement('abbrev-journal-title', htmlspecialchars($abbrev));
+				$abbrevJournalTitle->setAttribute('abbrev-type', 'publisher');
+				$journalTitleGroup->appendChild($abbrevJournalTitle);
+			}
+
 			$journalMeta->appendChild($journalTitleGroup);
 
 			// Add ISSN (online)
@@ -68,6 +77,14 @@ class JATSMetadata extends \DOMDocument
 			$publisherName = $document->createElement('publisher-name',
 				htmlspecialchars($context->getData('publisherInstitution') ?: 'Unknown Publisher'));
 			$publisher->appendChild($publisherName);
+
+			// Add publisher location (city, country)
+			$publisherLocation = $context->getData('location');
+			if ($publisherLocation) {
+				$publisherLoc = $document->createElement('publisher-loc', htmlspecialchars($publisherLocation));
+				$publisher->appendChild($publisherLoc);
+			}
+
 			$journalMeta->appendChild($publisher);
 
 			// Insert journal-meta before article-meta
@@ -331,6 +348,50 @@ class JATSMetadata extends \DOMDocument
 	}
 
 	/**
+	 * Add article title and subtitle
+	 * @param DOMDocument $document
+	 * @param $publication Publication
+	 * @return void
+	 */
+	public static function addArticleTitle(DOMDocument $document, $publication): void
+	{
+		$xpath = new DOMXpath($document);
+		$articleMeta = $xpath->query("//article/front/article-meta");
+		if ($articleMeta->length == 0) return;
+
+		// Remove existing title-group
+		$existingTitleGroups = $xpath->query("//article/front/article-meta/title-group");
+		foreach ($existingTitleGroups as $group) {
+			$group->parentNode->removeChild($group);
+		}
+
+		// Create title-group
+		$titleGroup = $document->createElement('title-group');
+
+		// Add article title
+		$title = $publication->getLocalizedData('title');
+		if ($title) {
+			$articleTitle = $document->createElement('article-title', htmlspecialchars(strip_tags($title)));
+			$titleGroup->appendChild($articleTitle);
+		}
+
+		// Add subtitle if available
+		$subtitle = $publication->getLocalizedData('subtitle');
+		if ($subtitle) {
+			$articleSubtitle = $document->createElement('subtitle', htmlspecialchars(strip_tags($subtitle)));
+			$titleGroup->appendChild($articleSubtitle);
+		}
+
+		// Insert title-group at the beginning of article-meta
+		$articleMetaNode = $articleMeta->item(0);
+		if ($articleMetaNode->firstChild) {
+			$articleMetaNode->insertBefore($titleGroup, $articleMetaNode->firstChild);
+		} else {
+			$articleMetaNode->appendChild($titleGroup);
+		}
+	}
+
+	/**
 	 * Add authors and contributors with affiliations
 	 * @param DOMDocument $document
 	 * @param $publication Publication
@@ -362,6 +423,7 @@ class JATSMetadata extends \DOMDocument
 		$contribGroup = $document->createElement('contrib-group');
 
 		// Track affiliations to avoid duplicates
+		// Store as array of [affiliation => [text, country]]
 		$affiliations = [];
 		$affCounter = 1;
 
@@ -380,13 +442,15 @@ class JATSMetadata extends \DOMDocument
 			// Add name
 			$name = $document->createElement('name');
 
-			if ($author->getFamilyName()) {
-				$surname = $document->createElement('surname', htmlspecialchars($author->getFamilyName()));
+			$familyName = $author->getLocalizedFamilyName();
+			if ($familyName) {
+				$surname = $document->createElement('surname', htmlspecialchars($familyName));
 				$name->appendChild($surname);
 			}
 
-			if ($author->getGivenName()) {
-				$givenNames = $document->createElement('given-names', htmlspecialchars($author->getGivenName()));
+			$givenName = $author->getLocalizedGivenName();
+			if ($givenName) {
+				$givenNames = $document->createElement('given-names', htmlspecialchars($givenName));
 				$name->appendChild($givenNames);
 			}
 
@@ -401,12 +465,24 @@ class JATSMetadata extends \DOMDocument
 
 			// Add affiliation reference
 			$affiliation = $author->getLocalizedAffiliation();
+			$country = $author->getCountryLocalized();
+
 			if ($affiliation) {
-				// Check if this affiliation already exists
-				$affKey = array_search($affiliation, $affiliations);
-				if ($affKey === false) {
+				// Create unique key for affiliation+country combination
+				$affKey = null;
+				foreach ($affiliations as $id => $affData) {
+					if ($affData['text'] === $affiliation && $affData['country'] === $country) {
+						$affKey = $id;
+						break;
+					}
+				}
+
+				if ($affKey === null) {
 					// New affiliation
-					$affiliations[$affCounter] = $affiliation;
+					$affiliations[$affCounter] = [
+						'text' => $affiliation,
+						'country' => $country
+					];
 					$affKey = $affCounter;
 					$affCounter++;
 				}
@@ -441,16 +517,23 @@ class JATSMetadata extends \DOMDocument
 			$articleMeta->item(0)->appendChild($contribGroup);
 		}
 
-		// Add affiliation elements
-		foreach ($affiliations as $affId => $affiliation) {
+		// Add affiliation elements with structured data
+		foreach ($affiliations as $affId => $affData) {
 			$affElement = $document->createElement('aff');
 			$affElement->setAttribute('id', 'aff' . $affId);
 
 			$label = $document->createElement('label', $affId);
 			$affElement->appendChild($label);
 
-			$affText = $document->createTextNode(htmlspecialchars($affiliation));
-			$affElement->appendChild($affText);
+			// Add institution element with affiliation text
+			$institution = $document->createElement('institution', htmlspecialchars($affData['text']));
+			$affElement->appendChild($institution);
+
+			// Add country if available
+			if (!empty($affData['country'])) {
+				$countryElement = $document->createElement('country', htmlspecialchars($affData['country']));
+				$affElement->appendChild($countryElement);
+			}
 
 			$articleMeta->item(0)->appendChild($affElement);
 		}
