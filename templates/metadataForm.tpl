@@ -30,6 +30,7 @@
 
 	{fbvFormSection title="plugins.generic.xmlEditor.metadataForm.articleMetadataOptions" list="true"}
 		<p class="description">{translate key="plugins.generic.xmlEditor.metadataForm.articleMetadataOptionsDescription"}</p>
+		{fbvElement type="checkbox" id="updateTitle" name="updateTitle" checked=true label="plugins.generic.xmlEditor.metadataForm.articleTitle"}
 		{fbvElement type="checkbox" id="updateAuthors" name="updateAuthors" checked=true label="plugins.generic.xmlEditor.metadataForm.authorsAffiliations"}
 		{fbvElement type="checkbox" id="updateAbstract" name="updateAbstract" checked=true label="plugins.generic.xmlEditor.metadataForm.abstract"}
 		{fbvElement type="checkbox" id="updateKeywords" name="updateKeywords" checked=true label="plugins.generic.xmlEditor.metadataForm.keywords"}

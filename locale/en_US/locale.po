@@ -116,6 +116,9 @@ msgstr "Article Metadata Options"
 msgid "plugins.generic.xmlEditor.metadataForm.articleMetadataOptionsDescription"
 msgstr "Select specific article metadata fields to update."
 
+msgid "plugins.generic.xmlEditor.metadataForm.articleTitle"
+msgstr "Article Title & Subtitle"
+
 msgid "plugins.generic.xmlEditor.metadataForm.authorsAffiliations"
 msgstr "Authors & Affiliations (contrib-group)"
 
