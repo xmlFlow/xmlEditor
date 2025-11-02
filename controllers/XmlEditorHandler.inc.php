@@ -37,7 +37,7 @@ class XmlEditorHandler extends Handler {
 		$this->_plugin = PluginRegistry::getPlugin('generic', XMLEDITOR_PLUGIN_NAME);
 		$this->addRoleAssignment(
 			array(ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_REVIEWER, ROLE_ID_AUTHOR),
-			array('editor', 'json', 'media', 'convertWordToXml', 'convertJatsToJats')
+			array('editor', 'json', 'media', 'convertWordToXml', 'convertJatsToJats', 'metadataForm', 'convertJatsToJatsWithMetadata')
 		);
 	}
 
@@ -731,6 +731,577 @@ class XmlEditorHandler extends Handler {
 				}
 			} else {
 				// Fallback: create a default name if none exists
+				$formLocales = PKPLocale::getSupportedFormLocales();
+				$defaultName = 'manuscript_jats_converted_' . date('YmdHis') . '.xml';
+				$newName = array_fill_keys(array_keys($formLocales), $defaultName);
+			}
+
+			// Create new submission file object
+			$submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+			$newSubmissionFile = $submissionFileDao->newDataObject();
+			$newSubmissionFile->setAllData([
+				'fileId' => $newFileId,
+				'assocType' => $submissionFile->getData('assocType'),
+				'assocId' => $submissionFile->getData('assocId'),
+				'fileStage' => $submissionFile->getData('fileStage'),
+				'mimetype' => 'application/xml',
+				'locale' => $submissionFile->getData('locale'),
+				'genreId' => $submissionFile->getData('genreId'),
+				'name' => $newName,
+				'submissionId' => $submissionId,
+			]);
+
+			$newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
+
+			// Create and save log file
+			$originalFileName = $submissionFile->getLocalizedData('name');
+			if (!empty($originalFileName)) {
+				$logFileName = pathinfo($originalFileName, PATHINFO_FILENAME) . '_conversion_log.txt';
+			} else {
+				$logFileName = 'jats_conversion_log_' . date('YmdHis') . '.txt';
+			}
+			$logContent = implode("\n", $logMessages);
+			$tmpLogFile = tempnam(sys_get_temp_dir(), 'jats_log_');
+			file_put_contents($tmpLogFile, $logContent);
+
+			$logFileId = Services::get('file')->add(
+				$tmpLogFile,
+				$submissionDir . DIRECTORY_SEPARATOR . uniqid() . '_log.txt'
+			);
+
+			// Create log file as dependent file
+			$logSubmissionFile = $submissionFileDao->newDataObject();
+			$logSubmissionFile->setAllData([
+				'fileId' => $logFileId,
+				'assocId' => $newSubmissionFile->getId(),
+				'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+				'fileStage' => SUBMISSION_FILE_DEPENDENT,
+				'submissionId' => $submissionId,
+				'genreId' => $submissionFile->getData('genreId'),
+				'name' => array_fill_keys(array_keys($newName), $logFileName)
+			]);
+
+			Services::get('submissionFile')->add($logSubmissionFile, $request);
+
+			// Clean up temporary files
+			unlink($tmpInputFile);
+			unlink($tmpOutputFile);
+			unlink($tmpLogFile);
+
+			return new JSONMessage(true, [
+				'submissionId' => $submissionId,
+				'fileId' => $newSubmissionFile->getData('fileId'),
+				'fileStage' => $newSubmissionFile->getData('fileStage'),
+			]);
+
+		} catch (Exception $e) {
+			error_log('JATS Converter error: ' . $e->getMessage());
+
+			// Save error log even on failure
+			if (isset($logMessages) && isset($submissionDir)) {
+				$logMessages[] = "\n✗ FATAL ERROR: " . $e->getMessage();
+				$logMessages[] = "\nStack trace:";
+				$logMessages[] = $e->getTraceAsString();
+
+				$logFileName = 'jats_conversion_error_log.txt';
+				$logContent = implode("\n", $logMessages);
+				$tmpLogFile = tempnam(sys_get_temp_dir(), 'jats_error_log_');
+				file_put_contents($tmpLogFile, $logContent);
+
+				try {
+					Services::get('file')->add(
+						$tmpLogFile,
+						$submissionDir . DIRECTORY_SEPARATOR . uniqid() . '_error_log.txt'
+					);
+				} catch (Exception $logException) {
+					// Ignore log save errors
+				}
+				unlink($tmpLogFile);
+			}
+
+			// Clean up temporary files if they exist
+			if (isset($tmpInputFile) && file_exists($tmpInputFile)) {
+				unlink($tmpInputFile);
+			}
+			if (isset($tmpOutputFile) && file_exists($tmpOutputFile)) {
+				unlink($tmpOutputFile);
+			}
+
+			return new JSONMessage(false, __('plugins.generic.xmlEditor.jatsConversion.error'));
+		}
+	}
+
+	/**
+	 * Display metadata form for JATS conversion
+	 * @param $args array
+	 * @param $request PKPRequest
+	 * @return string
+	 */
+	public function metadataForm($args, $request) {
+		$submissionFileId = (int)$request->getUserVar('submissionFileId');
+		$submissionId = (int)$request->getUserVar('submissionId');
+		$stageId = (int)$request->getUserVar('stageId');
+
+		$submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
+		$submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+		if (!$submissionFile) {
+			return new JSONMessage(false, __('plugins.generic.xmlEditor.file.notFound'));
+		}
+
+		// Load the metadata form
+		import('plugins.generic.xmlEditor.classes.MetadataForm');
+		$form = new MetadataForm($request, $this->_plugin, $submission, $submissionFileId, $stageId);
+
+		if ($request->getUserVar('save')) {
+			error_log("=== FORM SUBMISSION DETECTED ===");
+			error_log("Raw POST data: " . print_r($_POST, true));
+
+			$form->readInputData();
+
+			// Debug what form data was read
+			error_log("Form data after readInputData:");
+			error_log("  updateJournalMeta: " . ($form->getData('updateJournalMeta') ?: 'NOT SET'));
+			error_log("  updateIssueMeta: " . ($form->getData('updateIssueMeta') ?: 'NOT SET'));
+			error_log("  updateArticleMeta: " . ($form->getData('updateArticleMeta') ?: 'NOT SET'));
+			error_log("  updatePubDate: " . ($form->getData('updatePubDate') ?: 'NOT SET'));
+			error_log("  firstPage: " . ($form->getData('firstPage') ?: 'NOT SET'));
+			error_log("  datePublished: " . ($form->getData('datePublished') ?: 'NOT SET'));
+
+			if ($form->validate()) {
+				$formData = $form->execute();
+
+				// Log the form data for debugging
+				error_log("=== Metadata form data returned by execute(): ===");
+				error_log(print_r($formData, true));
+
+				if (empty($formData)) {
+					error_log("WARNING: formData is empty!");
+				}
+
+				// Call the conversion with metadata
+				$result = $this->convertJatsToJatsWithMetadata($args, $request, $formData);
+
+				// If successful, close modal and redirect to refresh the page
+				if ($result->getStatus()) {
+					$router = $request->getRouter();
+					$dispatcher = $router->getDispatcher();
+					return $result->setEvent('dataChanged');
+				}
+
+				return $result;
+			} else {
+				error_log("ERROR: Form validation failed!");
+			}
+		} else {
+			$form->initData();
+		}
+
+		return new JSONMessage(true, $form->fetch($request));
+	}
+
+	/**
+	 * Convert JATS XML to JATS XML with metadata population
+	 * @param $args array
+	 * @param $request PKPRequest
+	 * @param $metadataOptions array|null
+	 * @return JSONMessage
+	 */
+	public function convertJatsToJatsWithMetadata($args, $request, $metadataOptions = null) {
+		$submissionFileId = (int)$request->getUserVar('submissionFileId');
+		$submissionId = (int)$request->getUserVar('submissionId');
+		$stageId = (int)$request->getUserVar('stageId');
+
+		$submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+		if (!$submissionFile) {
+			return new JSONMessage(false, __('plugins.generic.xmlEditor.jatsConversion.error'));
+		}
+
+		$submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
+		$context = $request->getContext();
+		$publication = $submission->getCurrentPublication();
+
+		// Verify file is an XML file
+		$mimeType = $submissionFile->getData('mimetype');
+		if (!in_array(strtolower($mimeType), ['text/xml', 'application/xml'])) {
+			return new JSONMessage(false, __('plugins.generic.xmlEditor.jatsConversion.error'));
+		}
+
+		// Get plugin settings
+		$plugin = $this->getPlugin();
+		$reorderReferences = (bool)$plugin->getSetting($context->getId(), 'reorderReferences');
+		$splitReferences = (bool)$plugin->getSetting($context->getId(), 'splitReferences');
+		$processBrackets = (bool)$plugin->getSetting($context->getId(), 'processBrackets');
+		$referenceCheck = (bool)$plugin->getSetting($context->getId(), 'referenceCheck');
+		$detailed = (bool)$plugin->getSetting($context->getId(), 'detailed');
+
+		try {
+			// Get file path
+			import('lib.pkp.classes.file.PrivateFileManager');
+			$fileManager = new PrivateFileManager();
+			$filePath = $fileManager->getBasePath() . '/' . $submissionFile->getData('path');
+
+			// Create temporary input file
+			$tmpInputFile = tempnam(sys_get_temp_dir(), 'jats_input_');
+			copy($filePath, $tmpInputFile);
+
+			// Create temporary output file
+			$tmpOutputFile = tempnam(sys_get_temp_dir(), 'jats_output_');
+
+			// Initialize log collection
+			$logMessages = [];
+			$logMessages[] = "JATS XML Conversion with Metadata Log";
+			$logMessages[] = "Date: " . date('Y-m-d H:i:s');
+			$logMessages[] = "Submission ID: " . $submissionId;
+			$logMessages[] = "Original File: " . $submissionFile->getLocalizedData('name');
+			$logMessages[] = "\nConversion Settings:";
+			$logMessages[] = "- Reorder References: " . ($reorderReferences ? 'Yes' : 'No');
+			$logMessages[] = "- Split References: " . ($splitReferences ? 'Yes' : 'No');
+			$logMessages[] = "- Process Brackets: " . ($processBrackets ? 'Yes' : 'No');
+			$logMessages[] = "- Reference Check: " . ($referenceCheck ? 'Yes' : 'No');
+			$logMessages[] = "- Detailed Output: " . ($detailed ? 'Yes' : 'No');
+
+			if ($metadataOptions) {
+				$logMessages[] = "\nMetadata Update Settings:";
+				$logMessages[] = "- Update Journal Metadata: " . ($metadataOptions['updateJournalMeta'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Issue Metadata: " . ($metadataOptions['updateIssueMeta'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Article Metadata: " . ($metadataOptions['updateArticleMeta'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Authors & Affiliations: " . ($metadataOptions['updateAuthors'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Abstract: " . ($metadataOptions['updateAbstract'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Keywords: " . ($metadataOptions['updateKeywords'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Categories: " . ($metadataOptions['updateCategories'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Publication Date: " . ($metadataOptions['updatePubDate'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update History: " . ($metadataOptions['updateHistory'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update Copyright Holder: " . ($metadataOptions['updateCopyrightHolder'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update License: " . ($metadataOptions['updateLicense'] ? 'Yes' : 'No');
+				$logMessages[] = "- Update DOI: " . ($metadataOptions['updateDOI'] ? 'Yes' : 'No');
+			}
+
+			$logMessages[] = "\n" . str_repeat('-', 80) . "\n";
+
+			// Configure JATS converter using factory
+			$converterFactory = new JatsConverterFactory();
+			$converter = $converterFactory->create(
+				'1.3',
+				null,
+				null,
+				null,
+				false,
+				$splitReferences,
+				$reorderReferences,
+				false,
+				'crossref',
+				null,
+				[],
+				$processBrackets
+			);
+
+			if ($referenceCheck) {
+				$converter->setCheckReferences(true);
+				$logMessages[] = "Enabled: Reference Check";
+			}
+
+			if ($detailed) {
+				$converter->setVerbose(true);
+			}
+
+			// Set progress callback for logging
+			$converter->onProgress(function($message) use (&$logMessages) {
+				$logMessages[] = "[Progress] " . $message;
+			});
+
+			$logMessages[] = "\nStarting conversion...\n";
+
+			// Perform conversion
+			$result = $converter->convert($tmpInputFile, $tmpOutputFile);
+
+			if ($result->isSuccess()) {
+				$logMessages[] = "\n✓ Conversion completed successfully!";
+				foreach ($result->getMessages() as $message) {
+					$logMessages[] = "[Info] " . $message;
+				}
+			} else {
+				$logMessages[] = "\n✗ Conversion failed!";
+				foreach ($result->getMessages() as $message) {
+					$logMessages[] = "[Error] " . $message;
+				}
+				throw new Exception("JATS conversion failed");
+			}
+
+			// Add metadata if requested
+			if ($metadataOptions) {
+				$logMessages[] = "\nAdding OJS metadata to JATS XML...\n";
+				error_log("Metadata options received: " . print_r($metadataOptions, true));
+
+				import('plugins.generic.xmlEditor.classes.JATSMetadata');
+
+				// Load the converted XML
+				$jatsDocument = new DOMDocument('1.0', 'utf-8');
+				$jatsDocument->load($tmpOutputFile);
+
+				// DEBUG: Show what journal metadata we have
+				$logMessages[] = "\n--- Journal Data Available ---";
+				$logMessages[] = "Journal ID: " . $context->getId();
+				$logMessages[] = "Journal Name: " . ($context->getLocalizedName() ?: 'NOT SET');
+				$logMessages[] = "Journal Acronym: " . ($context->getLocalizedAcronym() ?: 'NOT SET');
+				$logMessages[] = "Online ISSN: " . ($context->getData('onlineIssn') ?: 'NOT SET');
+				$logMessages[] = "Print ISSN: " . ($context->getData('printIssn') ?: 'NOT SET');
+				$logMessages[] = "Publisher: " . ($context->getData('publisherInstitution') ?: 'NOT SET');
+				$logMessages[] = "License URL: " . ($context->getData('licenseUrl') ?: 'NOT SET');
+				$logMessages[] = "";
+
+				error_log("JOURNAL DATA: Name=" . $context->getLocalizedName() .
+						  ", Acronym=" . $context->getLocalizedAcronym() .
+						  ", ISSN=" . $context->getData('onlineIssn') .
+						  ", Publisher=" . $context->getData('publisherInstitution'));
+
+				// Add journal metadata
+				if (!empty($metadataOptions['updateJournalMeta'])) {
+					$logMessages[] = "Adding journal metadata...";
+					try {
+						JATSMetadata::addJournalMeta($jatsDocument, $context);
+						$logMessages[] = "✓ Journal metadata added";
+						error_log("SUCCESS: Journal metadata added");
+					} catch (Exception $e) {
+						$logMessages[] = "✗ Error adding journal metadata: " . $e->getMessage();
+						error_log("ERROR adding journal metadata: " . $e->getMessage());
+					}
+				}
+
+				// DEBUG: Show article/publication data
+				$logMessages[] = "--- Article/Publication Data Available ---";
+				$logMessages[] = "Submission ID: " . $submission->getId();
+				$logMessages[] = "Publication ID: " . $publication->getId();
+				$logMessages[] = "Date Published: " . ($publication->getData('datePublished') ?: 'NOT SET');
+				$logMessages[] = "Date Submitted: " . ($submission->getData('dateSubmitted') ?: 'NOT SET');
+				$logMessages[] = "Copyright Year: " . ($publication->getData('copyrightYear') ?: 'NOT SET');
+				$logMessages[] = "DOI: " . ($publication->getData('pub-id::doi') ?: 'NOT SET');
+				$logMessages[] = "Issue ID: " . ($publication->getData('issueId') ?: 'NOT SET');
+				$logMessages[] = "";
+
+				// Add issue metadata
+				if (!empty($metadataOptions['updateIssueMeta'])) {
+					$issueId = $publication->getData('issueId');
+					$logMessages[] = "Checking for issue metadata (issueId: " . ($issueId ? $issueId : 'none') . ")...";
+
+					if ($issueId) {
+						$issueDao = DAORegistry::getDAO('IssueDAO');
+						$issue = $issueDao->getById($issueId);
+						if ($issue) {
+							$logMessages[] = "Issue found - Volume: " . ($issue->getVolume() ?: 'none') . ", Number: " . ($issue->getNumber() ?: 'none');
+							$logMessages[] = "Adding issue metadata...";
+							try {
+								JATSMetadata::addIssueMeta($jatsDocument, $issue);
+								$logMessages[] = "✓ Issue metadata added";
+								error_log("SUCCESS: Issue metadata added");
+							} catch (Exception $e) {
+								$logMessages[] = "✗ Error adding issue metadata: " . $e->getMessage();
+								error_log("ERROR adding issue metadata: " . $e->getMessage());
+							}
+						} else {
+							$logMessages[] = "⚠ Issue not found";
+						}
+					} else {
+						$logMessages[] = "⚠ Article not assigned to an issue";
+					}
+				}
+
+				// Add article metadata
+				if (!empty($metadataOptions['updateArticleMeta'])) {
+					$logMessages[] = "Processing article metadata...";
+
+					// Authors and affiliations
+					if (!empty($metadataOptions['updateAuthors'])) {
+						$authors = $publication->getData('authors');
+						$logMessages[] = "Adding authors and affiliations (" . count($authors) . " authors)...";
+						try {
+							JATSMetadata::addAuthors($jatsDocument, $publication);
+							$logMessages[] = "✓ Authors and affiliations added";
+							error_log("SUCCESS: Authors and affiliations added");
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding authors: " . $e->getMessage();
+							error_log("ERROR adding authors: " . $e->getMessage());
+						}
+					}
+
+					// Abstract
+					if (!empty($metadataOptions['updateAbstract'])) {
+						$abstract = $publication->getLocalizedData('abstract');
+						$logMessages[] = "Adding abstract (" . ($abstract ? strlen($abstract) . " characters" : "none available") . ")...";
+						try {
+							JATSMetadata::addAbstract($jatsDocument, $publication);
+							if ($abstract) {
+								$logMessages[] = "✓ Abstract added";
+								error_log("SUCCESS: Abstract added");
+							} else {
+								$logMessages[] = "⚠ No abstract available for this article";
+							}
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding abstract: " . $e->getMessage();
+							error_log("ERROR adding abstract: " . $e->getMessage());
+						}
+					}
+
+					// Keywords
+					if (!empty($metadataOptions['updateKeywords'])) {
+						$keywords = $publication->getData('keywords');
+						$keywordCount = 0;
+						if ($keywords) {
+							foreach ($keywords as $locale => $kws) {
+								if (is_array($kws)) {
+									$keywordCount += count($kws);
+								}
+							}
+						}
+						$logMessages[] = "Adding keywords (" . $keywordCount . " keywords)...";
+						try {
+							JATSMetadata::addKeywords($jatsDocument, $publication);
+							if ($keywordCount > 0) {
+								$logMessages[] = "✓ Keywords added";
+								error_log("SUCCESS: Keywords added");
+							} else {
+								$logMessages[] = "⚠ No keywords available for this article";
+							}
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding keywords: " . $e->getMessage();
+							error_log("ERROR adding keywords: " . $e->getMessage());
+						}
+					}
+
+					// Categories and subjects
+					if (!empty($metadataOptions['updateCategories'])) {
+						$subjects = $publication->getData('subjects');
+						$disciplines = $publication->getData('disciplines');
+						$logMessages[] = "Adding categories and subjects...";
+						try {
+							JATSMetadata::addCategories($jatsDocument, $publication);
+							if ($subjects || $disciplines) {
+								$logMessages[] = "✓ Categories and subjects added";
+								error_log("SUCCESS: Categories and subjects added");
+							} else {
+								$logMessages[] = "⚠ No categories or subjects available";
+							}
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding categories: " . $e->getMessage();
+							error_log("ERROR adding categories: " . $e->getMessage());
+						}
+					}
+
+					// Publication date
+					if (!empty($metadataOptions['updatePubDate'])) {
+						$datePublished = $metadataOptions['datePublished'] ?: $publication->getData('datePublished');
+						if ($datePublished) {
+							$logMessages[] = "Adding publication date: " . $datePublished;
+							$logMessages[] = "Page numbers - First: " . ($metadataOptions['firstPage'] ?: 'none') . ", Last: " . ($metadataOptions['lastPage'] ?: 'none');
+							try {
+								JATSMetadata::addPubDate(
+									$jatsDocument,
+									$datePublished,
+									$metadataOptions['firstPage'],
+									$metadataOptions['lastPage']
+								);
+								$logMessages[] = "✓ Publication date added";
+								error_log("SUCCESS: Publication date added");
+							} catch (Exception $e) {
+								$logMessages[] = "✗ Error adding publication date: " . $e->getMessage();
+								error_log("ERROR adding publication date: " . $e->getMessage());
+							}
+						} else {
+							$logMessages[] = "⚠ No publication date available";
+						}
+					}
+
+					// Article history
+					if (!empty($metadataOptions['updateHistory'])) {
+						$datePublished = $metadataOptions['datePublished'] ?: $publication->getData('datePublished');
+						$logMessages[] = "Adding article history...";
+						try {
+							JATSMetadata::addArticleHistory($jatsDocument, $submission, $datePublished);
+							$logMessages[] = "✓ Article history added";
+							error_log("SUCCESS: Article history added");
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding article history: " . $e->getMessage();
+							error_log("ERROR adding article history: " . $e->getMessage());
+						}
+					}
+
+					// Copyright holder
+					if (!empty($metadataOptions['updateCopyrightHolder'])) {
+						$copyrightHolder = $publication->getLocalizedData('copyrightHolder');
+						$logMessages[] = "Adding copyright holder: " . ($copyrightHolder ? $copyrightHolder : "none available");
+						try {
+							JATSMetadata::addCopyrightHolder($jatsDocument, $publication);
+							if ($copyrightHolder) {
+								$logMessages[] = "✓ Copyright holder added";
+								error_log("SUCCESS: Copyright holder added");
+							} else {
+								$logMessages[] = "⚠ No copyright holder available for this article";
+							}
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding copyright holder: " . $e->getMessage();
+							error_log("ERROR adding copyright holder: " . $e->getMessage());
+						}
+					}
+
+					// License/permissions
+					if (!empty($metadataOptions['updateLicense'])) {
+						$copyrightYear = $publication->getData('copyrightYear');
+						$logMessages[] = "Adding license/permissions (copyright year: " . ($copyrightYear ? $copyrightYear : 'auto') . ")...";
+						try {
+							JATSMetadata::addLicense($jatsDocument, $context, $copyrightYear);
+							$logMessages[] = "✓ License/permissions added";
+							error_log("SUCCESS: License/permissions added");
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding license: " . $e->getMessage();
+							error_log("ERROR adding license: " . $e->getMessage());
+						}
+					}
+
+					// DOI
+					if (!empty($metadataOptions['updateDOI'])) {
+						$doi = $publication->getData('pub-id::doi');
+						$logMessages[] = "Adding DOI: " . ($doi ? $doi : 'none available');
+						try {
+							JATSMetadata::addDOI($jatsDocument, $publication);
+							if ($doi) {
+								$logMessages[] = "✓ DOI added";
+								error_log("SUCCESS: DOI added");
+							} else {
+								$logMessages[] = "⚠ No DOI available for this article";
+							}
+						} catch (Exception $e) {
+							$logMessages[] = "✗ Error adding DOI: " . $e->getMessage();
+							error_log("ERROR adding DOI: " . $e->getMessage());
+						}
+					}
+				}
+
+				// Save the updated XML
+				$jatsDocument->save($tmpOutputFile);
+				$logMessages[] = "\n✓ Metadata processing completed!";
+				error_log("Metadata XML saved to: " . $tmpOutputFile);
+			} else {
+				$logMessages[] = "\nNo metadata options provided - skipping metadata update";
+				error_log("No metadata options provided");
+			}
+
+			// Save converted XML to new submission file
+			$submissionDir = Services::get('submissionFile')->getSubmissionDir($context->getData('id'), $submissionId);
+			$newFileId = Services::get('file')->add(
+				$tmpOutputFile,
+				$submissionDir . DIRECTORY_SEPARATOR . uniqid() . '_converted.xml'
+			);
+
+			// Create new file name
+			$newName = [];
+			$existingNames = $submissionFile->getData('name');
+			if (!empty($existingNames)) {
+				foreach ($existingNames as $localeKey => $name) {
+					$baseName = pathinfo($name, PATHINFO_FILENAME);
+					$newName[$localeKey] = $baseName . '_jats_converted.xml';
+				}
+			} else {
 				$formLocales = PKPLocale::getSupportedFormLocales();
 				$defaultName = 'manuscript_jats_converted_' . date('YmdHis') . '.xml';
 				$newName = array_fill_keys(array_keys($formLocales), $defaultName);

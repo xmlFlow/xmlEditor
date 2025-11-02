@@ -96,6 +96,8 @@ class XmlEditorPlugin extends GenericPlugin {
 			case 'xmlEditor/media':
 			case 'xmlEditor/convertWordToXml':
 			case 'xmlEditor/convertJatsToJats':
+			case 'xmlEditor/metadataForm':
+			case 'xmlEditor/convertJatsToJatsWithMetadata':
 				define('HANDLER_CLASS', 'XmlEditorHandler');
 				define('XMLEDITOR_PLUGIN_NAME', $this->getName());
 				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.inc.php';
@@ -225,19 +227,21 @@ class XmlEditorPlugin extends GenericPlugin {
 	private function _convertJatsToJatsAction($row, Dispatcher $dispatcher, PKPRequest $request, $submissionFile, int $stageId): void {
 		$submissionId = $submissionFile->getData('submissionId');
 
-		$conversionUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'convertJatsToJats', null,
-			array(
-				'submissionId' => $submissionId,
-				'submissionFileId' => $submissionFile->getData('id'),
-				'stageId' => $stageId
-			)
+		// Show metadata form modal first
+		$actionArgs = array(
+			'submissionId' => $submissionId,
+			'submissionFileId' => $submissionFile->getData('id'),
+			'stageId' => $stageId
 		);
 
-		$redirectUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'workflow', 'access', $submissionId);
-
+		import('lib.pkp.classes.linkAction.request.AjaxModal');
 		$row->addAction(new LinkAction(
 			'xmleditor_jats_convert',
-			new PostAndRedirectAction($conversionUrl, $redirectUrl),
+			new AjaxModal(
+				$dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'metadataForm', null, $actionArgs),
+				__('plugins.generic.xmlEditor.links.convertJatsToJats'),
+				'modal_convert_jats'
+			),
 			__('plugins.generic.xmlEditor.links.convertJatsToJats'),
 			null
 		));

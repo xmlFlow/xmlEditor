@@ -91,3 +91,69 @@ msgstr "Reference Check"
 
 msgid "plugins.generic.xmlEditor.settings.detailed"
 msgstr "Detailed Output"
+
+msgid "plugins.generic.xmlEditor.metadataForm.description"
+msgstr "Select which OJS metadata to add to the JATS XML file during conversion."
+
+msgid "plugins.generic.xmlEditor.metadataForm.selectMetadataTypes"
+msgstr "Select Metadata Types"
+
+msgid "plugins.generic.xmlEditor.metadataForm.selectMetadataTypesDescription"
+msgstr "Choose which types of metadata to update in the JATS XML file."
+
+msgid "plugins.generic.xmlEditor.metadataForm.journalMetadata"
+msgstr "Journal Metadata (journal-meta)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.issueMetadata"
+msgstr "Issue Metadata (volume, issue)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.articleMetadata"
+msgstr "Article Metadata"
+
+msgid "plugins.generic.xmlEditor.metadataForm.articleMetadataOptions"
+msgstr "Article Metadata Options"
+
+msgid "plugins.generic.xmlEditor.metadataForm.articleMetadataOptionsDescription"
+msgstr "Select specific article metadata fields to update."
+
+msgid "plugins.generic.xmlEditor.metadataForm.authorsAffiliations"
+msgstr "Authors & Affiliations (contrib-group)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.abstract"
+msgstr "Abstract"
+
+msgid "plugins.generic.xmlEditor.metadataForm.keywords"
+msgstr "Keywords (kwd-group)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.categories"
+msgstr "Article Categories & Subjects"
+
+msgid "plugins.generic.xmlEditor.metadataForm.publicationDate"
+msgstr "Publication Date (pub-date)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.publicationHistory"
+msgstr "Publication History (history)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.copyrightHolder"
+msgstr "Copyright Holder"
+
+msgid "plugins.generic.xmlEditor.metadataForm.licensePermissions"
+msgstr "License & Permissions"
+
+msgid "plugins.generic.xmlEditor.metadataForm.doi"
+msgstr "DOI (Digital Object Identifier)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.pageNumbers"
+msgstr "Page Numbers"
+
+msgid "plugins.generic.xmlEditor.metadataForm.firstPage"
+msgstr "First Page (fpage)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.lastPage"
+msgstr "Last Page (lpage)"
+
+msgid "plugins.generic.xmlEditor.metadataForm.datePublished"
+msgstr "Date Published (YYYY-MM-DD)"
+
+msgid "plugins.generic.xmlEditor.file.notFound"
+msgstr "File not found"
