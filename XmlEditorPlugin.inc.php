@@ -98,6 +98,7 @@ class XmlEditorPlugin extends GenericPlugin {
 			case 'xmlEditor/convertJatsToJats':
 			case 'xmlEditor/metadataForm':
 			case 'xmlEditor/convertJatsToJatsWithMetadata':
+			case 'xmlEditor/diagnostic':
 				define('HANDLER_CLASS', 'XmlEditorHandler');
 				define('XMLEDITOR_PLUGIN_NAME', $this->getName());
 				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.inc.php';

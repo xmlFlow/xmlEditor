@@ -38,7 +38,7 @@ class XmlEditorHandler extends Handler {
 		$this->_plugin = PluginRegistry::getPlugin('generic', XMLEDITOR_PLUGIN_NAME);
 		$this->addRoleAssignment(
 			array(ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_REVIEWER, ROLE_ID_AUTHOR),
-			array('editor', 'json', 'media', 'convertWordToXml', 'convertJatsToJats', 'metadataForm', 'convertJatsToJatsWithMetadata')
+			array('editor', 'json', 'media', 'convertWordToXml', 'convertJatsToJats', 'metadataForm', 'convertJatsToJatsWithMetadata', 'diagnostic')
 		);
 	}
 
@@ -47,8 +47,13 @@ class XmlEditorHandler extends Handler {
 	 */
 	function initialize($request) {
 		parent::initialize($request);
-		$this->submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
-		$this->publication = $this->submission->getLatestPublication();
+
+		// Skip submission loading for diagnostic page
+		if ($request->getUserVar('op') !== 'diagnostic') {
+			$this->submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
+			$this->publication = $this->submission->getLatestPublication();
+		}
+
 		$this->setupTemplate($request);
 	}
 
@@ -56,6 +61,11 @@ class XmlEditorHandler extends Handler {
 	 * @copydoc PKPHandler::authorize()
 	 */
 	function authorize($request, &$args, $roleAssignments) {
+		// Skip authorization for diagnostic page
+		if ($request->getUserVar('op') === 'diagnostic') {
+			return parent::authorize($request, $args, $roleAssignments);
+		}
+
 		import('lib.pkp.classes.security.authorization.WorkflowStageAccessPolicy');
 		$this->addPolicy(new WorkflowStageAccessPolicy($request, $args, $roleAssignments, 'submissionId', (int)$request->getUserVar('stageId')));
 		return parent::authorize($request, $args, $roleAssignments);
@@ -535,6 +545,66 @@ class XmlEditorHandler extends Handler {
 	}
 
 	/**
+	 * Copy dependent files from source submission file to target submission file
+	 * @param $request PKPRequest
+	 * @param $submission Submission
+	 * @param $sourceSubmissionFile SubmissionFile The original file with dependent files
+	 * @param $targetSubmissionFile SubmissionFile The new file to attach dependent files to
+	 * @param $context Context
+	 */
+	private function _copyDependentFiles($request, $submission, $sourceSubmissionFile, $targetSubmissionFile, $context) {
+		// Get all dependent files from the source submission file
+		$dependentFilesIterator = Services::get('submissionFile')->getMany([
+			'assocTypes' => [ASSOC_TYPE_SUBMISSION_FILE],
+			'assocIds' => [$sourceSubmissionFile->getData('id')],
+			'submissionIds' => [$submission->getData('id')],
+			'fileStages' => [SUBMISSION_FILE_DEPENDENT],
+			'includeDependentFiles' => true,
+		]);
+
+		$submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+		$formLocales = PKPLocale::getSupportedFormLocales();
+
+		foreach ($dependentFilesIterator as $dependentFile) {
+			// Read the content of the dependent file
+			$dependentFileContent = Services::get('file')->fs->read($dependentFile->getData('path'));
+
+			// Create a temporary file for the dependent file content
+			$tmpFile = tempnam(sys_get_temp_dir(), 'xmleditor_dep_');
+			file_put_contents($tmpFile, $dependentFileContent);
+
+			// Determine the file extension
+			import('lib.pkp.classes.file.FileManager');
+			$fileManager = new FileManager();
+			$fileName = $dependentFile->getLocalizedData('name');
+			$extension = $fileManager->parseFileExtension($fileName);
+
+			// Add the file to the submission directory
+			$submissionDir = Services::get('submissionFile')->getSubmissionDir($context->getData('id'), $submission->getData('id'));
+			$newFileId = Services::get('file')->add(
+				$tmpFile,
+				$submissionDir . '/' . uniqid() . '.' . $extension
+			);
+
+			// Create new dependent file object
+			$newDependentFile = $submissionFileDao->newDataObject();
+			$newDependentFile->setAllData([
+				'fileId' => $newFileId,
+				'assocId' => $targetSubmissionFile->getId(),
+				'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+				'fileStage' => SUBMISSION_FILE_DEPENDENT,
+				'submissionId' => $submission->getId(),
+				'genreId' => $dependentFile->getData('genreId'),
+				'name' => array_fill_keys(array_keys($formLocales), $fileName),
+				'mimetype' => $dependentFile->getData('mimetype')
+			]);
+
+			Services::get('submissionFile')->add($newDependentFile, $request);
+			unlink($tmpFile);
+		}
+	}
+
+	/**
 	 * Attach image file extracted from DOCX as dependent file
 	 * @param $request PKPRequest
 	 * @param $submission Submission
@@ -753,6 +823,9 @@ class XmlEditorHandler extends Handler {
 			]);
 
 			$newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
+
+			// Copy dependent files (images, media) from original file to converted file
+			$this->_copyDependentFiles($request, $submission, $submissionFile, $newSubmissionFile, $context);
 
 			// Create and save log file
 			$originalFileName = $submissionFile->getLocalizedData('name');
@@ -1349,6 +1422,9 @@ class XmlEditorHandler extends Handler {
 
 			$newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
 
+			// Copy dependent files (images, media) from original file to converted file
+			$this->_copyDependentFiles($request, $submission, $submissionFile, $newSubmissionFile, $context);
+
 			// Create and save log file
 			$originalFileName = $submissionFile->getLocalizedData('name');
 			if (!empty($originalFileName)) {
@@ -1430,5 +1506,129 @@ class XmlEditorHandler extends Handler {
 
 			return new JSONMessage(false, __('plugins.generic.xmlEditor.jatsConversion.error'));
 		}
+	}
+
+	/**
+	 * Display diagnostic page for troubleshooting
+	 *
+	 * @param $args array
+	 * @param $request PKPRequest
+	 * @return string
+	 */
+	public function diagnostic($args, $request) {
+		$stageId = (int)$request->getUserVar('stageId');
+		$submissionFileId = (int)$request->getUserVar('submissionFileId');
+		$submissionId = (int)$request->getUserVar('submissionId');
+
+		// Build diagnostic HTML
+		$html = '<!DOCTYPE html>
+<html>
+<head>
+    <title>OJS XML Editor Diagnostic</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #f5f5f5; }
+        .section { background: white; padding: 15px; margin: 10px 0; border-radius: 5px; border: 1px solid #ddd; }
+        .success { color: green; }
+        .error { color: red; }
+        .warning { color: orange; }
+        pre { background: #f0f0f0; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>OJS XML Editor Diagnostic</h1>
+
+    <div class="section">
+        <h2>1. URL Parameters</h2>';
+
+		if ($submissionId && $stageId && $submissionFileId) {
+			$html .= '<div class="success">✓ All required parameters present:</div>
+                <pre>submissionId: ' . $submissionId . '
+submissionFileId: ' . $submissionFileId . '
+stageId: ' . $stageId . '</pre>';
+		} else {
+			$html .= '<div class="error">✗ Missing required parameters</div>
+                <pre>submissionId: ' . ($submissionId ?: 'MISSING') . '
+submissionFileId: ' . ($submissionFileId ?: 'MISSING') . '
+stageId: ' . ($stageId ?: 'MISSING') . '</pre>';
+		}
+
+		$html .= '</div>
+
+    <div class="section">
+        <h2>2. Authentication Status</h2>';
+
+		$user = $request->getUser();
+		if ($user) {
+			$html .= '<div class="success">✓ User logged in: ' . htmlspecialchars($user->getUsername()) . '</div>
+                <div>User ID: ' . $user->getId() . '</div>';
+		} else {
+			$html .= '<div class="error">✗ Not logged in</div>
+                <p><a href="' . $request->url(null, 'login') . '">Please log in</a></p>';
+		}
+
+		$html .= '</div>
+
+    <div class="section">
+        <h2>3. Submission File Check</h2>';
+
+		if ($submissionFileId) {
+			$submissionFile = Services::get('submissionFile')->get($submissionFileId);
+			if ($submissionFile) {
+				$html .= '<div class="success">✓ Submission file found</div>
+                    <pre>File ID: ' . $submissionFile->getId() . '
+File Name: ' . $submissionFile->getLocalizedData('name') . '
+MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
+			} else {
+				$html .= '<div class="error">✗ Submission file not found (ID: ' . $submissionFileId . ')</div>';
+			}
+		} else {
+			$html .= '<div class="warning">⚠ No submission file ID provided</div>';
+		}
+
+		$html .= '</div>
+
+    <div class="section">
+        <h2>4. JSON Endpoint Test</h2>
+        <div id="jsonTest">Testing via JavaScript...</div>
+    </div>
+
+    <div class="section">
+        <h2>5. Editor Link</h2>
+        <p><a href="' . $request->url(null, 'xmlEditor', 'editor', null, array(
+			'submissionId' => $submissionId,
+			'submissionFileId' => $submissionFileId,
+			'stageId' => $stageId
+		)) . '">Open Editor</a></p>
+    </div>
+
+    <script>
+        // Test JSON endpoint
+        const jsonUrl = "' . $request->url(null, 'xmlEditor', 'json', null, array(
+			'submissionId' => $submissionId,
+			'submissionFileId' => $submissionFileId,
+			'stageId' => $stageId
+		)) . '";
+
+        fetch(jsonUrl, { credentials: "include" })
+            .then(async response => {
+                const jsonTestDiv = document.getElementById("jsonTest");
+                if (response.redirected && response.url.includes("/login")) {
+                    jsonTestDiv.innerHTML = \'<div class="error">✗ Redirected to login</div>\';
+                } else if (response.ok) {
+                    const data = await response.json();
+                    jsonTestDiv.innerHTML = \'<div class="success">✓ JSON endpoint working!</div><p>Response keys: \' + Object.keys(data).join(", ") + \'</p>\';
+                } else {
+                    jsonTestDiv.innerHTML = \'<div class="error">✗ Request failed (status: \' + response.status + \')</div>\';
+                }
+            })
+            .catch(err => {
+                document.getElementById("jsonTest").innerHTML = \'<div class="error">✗ Error: \' + err.message + \'</div>\';
+            });
+    </script>
+</body>
+</html>';
+
+		echo $html;
+		exit;
 	}
 }
