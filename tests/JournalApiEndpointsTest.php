@@ -6,6 +6,18 @@ use PHPUnit\Framework\TestCase;
 
 class JournalApiEndpointsTest extends TestCase
 {
+    /**
+     * Compatibility method for assertMatchesRegularExpression (PHPUnit 9+) and assertRegExp (PHPUnit 8)
+     */
+    protected function assertRegExpCompat(string $pattern, string $string, string $message = ''): void
+    {
+        if (method_exists($this, 'assertMatchesRegularExpression')) {
+            $this->assertMatchesRegularExpression($pattern, $string, $message);
+        } else {
+            $this->assertRegExp($pattern, $string, $message);
+        }
+    }
+
     public function testJournalMetadataResponseStructure(): void
     {
         $expectedFields = [
@@ -164,7 +176,7 @@ class JournalApiEndpointsTest extends TestCase
         $this->assertArrayHasKey('en_US', $localizedNames);
 
         foreach ($localizedNames as $locale => $value) {
-            $this->assertMatchesRegularExpression('/^[a-z]{2}_[A-Z]{2}$/', $locale);
+            $this->assertRegExpCompat('/^[a-z]{2}_[A-Z]{2}$/', $locale);
             $this->assertIsString($value);
         }
     }
