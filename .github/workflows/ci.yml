@@ -68,6 +68,8 @@ jobs:
   code-quality:
     name: Code Quality (PSR-12)
     runs-on: ubuntu-latest
+    # Skip PSR-12 checks on stable-3_3_0 (uses OJS 3.3 coding standards with tabs)
+    if: github.ref_name != 'stable-3_3_0'
 
     steps:
       - name: Checkout code
