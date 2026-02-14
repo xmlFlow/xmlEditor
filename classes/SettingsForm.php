@@ -4,8 +4,8 @@ namespace APP\plugins\generic\xmlEditor;
 
 use APP\template\TemplateManager;
 use PKP\form\Form;
-use PKP\form\validation\FormValidatorPost;
 use PKP\form\validation\FormValidatorCSRF;
+use PKP\form\validation\FormValidatorPost;
 
 class SettingsForm extends Form
 {

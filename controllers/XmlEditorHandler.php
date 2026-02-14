@@ -2,16 +2,16 @@
 
 namespace APP\plugins\generic\xmlEditor\controllers;
 
+use APP\facades\Repo;
 use APP\handler\Handler;
 use APP\notification\NotificationManager;
-use APP\facades\Repo;
-use PKP\plugins\PluginRegistry;
-use PKP\db\DAORegistry;
 use PKP\core\JSONMessage;
+use PKP\db\DAORegistry;
+use PKP\file\FileManager;
+use PKP\file\PrivateFileManager;
+use PKP\plugins\PluginRegistry;
 use PKP\security\authorization\WorkflowStageAccessPolicy;
 use PKP\security\Validation;
-use PKP\file\PrivateFileManager;
-use PKP\file\FileManager;
 use PKP\submissionFile\SubmissionFile;
 
 require_once __DIR__ . "/../lib/docxToJats/vendor/autoload.php";
