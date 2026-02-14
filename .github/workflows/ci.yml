@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - 'stable-3_3_0'
+  pull_request:
+    branches:
+      - 'stable-3_3_0'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout submodules
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          git config --global url."https://${SUBMODULE_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+
+      - name: Deploy to server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USERNAME }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          passphrase: ${{ secrets.SERVER_SSH_PASSPHRASE }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: |
+            # Add safe directory to avoid ownership issues
+            git config --global --add safe.directory /var/www/html/ojs/plugins/generic/xmlEditor
+            git config --global --add safe.directory /var/www/html/ojs/plugins/generic/xmlEditor/lib/docxToJats
+            git config --global --add safe.directory /var/www/html/ojs/plugins/generic/xmlEditor/lib/jatsConverter
+
+            cd /var/www/html/ojs/plugins/generic/xmlEditor
+            sudo git fetch origin stable-3_3_0
+            sudo git reset --hard origin/stable-3_3_0
+            sudo git submodule update --init --recursive
+
+            # Install composer dependencies
+            sudo composer install --no-dev --optimize-autoloader
+
+            # Install submodule dependencies
+            cd lib/docxToJats && sudo composer install --no-dev --optimize-autoloader || true
+            cd ../jatsConverter && sudo composer install --no-dev --optimize-autoloader
+
+            # Clear OJS cache (ignore permission errors)
+            sudo rm -rf /var/www/html/ojs/cache/t_* || true

@@ -1,0 +1,2173 @@
+<?php
+
+import('lib.pkp.classes.handler.APIHandler');
+import('lib.pkp.classes.submission.SubmissionFile');
+
+class XmlEditorAPIHandler extends APIHandler
+{
+    protected $_handlerPath = 'xmlEditor';
+
+    public function __construct()
+    {
+        $this->_endpoints = [
+            'GET' => [
+                [
+                    'pattern' => $this->getEndpointPattern() . '/journals',
+                    'handler' => [$this, 'listJournals'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/journals/{journalId}',
+                    'handler' => [$this, 'getJournalById'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/journal-metadata',
+                    'handler' => [$this, 'getJournalMetadata'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/sync-status',
+                    'handler' => [$this, 'getSyncStatus'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/stored-metadata',
+                    'handler' => [$this, 'getStoredMetadata'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/document/{submissionFileId}',
+                    'handler' => [$this, 'getDocument'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/media/{submissionFileId}/{fileId}',
+                    'handler' => [$this, 'getMedia'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/workflow-files/{submissionId}',
+                    'handler' => [$this, 'listWorkflowFiles'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/workflow-files/{submissionId}/{submissionFileId}/download',
+                    'handler' => [$this, 'downloadWorkflowFile'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+            ],
+            'PUT' => [
+                [
+                    'pattern' => $this->getEndpointPattern() . '/document/{submissionFileId}',
+                    'handler' => [$this, 'saveDocument'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/galleyFile/{submissionId}/{submissionFileId}',
+                    'handler' => [$this, 'updateGalleyFile'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+            ],
+            'POST' => [
+                [
+                    'pattern' => $this->getEndpointPattern() . '/sync-metadata',
+                    'handler' => [$this, 'syncMetadata'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/journals/{journalId}/sync',
+                    'handler' => [$this, 'syncJournalById'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/convert/docx/{submissionFileId}',
+                    'handler' => [$this, 'convertDocxToJats'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/convert/jats/{submissionFileId}',
+                    'handler' => [$this, 'convertJatsToJats'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/media/{submissionFileId}',
+                    'handler' => [$this, 'uploadMedia'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/galley/{submissionId}',
+                    'handler' => [$this, 'createGalley'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/galleys/{submissionId}',
+                    'handler' => [$this, 'createMultipleGalleys'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/htmlGalley/{submissionId}',
+                    'handler' => [$this, 'createHtmlGalley'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/dependentFile/{submissionId}',
+                    'handler' => [$this, 'uploadDependentFile'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+            ],
+            'DELETE' => [
+                [
+                    'pattern' => $this->getEndpointPattern() . '/media/{submissionFileId}/{fileId}',
+                    'handler' => [$this, 'deleteMedia'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
+            ],
+        ];
+
+        parent::__construct();
+    }
+
+    public function authorize($request, &$args, $roleAssignments)
+    {
+        import('lib.pkp.classes.security.authorization.ContextAccessPolicy');
+        $this->addPolicy(new ContextAccessPolicy($request, $roleAssignments));
+
+        import('lib.pkp.classes.security.authorization.UserRolesRequiredPolicy');
+        $this->addPolicy(new UserRolesRequiredPolicy($request));
+
+        return parent::authorize($request, $args, $roleAssignments);
+    }
+
+    public function getJournalMetadata($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $journalDao = DAORegistry::getDAO('JournalDAO');
+        $journal = $journalDao->getById($context->getId());
+
+        if (!$journal) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+        $syncStatus = null;
+        $storedMetadata = null;
+
+        if ($plugin) {
+            import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+            $metadataService = new JournalMetadataService($plugin);
+            $syncStatus = $metadataService->getSyncStatus($context->getId());
+            $storedMetadata = $metadataService->getStoredMetadata($context->getId());
+        }
+
+        $slug = $this->generateSlug($context->getLocalizedName(), $context->getPath());
+
+        $metadata = [
+            'id' => $context->getId(),
+            'urlPath' => $context->getPath(),
+            'slug' => $slug,
+            'name' => $context->getLocalizedName(),
+            'names' => $this->getLocalizedValues($journal, 'name'),
+            'abbreviation' => $context->getLocalizedData('abbreviation'),
+            'abbreviations' => $this->getLocalizedValues($journal, 'abbreviation'),
+            'description' => $context->getLocalizedData('description'),
+            'descriptions' => $this->getLocalizedValues($journal, 'description'),
+            'primaryLocale' => $context->getPrimaryLocale(),
+            'supportedLocales' => $journal->getSupportedLocales(),
+            'supportedFormLocales' => $journal->getSupportedFormLocales(),
+            'supportedSubmissionLocales' => $journal->getSupportedSubmissionLocales(),
+            'onlineIssn' => $journal->getData('onlineIssn'),
+            'printIssn' => $journal->getData('printIssn'),
+            'publisherInstitution' => $journal->getData('publisherInstitution'),
+            'publisherUrl' => $journal->getData('publisherUrl'),
+            'contactEmail' => $context->getData('contactEmail'),
+            'contactName' => $context->getData('contactName'),
+            'contactPhone' => $context->getData('contactPhone'),
+            'supportEmail' => $context->getData('supportEmail'),
+            'supportName' => $context->getData('supportName'),
+            'supportPhone' => $context->getData('supportPhone'),
+            'mailingAddress' => $journal->getData('mailingAddress'),
+            'copyrightHolderType' => $journal->getData('copyrightHolderType'),
+            'licenseUrl' => $journal->getData('licenseUrl'),
+            'doiPrefix' => $journal->getData('doiPrefix'),
+            'enableOai' => (bool) $journal->getData('enableOai'),
+            'ojsUrl' => $this->getOjsBaseUrl($request, $context),
+            'ojsImportUrl' => $this->getOjsImportUrl($request, $context),
+            'ojsSubmissionsUrl' => $this->getOjsSubmissionsUrl($request, $context),
+            'ojsSettingsUrl' => $this->getOjsSettingsUrl($request, $context),
+            'sync' => $syncStatus ? [
+                'isSynced' => $syncStatus['isSynced'],
+                'lastSyncedAt' => $syncStatus['lastSyncedAt'],
+                'lastSyncedTimestamp' => $syncStatus['lastSyncedTimestamp'],
+                'formattedDate' => $syncStatus['formattedDate'],
+                'needsSync' => $syncStatus['needsSync'],
+            ] : [
+                'isSynced' => false,
+                'lastSyncedAt' => null,
+                'lastSyncedTimestamp' => null,
+                'formattedDate' => null,
+                'needsSync' => true,
+            ],
+            'createdAt' => $storedMetadata['syncedAt'] ?? null,
+            'updatedAt' => $syncStatus['lastSyncedAt'] ?? null,
+        ];
+
+        return $response->withJson($metadata, 200);
+    }
+
+    private function generateSlug(?string $name, string $fallback): string
+    {
+        if (empty($name)) {
+            return $fallback;
+        }
+
+        $slug = strtolower($name);
+
+        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
+
+        $slug = trim($slug, '-');
+
+        return $slug ?: $fallback;
+    }
+
+    private function getLocalizedValues($journal, string $setting): array
+    {
+        $values = [];
+        $locales = $journal->getSupportedLocales();
+
+        foreach ($locales as $locale) {
+            $value = $journal->getData($setting, $locale);
+            if ($value !== null) {
+                $values[$locale] = $value;
+            }
+        }
+
+        return $values;
+    }
+
+    private function getOjsBaseUrl($request, $context): string
+    {
+        return $request->getBaseUrl() . '/' . $context->getPath();
+    }
+
+    private function getOjsImportUrl($request, $context): string
+    {
+        return $request->getBaseUrl() . '/' . $context->getPath() . '/management/importexport';
+    }
+
+    private function getOjsSubmissionsUrl($request, $context): string
+    {
+        return $request->getBaseUrl() . '/' . $context->getPath() . '/submissions';
+    }
+
+    private function getOjsSettingsUrl($request, $context): string
+    {
+        return $request->getBaseUrl() . '/' . $context->getPath() . '/management/settings/context';
+    }
+
+    private function getOjsBaseUrlForJournal($journal): string
+    {
+        $request = Application::get()->getRequest();
+        return $request->getBaseUrl() . '/' . $journal->getPath();
+    }
+
+    private function getOjsImportUrlForJournal($journal): string
+    {
+        $request = Application::get()->getRequest();
+        return $request->getBaseUrl() . '/' . $journal->getPath() . '/management/importexport';
+    }
+
+    private function getOjsSubmissionsUrlForJournal($journal): string
+    {
+        $request = Application::get()->getRequest();
+        return $request->getBaseUrl() . '/' . $journal->getPath() . '/submissions';
+    }
+
+    private function getOjsSettingsUrlForJournal($journal): string
+    {
+        $request = Application::get()->getRequest();
+        return $request->getBaseUrl() . '/' . $journal->getPath() . '/management/settings/context';
+    }
+
+    public function listJournals($slimRequest, $response, $args)
+    {
+        $journalDao = DAORegistry::getDAO('JournalDAO');
+        $journals = $journalDao->getAll(true);
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+        $metadataService = $plugin ? new JournalMetadataService($plugin) : null;
+
+        $result = [];
+
+        while ($journal = $journals->next()) {
+            $contextId = $journal->getId();
+
+            $syncStatus = null;
+            $storedMetadata = null;
+            if ($metadataService) {
+                $syncStatus = $metadataService->getSyncStatus($contextId);
+                $storedMetadata = $metadataService->getStoredMetadata($contextId);
+            }
+
+            $slug = $this->generateSlug($journal->getLocalizedName(), $journal->getPath());
+
+            $result[] = [
+                'id' => $contextId,
+                'urlPath' => $journal->getPath(),
+                'slug' => $slug,
+                'name' => $journal->getLocalizedName(),
+                'abbreviation' => $journal->getLocalizedData('abbreviation'),
+                'primaryLocale' => $journal->getPrimaryLocale(),
+                'supportedLocales' => $journal->getSupportedLocales(),
+                'onlineIssn' => $journal->getData('onlineIssn'),
+                'printIssn' => $journal->getData('printIssn'),
+                'publisherInstitution' => $journal->getData('publisherInstitution'),
+                'contactEmail' => $journal->getData('contactEmail'),
+                'enabled' => (bool) $journal->getEnabled(),
+                'ojsUrl' => $this->getOjsBaseUrlForJournal($journal),
+                'ojsImportUrl' => $this->getOjsImportUrlForJournal($journal),
+                'ojsSubmissionsUrl' => $this->getOjsSubmissionsUrlForJournal($journal),
+                'sync' => $syncStatus ? [
+                    'isSynced' => $syncStatus['isSynced'],
+                    'lastSyncedAt' => $syncStatus['lastSyncedAt'],
+                    'lastSyncedTimestamp' => $syncStatus['lastSyncedTimestamp'],
+                    'formattedDate' => $syncStatus['formattedDate'],
+                    'needsSync' => $syncStatus['needsSync'],
+                ] : [
+                    'isSynced' => false,
+                    'lastSyncedAt' => null,
+                    'lastSyncedTimestamp' => null,
+                    'formattedDate' => null,
+                    'needsSync' => true,
+                ],
+                'createdAt' => $storedMetadata['syncedAt'] ?? null,
+                'updatedAt' => $syncStatus['lastSyncedAt'] ?? null,
+            ];
+        }
+
+        return $response->withJson([
+            'success' => true,
+            'journals' => $result,
+            'count' => count($result),
+        ], 200);
+    }
+
+    public function getJournalById($slimRequest, $response, $args)
+    {
+        $journalId = (int) $args['journalId'];
+
+        $journalDao = DAORegistry::getDAO('JournalDAO');
+        $journal = $journalDao->getById($journalId);
+
+        if (!$journal) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+        $metadataService = $plugin ? new JournalMetadataService($plugin) : null;
+
+        $syncStatus = null;
+        $storedMetadata = null;
+        if ($metadataService) {
+            $syncStatus = $metadataService->getSyncStatus($journalId);
+            $storedMetadata = $metadataService->getStoredMetadata($journalId);
+        }
+
+        $slug = $this->generateSlug($journal->getLocalizedName(), $journal->getPath());
+
+        $metadata = [
+            'id' => $journalId,
+            'urlPath' => $journal->getPath(),
+            'slug' => $slug,
+            'name' => $journal->getLocalizedName(),
+            'names' => $this->getLocalizedValues($journal, 'name'),
+            'abbreviation' => $journal->getLocalizedData('abbreviation'),
+            'abbreviations' => $this->getLocalizedValues($journal, 'abbreviation'),
+            'description' => $journal->getLocalizedData('description'),
+            'descriptions' => $this->getLocalizedValues($journal, 'description'),
+            'primaryLocale' => $journal->getPrimaryLocale(),
+            'supportedLocales' => $journal->getSupportedLocales(),
+            'supportedFormLocales' => $journal->getSupportedFormLocales(),
+            'supportedSubmissionLocales' => $journal->getSupportedSubmissionLocales(),
+            'onlineIssn' => $journal->getData('onlineIssn'),
+            'printIssn' => $journal->getData('printIssn'),
+            'publisherInstitution' => $journal->getData('publisherInstitution'),
+            'publisherUrl' => $journal->getData('publisherUrl'),
+            'contactEmail' => $journal->getData('contactEmail'),
+            'contactName' => $journal->getData('contactName'),
+            'contactPhone' => $journal->getData('contactPhone'),
+            'supportEmail' => $journal->getData('supportEmail'),
+            'supportName' => $journal->getData('supportName'),
+            'supportPhone' => $journal->getData('supportPhone'),
+            'mailingAddress' => $journal->getData('mailingAddress'),
+            'copyrightHolderType' => $journal->getData('copyrightHolderType'),
+            'licenseUrl' => $journal->getData('licenseUrl'),
+            'doiPrefix' => $journal->getData('doiPrefix'),
+            'enableOai' => (bool) $journal->getData('enableOai'),
+            'enabled' => (bool) $journal->getEnabled(),
+            'ojsUrl' => $this->getOjsBaseUrlForJournal($journal),
+            'ojsImportUrl' => $this->getOjsImportUrlForJournal($journal),
+            'ojsSubmissionsUrl' => $this->getOjsSubmissionsUrlForJournal($journal),
+            'ojsSettingsUrl' => $this->getOjsSettingsUrlForJournal($journal),
+            'sync' => $syncStatus ? [
+                'isSynced' => $syncStatus['isSynced'],
+                'lastSyncedAt' => $syncStatus['lastSyncedAt'],
+                'lastSyncedTimestamp' => $syncStatus['lastSyncedTimestamp'],
+                'formattedDate' => $syncStatus['formattedDate'],
+                'needsSync' => $syncStatus['needsSync'],
+            ] : [
+                'isSynced' => false,
+                'lastSyncedAt' => null,
+                'lastSyncedTimestamp' => null,
+                'formattedDate' => null,
+                'needsSync' => true,
+            ],
+            'createdAt' => $storedMetadata['syncedAt'] ?? null,
+            'updatedAt' => $syncStatus['lastSyncedAt'] ?? null,
+        ];
+
+        return $response->withJson($metadata, 200);
+    }
+
+    public function syncJournalById($slimRequest, $response, $args)
+    {
+        $journalId = (int) $args['journalId'];
+
+        $journalDao = DAORegistry::getDAO('JournalDAO');
+        $journal = $journalDao->getById($journalId);
+
+        if (!$journal) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+        if (!$plugin) {
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+        $metadataService = new JournalMetadataService($plugin);
+
+        $result = $metadataService->syncMetadata($journalId);
+
+        if ($result['success']) {
+            return $response->withJson($result, 200);
+        } else {
+            return $response->withStatus(500)->withJson($result, 500);
+        }
+    }
+
+    public function syncMetadata($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+        if (!$plugin) {
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+        $metadataService = new JournalMetadataService($plugin);
+
+        $result = $metadataService->syncMetadata($context->getId());
+
+        if ($result['success']) {
+            return $response->withJson($result, 200);
+        } else {
+            return $response->withStatus(500)->withJson($result, 500);
+        }
+    }
+
+    public function getSyncStatus($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+        if (!$plugin) {
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+        $metadataService = new JournalMetadataService($plugin);
+
+        $status = $metadataService->getSyncStatus($context->getId());
+
+        return $response->withJson($status, 200);
+    }
+
+    public function getStoredMetadata($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+        if (!$plugin) {
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+        $metadataService = new JournalMetadataService($plugin);
+
+        $metadata = $metadataService->getStoredMetadata($context->getId());
+
+        if ($metadata === null) {
+            return $response->withJson([
+                'synced' => false,
+                'message' => 'Metadata not yet synced. Call POST /sync-metadata first.',
+            ], 200);
+        }
+
+        return $response->withJson([
+            'synced' => true,
+            'metadata' => $metadata,
+        ], 200);
+    }
+
+    public function getDocument($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $submission = Services::get('submission')->get($submissionFile->getData('submissionId'));
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        import('plugins.generic.xmlEditor.classes.DAR');
+        $dar = new DAR();
+        $request = $this->getRequest();
+
+        $documentData = $dar->build($request, $submissionFile);
+
+        return $response->withJson($documentData, 200);
+    }
+
+    public function saveDocument($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $submission = Services::get('submission')->get($submissionFile->getData('submissionId'));
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $body = $slimRequest->getParsedBody();
+        if (empty($body)) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $modifiedData = null;
+        $images = [];
+
+        if (isset($body['jatsXml'])) {
+            $modifiedData = $body['jatsXml'];
+            $images = isset($body['images']) ? $body['images'] : [];
+        } else {
+            $resources = [];
+            if (isset($body['archive']['resources'])) {
+                $resources = (array) $body['archive']['resources'];
+            } elseif (isset($body['resources'])) {
+                $resources = (array) $body['resources'];
+            }
+
+            if (empty($resources) || !isset($resources[DAR_MANUSCRIPT_FILE])) {
+                return $response->withStatus(400)->withJsonError('api.400.noContent');
+            }
+
+            $manuscriptData = $resources[DAR_MANUSCRIPT_FILE];
+            if (!is_array($manuscriptData) || !isset($manuscriptData['data'])) {
+                return $response->withStatus(400)->withJsonError('api.400.noContent');
+            }
+
+            $modifiedData = $manuscriptData['data'];
+        }
+
+        if (empty($modifiedData)) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
+        file_put_contents($tmpfname, $modifiedData);
+
+        import('lib.pkp.classes.file.FileManager');
+        $fileManager = new FileManager();
+        $extension = $fileManager->parseFileExtension($submissionFile->getData('path'));
+        $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+            $context->getData('id'),
+            $submission->getData('id')
+        );
+        $fileId = Services::get('file')->add(
+            $tmpfname,
+            $submissionDir . '/' . uniqid() . '.' . $extension
+        );
+
+        Services::get('submissionFile')->edit(
+            $submissionFile,
+            ['fileId' => $fileId, 'uploaderUserId' => $request->getUser()->getId()],
+            $request
+        );
+
+        unlink($tmpfname);
+
+        $dependentFiles = [];
+        if (!empty($images)) {
+            $formLocales = AppLocale::getSupportedFormLocales();
+            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+
+            foreach ($images as $image) {
+                if (empty($image['filename']) || empty($image['data'])) {
+                    continue;
+                }
+
+                $existingDependentFiles = Services::get('submissionFile')->getMany([
+                    'assocTypes' => [ASSOC_TYPE_SUBMISSION_FILE],
+                    'assocIds' => [$submissionFile->getId()],
+                    'submissionIds' => [$submission->getId()],
+                    'fileStages' => [SUBMISSION_FILE_DEPENDENT],
+                    'includeDependentFiles' => true,
+                ]);
+
+                $existingFile = null;
+                foreach ($existingDependentFiles as $depFile) {
+                    $depFileName = $depFile->getLocalizedData('name');
+                    if ($depFileName === $image['filename']) {
+                        $existingFile = $depFile;
+                        break;
+                    }
+                }
+
+                $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
+                $imageBinary = base64_decode($imageData);
+
+                if ($imageBinary === false) {
+                    continue;
+                }
+
+                $tmpImageFile = tempnam(sys_get_temp_dir(), 'xmleditor_img_');
+                file_put_contents($tmpImageFile, $imageBinary);
+
+                $mimeType = isset($image['mimeType']) ? $image['mimeType'] : mime_content_type($tmpImageFile);
+                $imgExtension = $fileManager->parseFileExtension($image['filename']);
+
+                $imageFileId = Services::get('file')->add(
+                    $tmpImageFile,
+                    $submissionDir . '/' . uniqid() . '.' . $imgExtension
+                );
+                unlink($tmpImageFile);
+
+                if ($existingFile) {
+                    Services::get('submissionFile')->edit(
+                        $existingFile,
+                        ['fileId' => $imageFileId, 'uploaderUserId' => $request->getUser()->getId()],
+                        $request
+                    );
+
+                    $dependentFiles[] = [
+                        'filename' => $image['filename'],
+                        'submissionFileId' => $existingFile->getId(),
+                        'updated' => true,
+                    ];
+                } else {
+                    $imageGenreId = $this->getImageGenreId($request, $imgExtension);
+                    if (!$imageGenreId) {
+                        continue;
+                    }
+
+                    $depSubmissionFile = $submissionFileDao->newDataObject();
+                    $depSubmissionFile->setAllData([
+                        'fileId' => $imageFileId,
+                        'submissionId' => $submission->getId(),
+                        'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                        'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                        'assocId' => $submissionFile->getId(),
+                        'genreId' => $imageGenreId,
+                        'name' => array_fill_keys(array_keys($formLocales), $image['filename']),
+                        'mimetype' => $mimeType,
+                        'uploaderUserId' => $request->getUser()->getId(),
+                    ]);
+
+                    $depSubmissionFile = Services::get('submissionFile')->add($depSubmissionFile, $request);
+
+                    $dependentFiles[] = [
+                        'filename' => $image['filename'],
+                        'submissionFileId' => $depSubmissionFile->getId(),
+                        'created' => true,
+                    ];
+                }
+            }
+        }
+
+        return $response->withJson([
+            'success' => true,
+            'fileId' => $fileId,
+            'dependentFiles' => $dependentFiles,
+        ], 200);
+    }
+
+    public function getMedia($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $fileId = (int) $args['fileId'];
+
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        if (!in_array($submissionFile->getData('mimetype'), ['text/xml', 'application/xml'])) {
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+
+        $dependentFiles = Services::get('submissionFile')->getMany([
+            'assocTypes' => [ASSOC_TYPE_SUBMISSION_FILE],
+            'assocIds' => [$submissionFileId],
+            'submissionIds' => [$submissionFile->getData('submissionId')],
+            'fileStages' => [SUBMISSION_FILE_DEPENDENT],
+            'includeDependentFiles' => true,
+        ]);
+
+        $mediaFile = null;
+        foreach ($dependentFiles as $dependentFile) {
+            if ($dependentFile->getData('fileId') == $fileId) {
+                $mediaFile = $dependentFile;
+                break;
+            }
+        }
+
+        if (!$mediaFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $mediaFileContent = Services::get('file')->fs->read($mediaFile->getData('path'));
+
+        return $response
+            ->withHeader('Content-Type', $mediaFile->getData('mimetype'))
+            ->withHeader('Content-Length', strlen($mediaFileContent))
+            ->write($mediaFileContent);
+    }
+
+    public function uploadMedia($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $submission = Services::get('submission')->get($submissionFile->getData('submissionId'));
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $body = $slimRequest->getParsedBody();
+        $media = isset($body['media']) ? $body['media'] : $body;
+
+        if (empty($media) || !isset($media['data']) || !isset($media['fileName'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        import('lib.pkp.classes.file.FileManager');
+        $fileManager = new FileManager();
+        $extension = $fileManager->parseFileExtension($media['fileName']);
+
+        $genreId = $this->getImageGenreId($request, $extension);
+        if (!$genreId) {
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+
+        $mediaBlob = base64_decode(preg_replace('#^data:\w+/\w+;base64,#i', '', $media['data']));
+        $tempMediaFile = tempnam(sys_get_temp_dir(), 'xmleditor');
+        file_put_contents($tempMediaFile, $mediaBlob);
+
+        $formLocales = AppLocale::getSupportedFormLocales();
+        $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+            $context->getData('id'),
+            $submission->getData('id')
+        );
+        $fileId = Services::get('file')->add(
+            $tempMediaFile,
+            $submissionDir . '/' . uniqid() . '.' . $extension
+        );
+        unlink($tempMediaFile);
+
+        $newSubmissionFile = DAORegistry::getDao('SubmissionFileDAO')->newDataObject();
+        $newSubmissionFile->setData('fileId', $fileId);
+        $mediaFileName = !empty($media['fileName']) ? $media['fileName'] : 'media_' . date('YmdHis') . '.' . $extension;
+        $newSubmissionFile->setData('name', array_fill_keys(array_keys($formLocales), $mediaFileName));
+        $newSubmissionFile->setData('submissionId', $submission->getData('id'));
+        $newSubmissionFile->setData('uploaderUserId', $request->getUser()->getId());
+        $newSubmissionFile->setData('assocType', ASSOC_TYPE_SUBMISSION_FILE);
+        $newSubmissionFile->setData('assocId', $submissionFile->getData('id'));
+        $newSubmissionFile->setData('genreId', $genreId);
+        $newSubmissionFile->setData('fileStage', SUBMISSION_FILE_DEPENDENT);
+
+        $newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
+
+        return $response->withJson([
+            'success' => true,
+            'submissionFileId' => $newSubmissionFile->getId(),
+            'fileId' => $fileId,
+        ], 201);
+    }
+
+    public function deleteMedia($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $fileId = (int) $args['fileId'];
+
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $dependentFiles = Services::get('submissionFile')->getMany([
+            'assocTypes' => [ASSOC_TYPE_SUBMISSION_FILE],
+            'assocIds' => [$submissionFileId],
+            'submissionIds' => [$submissionFile->getData('submissionId')],
+            'fileStages' => [SUBMISSION_FILE_DEPENDENT],
+            'includeDependentFiles' => true,
+        ]);
+
+        foreach ($dependentFiles as $dependentFile) {
+            if ($dependentFile->getData('fileId') == $fileId) {
+                Services::get('submissionFile')->delete($dependentFile);
+                return $response->withJson(['success' => true], 200);
+            }
+        }
+
+        return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+    }
+
+    public function convertDocxToJats($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $mimeType = $submissionFile->getData('mimetype');
+        if ($mimeType !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $submission = Services::get('submission')->get($submissionFile->getData('submissionId'));
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        try {
+            require_once dirname(__FILE__) . '/../../../lib/docxToJats/vendor/autoload.php';
+
+            import('lib.pkp.classes.file.PrivateFileManager');
+            $fileManager = new PrivateFileManager();
+            $filePath = $fileManager->getBasePath() . '/' . $submissionFile->getData('path');
+
+            $docxArchive = new \docx2jats\DOCXArchive($filePath);
+            $jatsDocument = new \docx2jats\jats\Document($docxArchive);
+            $jatsXML = $jatsDocument->saveXML();
+
+            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
+            file_put_contents($tmpfname, $jatsXML);
+
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submission->getData('id')
+            );
+            $newFileId = Services::get('file')->add(
+                $tmpfname,
+                $submissionDir . '/' . uniqid() . '.xml'
+            );
+
+            $newName = [];
+            $existingNames = $submissionFile->getData('name');
+            $formLocales = AppLocale::getSupportedFormLocales();
+
+            if (!empty($existingNames)) {
+                foreach ($existingNames as $localeKey => $name) {
+                    $newName[$localeKey] = pathinfo($name, PATHINFO_FILENAME) . '.xml';
+                }
+            } else {
+                $defaultName = 'manuscript_' . date('YmdHis') . '.xml';
+                $newName = array_fill_keys(array_keys($formLocales), $defaultName);
+            }
+
+            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+            $newSubmissionFile = $submissionFileDao->newDataObject();
+            $newSubmissionFile->setAllData([
+                'fileId' => $newFileId,
+                'assocType' => $submissionFile->getData('assocType'),
+                'assocId' => $submissionFile->getData('assocId'),
+                'fileStage' => $submissionFile->getData('fileStage'),
+                'mimetype' => 'application/xml',
+                'locale' => $submissionFile->getData('locale'),
+                'genreId' => $submissionFile->getData('genreId'),
+                'name' => $newName,
+                'submissionId' => $submission->getData('id'),
+            ]);
+
+            $newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
+            unlink($tmpfname);
+
+            $mediaData = $docxArchive->getMediaFilesContent();
+            if (!empty($mediaData)) {
+                $this->attachImagesFromDocx($request, $submission, $newSubmissionFile, $mediaData);
+            }
+
+            return $response->withJson([
+                'success' => true,
+                'submissionFileId' => $newSubmissionFile->getId(),
+                'fileId' => $newFileId,
+            ], 201);
+        } catch (Exception $e) {
+            error_log('XML Editor DOCX conversion error: ' . $e->getMessage());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    public function convertJatsToJats($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $mimeType = $submissionFile->getData('mimetype');
+        if (!in_array(strtolower($mimeType), ['text/xml', 'application/xml'])) {
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $submission = Services::get('submission')->get($submissionFile->getData('submissionId'));
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $body = $slimRequest->getParsedBody();
+
+        try {
+            require_once dirname(__FILE__) . '/../../../lib/jatsConverter/vendor/autoload.php';
+
+            import('lib.pkp.classes.file.PrivateFileManager');
+            $fileManager = new PrivateFileManager();
+            $filePath = $fileManager->getBasePath() . '/' . $submissionFile->getData('path');
+
+            $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+            $reorderReferences = $body['reorderReferences'] ?? (bool) $plugin->getSetting($context->getId(), 'reorderReferences');
+            $splitReferences = $body['splitReferences'] ?? (bool) $plugin->getSetting($context->getId(), 'splitReferences');
+            $processBrackets = $body['processBrackets'] ?? (bool) $plugin->getSetting($context->getId(), 'processBrackets');
+
+            $tmpInputFile = tempnam(sys_get_temp_dir(), 'jats_input_');
+            copy($filePath, $tmpInputFile);
+            $tmpOutputFile = tempnam(sys_get_temp_dir(), 'jats_output_');
+
+            $converterFactory = new \Withanage\JatsConverter\Factory\JatsConverterFactory();
+            $converter = $converterFactory->create(
+                '1.3',
+                null,
+                null,
+                null,
+                false,
+                $splitReferences,
+                $reorderReferences,
+                false,
+                'crossref',
+                null,
+                [],
+                $processBrackets
+            );
+
+            $result = $converter->convert($tmpInputFile, $tmpOutputFile);
+
+            if (!$result->isSuccess()) {
+                unlink($tmpInputFile);
+                unlink($tmpOutputFile);
+                return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+            }
+
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submission->getData('id')
+            );
+            $newFileId = Services::get('file')->add(
+                $tmpOutputFile,
+                $submissionDir . '/' . uniqid() . '_converted.xml'
+            );
+
+            $newName = [];
+            $existingNames = $submissionFile->getData('name');
+            $formLocales = AppLocale::getSupportedFormLocales();
+
+            if (!empty($existingNames)) {
+                foreach ($existingNames as $localeKey => $name) {
+                    $baseName = pathinfo($name, PATHINFO_FILENAME);
+                    $newName[$localeKey] = $baseName . '_converted.xml';
+                }
+            } else {
+                $defaultName = 'manuscript_converted_' . date('YmdHis') . '.xml';
+                $newName = array_fill_keys(array_keys($formLocales), $defaultName);
+            }
+
+            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+            $newSubmissionFile = $submissionFileDao->newDataObject();
+            $newSubmissionFile->setAllData([
+                'fileId' => $newFileId,
+                'assocType' => $submissionFile->getData('assocType'),
+                'assocId' => $submissionFile->getData('assocId'),
+                'fileStage' => $submissionFile->getData('fileStage'),
+                'mimetype' => 'application/xml',
+                'locale' => $submissionFile->getData('locale'),
+                'genreId' => $submissionFile->getData('genreId'),
+                'name' => $newName,
+                'submissionId' => $submission->getData('id'),
+            ]);
+
+            $newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
+
+            $this->copyDependentFiles($request, $submission, $submissionFile, $newSubmissionFile, $context);
+
+            unlink($tmpInputFile);
+            unlink($tmpOutputFile);
+
+            return $response->withJson([
+                'success' => true,
+                'submissionFileId' => $newSubmissionFile->getId(),
+                'fileId' => $newFileId,
+                'messages' => $result->getMessages(),
+            ], 201);
+        } catch (Exception $e) {
+            error_log('XML Editor JATS conversion error: ' . $e->getMessage());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    public function createGalley($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Services::get('submission')->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        if (empty($body['jatsXml'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $jatsXml = $body['jatsXml'];
+        $images = $body['images'] ?? [];
+        $label = $body['label'] ?? 'XML';
+        $locale = $body['locale'] ?? $submission->getData('locale');
+        $publicationId = $body['publicationId'] ?? null;
+
+        if ($publicationId) {
+            $publication = Services::get('publication')->get($publicationId);
+            if (!$publication || $publication->getData('submissionId') != $submissionId) {
+                return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+            }
+        } else {
+            $publication = $submission->getCurrentPublication();
+        }
+
+        if (!$publication) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        if ($publication->getData('status') == STATUS_PUBLISHED) {
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+
+        try {
+            $formLocales = AppLocale::getSupportedFormLocales();
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submissionId
+            );
+
+            $tmpXmlFile = tempnam(sys_get_temp_dir(), 'jats_galley_');
+            file_put_contents($tmpXmlFile, $jatsXml);
+
+            $xmlFileId = Services::get('file')->add(
+                $tmpXmlFile,
+                $submissionDir . '/' . uniqid() . '.xml'
+            );
+            unlink($tmpXmlFile);
+
+            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+            $xmlSubmissionFile = $submissionFileDao->newDataObject();
+
+            $xmlGenreId = $this->getXmlGenreId($request);
+            $xmlFileName = 'article_' . $submissionId . '.xml';
+
+            $xmlSubmissionFile->setAllData([
+                'fileId' => $xmlFileId,
+                'submissionId' => $submissionId,
+                'fileStage' => SUBMISSION_FILE_PRODUCTION_READY,
+                'genreId' => $xmlGenreId,
+                'name' => array_fill_keys(array_keys($formLocales), $xmlFileName),
+                'mimetype' => 'text/xml',
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]);
+
+            $xmlSubmissionFile = Services::get('submissionFile')->add($xmlSubmissionFile, $request);
+
+            $dependentFiles = [];
+            foreach ($images as $image) {
+                if (empty($image['filename']) || empty($image['data'])) {
+                    continue;
+                }
+
+                $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
+                $imageBinary = base64_decode($imageData);
+
+                if ($imageBinary === false) {
+                    continue;
+                }
+
+                $tmpImageFile = tempnam(sys_get_temp_dir(), 'jats_img_');
+                file_put_contents($tmpImageFile, $imageBinary);
+
+                $mimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
+
+                import('lib.pkp.classes.file.FileManager');
+                $fileManager = new FileManager();
+                $extension = $fileManager->parseFileExtension($image['filename']);
+
+                $imageFileId = Services::get('file')->add(
+                    $tmpImageFile,
+                    $submissionDir . '/' . uniqid() . '.' . $extension
+                );
+                unlink($tmpImageFile);
+
+                $imageGenreId = $this->getImageGenreId($request, $extension);
+                if (!$imageGenreId) {
+                    continue;
+                }
+
+                $depSubmissionFile = $submissionFileDao->newDataObject();
+                $depSubmissionFile->setAllData([
+                    'fileId' => $imageFileId,
+                    'submissionId' => $submissionId,
+                    'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocId' => $xmlSubmissionFile->getId(),
+                    'genreId' => $imageGenreId,
+                    'name' => array_fill_keys(array_keys($formLocales), $image['filename']),
+                    'mimetype' => $mimeType,
+                    'uploaderUserId' => $request->getUser()->getId(),
+                ]);
+
+                $depSubmissionFile = Services::get('submissionFile')->add($depSubmissionFile, $request);
+
+                $dependentFiles[] = [
+                    'filename' => $image['filename'],
+                    'submissionFileId' => $depSubmissionFile->getId(),
+                ];
+            }
+
+            import('classes.article.ArticleGalley');
+            $galleyDao = DAORegistry::getDAO('ArticleGalleyDAO');
+            $galley = $galleyDao->newDataObject();
+
+            $galley->setData('publicationId', $publication->getId());
+            $galley->setData('submissionFileId', $xmlSubmissionFile->getId());
+            $galley->setData('label', $label);
+            $galley->setData('locale', $locale);
+
+            $existingGalleys = $galleyDao->getByPublicationId($publication->getId());
+            $seq = 0;
+            while ($existingGalley = $existingGalleys->next()) {
+                $seq = max($seq, $existingGalley->getSequence());
+            }
+            $galley->setSequence($seq + 1);
+
+            $galleyId = $galleyDao->insertObject($galley);
+
+            return $response->withJson([
+                'success' => true,
+                'galleyId' => $galleyId,
+                'submissionFileId' => $xmlSubmissionFile->getId(),
+                'dependentFiles' => $dependentFiles,
+            ], 201);
+        } catch (Exception $e) {
+            error_log('XML Editor createGalley error: ' . $e->getMessage());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    public function createMultipleGalleys($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Services::get('submission')->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        if (empty($body['jatsXml'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $jatsXml = $body['jatsXml'];
+        $images = $body['images'] ?? [];
+        $locale = $body['locale'] ?? $submission->getData('locale');
+        $publicationId = $body['publicationId'] ?? null;
+
+        $formats = $body['formats'] ?? [['format' => 'xml', 'label' => 'XML']];
+
+        $htmlContent = $body['htmlContent'] ?? null;
+
+        $pdfContent = $body['pdfContent'] ?? null;
+
+        $createProductionFiles = $body['createProductionFiles'] ?? true;
+
+        $fileStage = $createProductionFiles ? SUBMISSION_FILE_PRODUCTION_READY : SUBMISSION_FILE_PROOF;
+
+        if ($publicationId) {
+            $publication = Services::get('publication')->get($publicationId);
+            if (!$publication || $publication->getData('submissionId') != $submissionId) {
+                return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+            }
+        } else {
+            $publication = $submission->getCurrentPublication();
+        }
+
+        if (!$publication) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        if ($publication->getData('status') == STATUS_PUBLISHED) {
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+
+        $results = [];
+        $formLocales = AppLocale::getSupportedFormLocales();
+        $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+            $context->getData('id'),
+            $submissionId
+        );
+        $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+        $galleyDao = DAORegistry::getDAO('ArticleGalleyDAO');
+
+        $existingGalleys = $galleyDao->getByPublicationId($publication->getId());
+        $seq = 0;
+        while ($existingGalley = $existingGalleys->next()) {
+            $seq = max($seq, $existingGalley->getSequence());
+        }
+
+        foreach ($formats as $formatConfig) {
+            $format = $formatConfig['format'] ?? 'xml';
+            $label = $formatConfig['label'] ?? strtoupper($format);
+
+            try {
+                $seq++;
+                $result = [
+                    'format' => $format,
+                    'label' => $label,
+                    'success' => false,
+                ];
+
+                if ($format === 'xml') {
+                    $result = $this->createSingleGalley(
+                        $request, $submission, $publication, $submissionDir,
+                        $jatsXml, 'text/xml', '.xml', $label, $locale, $seq,
+                        $images, $formLocales, $submissionFileDao, $galleyDao
+                    );
+                } elseif ($format === 'html') {
+                    $content = $htmlContent ?: $jatsXml;
+                    $result = $this->createSingleGalley(
+                        $request, $submission, $publication, $submissionDir,
+                        $content, 'text/html', '.html', $label, $locale, $seq,
+                        $images, $formLocales, $submissionFileDao, $galleyDao
+                    );
+                } elseif ($format === 'pdf') {
+                    if ($pdfContent) {
+                        $pdfBinary = base64_decode($pdfContent);
+                        $result = $this->createSingleGalley(
+                            $request, $submission, $publication, $submissionDir,
+                            $pdfBinary, 'application/pdf', '.pdf', $label, $locale, $seq,
+                            [], $formLocales, $submissionFileDao, $galleyDao, true
+                        );
+                    } else {
+                        $result = [
+                            'format' => 'pdf',
+                            'label' => $label,
+                            'success' => false,
+                            'error' => 'PDF content not provided',
+                        ];
+                    }
+                }
+
+                $result['format'] = $format;
+                $result['label'] = $label;
+                $results[] = $result;
+
+            } catch (Exception $e) {
+                error_log('XML Editor createMultipleGalleys error for ' . $format . ': ' . $e->getMessage());
+                $results[] = [
+                    'format' => $format,
+                    'label' => $label,
+                    'success' => false,
+                    'error' => $e->getMessage(),
+                ];
+            }
+        }
+
+        $anySuccess = false;
+        foreach ($results as $r) {
+            if ($r['success']) {
+                $anySuccess = true;
+                break;
+            }
+        }
+
+        return $response->withJson([
+            'success' => $anySuccess,
+            'results' => $results,
+        ], $anySuccess ? 201 : 500);
+    }
+
+    public function createHtmlGalley($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Services::get('submission')->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        if (empty($body['htmlContent'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $htmlContent = $body['htmlContent'];
+        $images = $body['images'] ?? [];
+        $label = $body['label'] ?? 'HTML';
+        $locale = $body['locale'] ?? $submission->getData('locale');
+        $publicationId = $body['publicationId'] ?? null;
+
+        if ($publicationId) {
+            $publication = Services::get('publication')->get($publicationId);
+            if (!$publication || $publication->getData('submissionId') != $submissionId) {
+                return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+            }
+        } else {
+            $publication = $submission->getCurrentPublication();
+        }
+
+        if (!$publication) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        try {
+            $formLocales = AppLocale::getSupportedFormLocales();
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submissionId
+            );
+            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+            $galleyDao = DAORegistry::getDAO('ArticleGalleyDAO');
+
+            $tmpHtmlFile = tempnam(sys_get_temp_dir(), 'html_galley_');
+            file_put_contents($tmpHtmlFile, $htmlContent);
+
+            $htmlFileId = Services::get('file')->add(
+                $tmpHtmlFile,
+                $submissionDir . '/' . uniqid() . '.html'
+            );
+            unlink($tmpHtmlFile);
+
+            $htmlGenreId = $this->getGenreIdForMimeType($request, 'text/html');
+            $htmlFileName = 'article_' . $submissionId . '.html';
+
+            $htmlSubmissionFile = $submissionFileDao->newDataObject();
+            $htmlSubmissionFile->setAllData([
+                'fileId' => $htmlFileId,
+                'submissionId' => $submissionId,
+                'fileStage' => SUBMISSION_FILE_PRODUCTION_READY,
+                'genreId' => $htmlGenreId,
+                'name' => array_fill_keys(array_keys($formLocales), $htmlFileName),
+                'mimetype' => 'text/html',
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]);
+
+            $htmlSubmissionFile = Services::get('submissionFile')->add($htmlSubmissionFile, $request);
+            $htmlSubmissionFileId = $htmlSubmissionFile->getId();
+
+            $dependentFiles = [];
+            $imageMapping = [];
+
+            import('lib.pkp.classes.file.FileManager');
+            $fileManager = new FileManager();
+
+            foreach ($images as $image) {
+                if (empty($image['filename']) || empty($image['data'])) {
+                    continue;
+                }
+
+                $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
+                $imageBinary = base64_decode($imageData);
+
+                if ($imageBinary === false) {
+                    continue;
+                }
+
+                $tmpImageFile = tempnam(sys_get_temp_dir(), 'html_img_');
+                file_put_contents($tmpImageFile, $imageBinary);
+
+                $mimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
+                $imgExtension = $fileManager->parseFileExtension($image['filename']);
+
+                $imageFileId = Services::get('file')->add(
+                    $tmpImageFile,
+                    $submissionDir . '/' . uniqid() . '.' . $imgExtension
+                );
+                unlink($tmpImageFile);
+
+                $imageGenreId = $this->getImageGenreId($request, $imgExtension);
+                if (!$imageGenreId) {
+                    continue;
+                }
+
+                $depSubmissionFile = $submissionFileDao->newDataObject();
+                $depSubmissionFile->setAllData([
+                    'fileId' => $imageFileId,
+                    'submissionId' => $submissionId,
+                    'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocId' => $htmlSubmissionFileId,
+                    'genreId' => $imageGenreId,
+                    'name' => array_fill_keys(array_keys($formLocales), $image['filename']),
+                    'mimetype' => $mimeType,
+                    'uploaderUserId' => $request->getUser()->getId(),
+                ]);
+
+                $depSubmissionFile = Services::get('submissionFile')->add($depSubmissionFile, $request);
+                $depFileId = $depSubmissionFile->getId();
+
+                $fileUrl = $image['filename'];
+
+                $dependentFiles[] = [
+                    'filename' => $image['filename'],
+                    'submissionFileId' => $depFileId,
+                    'fileUrl' => $fileUrl,
+                ];
+
+                $imageMapping[$image['filename']] = $fileUrl;
+            }
+
+            import('classes.article.ArticleGalley');
+            $galley = $galleyDao->newDataObject();
+
+            $existingGalleys = $galleyDao->getByPublicationId($publication->getId());
+            $seq = 0;
+            while ($existingGalley = $existingGalleys->next()) {
+                $seq = max($seq, $existingGalley->getSequence());
+            }
+
+            $galley->setData('publicationId', $publication->getId());
+            $galley->setData('submissionFileId', $htmlSubmissionFileId);
+            $galley->setData('label', $label);
+            $galley->setData('locale', $locale);
+            $galley->setSequence($seq + 1);
+
+            $galleyId = $galleyDao->insertObject($galley);
+
+            return $response->withJson([
+                'success' => true,
+                'galleyId' => $galleyId,
+                'submissionFileId' => $htmlSubmissionFileId,
+                'dependentFiles' => $dependentFiles,
+                'message' => 'HTML galley created with ' . count($dependentFiles) . ' dependent images',
+            ], 201);
+
+        } catch (Exception $e) {
+            error_log('XML Editor createHtmlGalley error: ' . $e->getMessage());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    public function uploadDependentFile($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Services::get('submission')->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        $parentFileId = (int) ($body['parentFileId'] ?? 0);
+        $filename = $body['filename'] ?? '';
+        $data = $body['data'] ?? '';
+        $mimeType = $body['mimeType'] ?? '';
+
+        if (!$parentFileId || !$filename || !$data) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $parentFile = Services::get('submissionFile')->get($parentFileId);
+        if (!$parentFile || $parentFile->getData('submissionId') != $submissionId) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        try {
+            $formLocales = AppLocale::getSupportedFormLocales();
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submissionId
+            );
+            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+
+            $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $data);
+            $imageBinary = base64_decode($imageData);
+
+            if ($imageBinary === false) {
+                return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+            }
+
+            $tmpImageFile = tempnam(sys_get_temp_dir(), 'dep_file_');
+            file_put_contents($tmpImageFile, $imageBinary);
+
+            if (empty($mimeType)) {
+                $mimeType = mime_content_type($tmpImageFile);
+            }
+
+            import('lib.pkp.classes.file.FileManager');
+            $fileManager = new FileManager();
+            $extension = $fileManager->parseFileExtension($filename);
+
+            $fileId = Services::get('file')->add(
+                $tmpImageFile,
+                $submissionDir . '/' . uniqid() . '.' . $extension
+            );
+            unlink($tmpImageFile);
+
+            $genreId = $this->getImageGenreId($request, $extension);
+            if (!$genreId) {
+                $genreDao = DAORegistry::getDAO('GenreDAO');
+                $genres = $genreDao->getByDependenceAndContextId(true, $context->getId());
+                $genre = $genres->next();
+                $genreId = $genre ? $genre->getId() : null;
+            }
+
+            if (!$genreId) {
+                return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+            }
+
+            $depSubmissionFile = $submissionFileDao->newDataObject();
+            $depSubmissionFile->setAllData([
+                'fileId' => $fileId,
+                'submissionId' => $submissionId,
+                'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                'assocId' => $parentFileId,
+                'genreId' => $genreId,
+                'name' => array_fill_keys(array_keys($formLocales), $filename),
+                'mimetype' => $mimeType,
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]);
+
+            $depSubmissionFile = Services::get('submissionFile')->add($depSubmissionFile, $request);
+
+            $fileUrl = $filename;
+
+            return $response->withJson([
+                'success' => true,
+                'submissionFileId' => $depSubmissionFile->getId(),
+                'fileId' => $fileId,
+                'fileUrl' => $fileUrl,
+            ], 201);
+
+        } catch (Exception $e) {
+            error_log('XML Editor uploadDependentFile error: ' . $e->getMessage());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    public function updateGalleyFile($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submissionFileId = (int) $args['submissionFileId'];
+
+        $submission = Services::get('submission')->get($submissionId);
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+        if (!$submissionFile || $submissionFile->getData('submissionId') != $submissionId) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        $content = $body['content'] ?? '';
+        $contentType = $body['contentType'] ?? $submissionFile->getData('mimetype');
+
+        if (empty($content)) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        try {
+            $tmpFile = tempnam(sys_get_temp_dir(), 'galley_update_');
+            file_put_contents($tmpFile, $content);
+
+            import('lib.pkp.classes.file.FileManager');
+            $fileManager = new FileManager();
+            $extension = $fileManager->parseFileExtension($submissionFile->getData('path'));
+
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submissionId
+            );
+
+            $newFileId = Services::get('file')->add(
+                $tmpFile,
+                $submissionDir . '/' . uniqid() . '.' . $extension
+            );
+            unlink($tmpFile);
+
+            Services::get('submissionFile')->edit(
+                $submissionFile,
+                [
+                    'fileId' => $newFileId,
+                    'uploaderUserId' => $request->getUser()->getId(),
+                ],
+                $request
+            );
+
+            return $response->withJson([
+                'success' => true,
+                'fileId' => $newFileId,
+                'submissionFileId' => $submissionFileId,
+            ], 200);
+
+        } catch (Exception $e) {
+            error_log('XML Editor updateGalleyFile error: ' . $e->getMessage());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    private function createSingleGalley(
+        $request, $submission, $publication, $submissionDir,
+        $content, $mimeType, $extension, $label, $locale, $seq,
+        $images, $formLocales, $submissionFileDao, $galleyDao, $isBinary = false
+    ) {
+        $submissionId = $submission->getId();
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'galley_');
+        if ($isBinary) {
+            file_put_contents($tmpFile, $content);
+        } else {
+            file_put_contents($tmpFile, $content);
+        }
+
+        $fileId = Services::get('file')->add(
+            $tmpFile,
+            $submissionDir . '/' . uniqid() . $extension
+        );
+        unlink($tmpFile);
+
+        $genreId = $this->getGenreIdForMimeType($request, $mimeType);
+        $fileName = 'article_' . $submissionId . $extension;
+
+        $submissionFile = $submissionFileDao->newDataObject();
+        $submissionFile->setAllData([
+            'fileId' => $fileId,
+            'submissionId' => $submissionId,
+            'fileStage' => SUBMISSION_FILE_PRODUCTION_READY,
+            'genreId' => $genreId,
+            'name' => array_fill_keys(array_keys($formLocales), $fileName),
+            'mimetype' => $mimeType,
+            'uploaderUserId' => $request->getUser()->getId(),
+        ]);
+
+        $submissionFile = Services::get('submissionFile')->add($submissionFile, $request);
+
+        $dependentFiles = [];
+        if (!$isBinary && !empty($images)) {
+            import('lib.pkp.classes.file.FileManager');
+            $fileManager = new FileManager();
+
+            foreach ($images as $image) {
+                if (empty($image['filename']) || empty($image['data'])) {
+                    continue;
+                }
+
+                $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
+                $imageBinary = base64_decode($imageData);
+
+                if ($imageBinary === false) {
+                    continue;
+                }
+
+                $tmpImageFile = tempnam(sys_get_temp_dir(), 'galley_img_');
+                file_put_contents($tmpImageFile, $imageBinary);
+
+                $imgMimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
+                $imgExtension = $fileManager->parseFileExtension($image['filename']);
+
+                $imageFileId = Services::get('file')->add(
+                    $tmpImageFile,
+                    $submissionDir . '/' . uniqid() . '.' . $imgExtension
+                );
+                unlink($tmpImageFile);
+
+                $imageGenreId = $this->getImageGenreId($request, $imgExtension);
+                if (!$imageGenreId) {
+                    continue;
+                }
+
+                $depSubmissionFile = $submissionFileDao->newDataObject();
+                $depSubmissionFile->setAllData([
+                    'fileId' => $imageFileId,
+                    'submissionId' => $submissionId,
+                    'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocId' => $submissionFile->getId(),
+                    'genreId' => $imageGenreId,
+                    'name' => array_fill_keys(array_keys($formLocales), $image['filename']),
+                    'mimetype' => $imgMimeType,
+                    'uploaderUserId' => $request->getUser()->getId(),
+                ]);
+
+                $depSubmissionFile = Services::get('submissionFile')->add($depSubmissionFile, $request);
+
+                $dependentFiles[] = [
+                    'filename' => $image['filename'],
+                    'submissionFileId' => $depSubmissionFile->getId(),
+                ];
+            }
+        }
+
+        import('classes.article.ArticleGalley');
+        $galley = $galleyDao->newDataObject();
+
+        $galley->setData('publicationId', $publication->getId());
+        $galley->setData('submissionFileId', $submissionFile->getId());
+        $galley->setData('label', $label);
+        $galley->setData('locale', $locale);
+        $galley->setSequence($seq);
+
+        $galleyId = $galleyDao->insertObject($galley);
+
+        return [
+            'success' => true,
+            'galleyId' => $galleyId,
+            'submissionFileId' => $submissionFile->getId(),
+            'dependentFiles' => $dependentFiles,
+        ];
+    }
+
+    private function getGenreIdForMimeType($request, $mimeType)
+    {
+        $journal = $request->getJournal();
+        $genreDao = DAORegistry::getDAO('GenreDAO');
+        $genres = $genreDao->getByContextId($journal->getId());
+
+        $mimeToGenreKey = [
+            'text/xml' => ['ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'],
+            'application/xml' => ['ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'],
+            'text/html' => ['ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'],
+            'application/pdf' => ['ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'],
+        ];
+
+        $expectedKeys = $mimeToGenreKey[$mimeType] ?? ['ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'];
+
+        while ($genre = $genres->next()) {
+            $key = $genre->getKey();
+            if (in_array($key, $expectedKeys)) {
+                return $genre->getId();
+            }
+        }
+
+        $genres = $genreDao->getByDependenceAndContextId(false, $journal->getId());
+        $genre = $genres->next();
+        return $genre ? $genre->getId() : null;
+    }
+
+    private function getImageGenreId($request, $extension)
+    {
+        $journal = $request->getJournal();
+        $genreDao = DAORegistry::getDAO('GenreDAO');
+        $genres = $genreDao->getByDependenceAndContextId(true, $journal->getId());
+
+        while ($genre = $genres->next()) {
+            if ($genre->getKey() == 'IMAGE') {
+                return $genre->getId();
+            }
+        }
+
+        return null;
+    }
+
+    private function getXmlGenreId($request)
+    {
+        $journal = $request->getJournal();
+        $genreDao = DAORegistry::getDAO('GenreDAO');
+        $genres = $genreDao->getByContextId($journal->getId());
+
+        while ($genre = $genres->next()) {
+            $key = $genre->getKey();
+            if (in_array($key, ['ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'])) {
+                return $genre->getId();
+            }
+        }
+
+        $genres = $genreDao->getByDependenceAndContextId(false, $journal->getId());
+        $genre = $genres->next();
+        return $genre ? $genre->getId() : null;
+    }
+
+    private function attachImagesFromDocx($request, $submission, $submissionFile, $mediaData)
+    {
+        $context = $request->getContext();
+        $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+        $formLocales = AppLocale::getSupportedFormLocales();
+        $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+            $context->getData('id'),
+            $submission->getData('id')
+        );
+
+        import('lib.pkp.classes.file.FileManager');
+        $fileManager = new FileManager();
+
+        foreach ($mediaData as $originalName => $singleData) {
+            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
+            file_put_contents($tmpfname, $singleData);
+            $mimeType = mime_content_type($tmpfname);
+
+            if (!in_array($mimeType, ['image/png', 'image/jpeg', 'image/gif'])) {
+                unlink($tmpfname);
+                continue;
+            }
+
+            $extension = $fileManager->parseFileExtension($originalName);
+            $genreId = $this->getImageGenreId($request, $extension);
+
+            if (!$genreId) {
+                unlink($tmpfname);
+                continue;
+            }
+
+            $newFileId = Services::get('file')->add(
+                $tmpfname,
+                $submissionDir . '/' . uniqid() . '.' . $extension
+            );
+
+            $imageName = basename($originalName);
+            $newDependentFile = $submissionFileDao->newDataObject();
+            $newDependentFile->setAllData([
+                'fileId' => $newFileId,
+                'assocId' => $submissionFile->getId(),
+                'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                'submissionId' => $submission->getId(),
+                'genreId' => $genreId,
+                'name' => array_fill_keys(array_keys($formLocales), $imageName),
+                'mimetype' => $mimeType,
+            ]);
+
+            Services::get('submissionFile')->add($newDependentFile, $request);
+            unlink($tmpfname);
+        }
+    }
+
+    private function copyDependentFiles($request, $submission, $sourceFile, $targetFile, $context)
+    {
+        $dependentFilesIterator = Services::get('submissionFile')->getMany([
+            'assocTypes' => [ASSOC_TYPE_SUBMISSION_FILE],
+            'assocIds' => [$sourceFile->getData('id')],
+            'submissionIds' => [$submission->getData('id')],
+            'fileStages' => [SUBMISSION_FILE_DEPENDENT],
+            'includeDependentFiles' => true,
+        ]);
+
+        $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+        $formLocales = AppLocale::getSupportedFormLocales();
+
+        import('lib.pkp.classes.file.FileManager');
+        $fileManager = new FileManager();
+
+        foreach ($dependentFilesIterator as $dependentFile) {
+            $dependentFileContent = Services::get('file')->fs->read($dependentFile->getData('path'));
+
+            $tmpFile = tempnam(sys_get_temp_dir(), 'xmleditor_dep_');
+            file_put_contents($tmpFile, $dependentFileContent);
+
+            $fileName = $dependentFile->getLocalizedData('name');
+            $extension = $fileManager->parseFileExtension($fileName);
+
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submission->getData('id')
+            );
+            $newFileId = Services::get('file')->add(
+                $tmpFile,
+                $submissionDir . '/' . uniqid() . '.' . $extension
+            );
+
+            $newDependentFile = $submissionFileDao->newDataObject();
+            $newDependentFile->setAllData([
+                'fileId' => $newFileId,
+                'assocId' => $targetFile->getId(),
+                'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                'submissionId' => $submission->getId(),
+                'genreId' => $dependentFile->getData('genreId'),
+                'name' => array_fill_keys(array_keys($formLocales), $fileName),
+                'mimetype' => $dependentFile->getData('mimetype'),
+            ]);
+
+            Services::get('submissionFile')->add($newDependentFile, $request);
+            unlink($tmpFile);
+        }
+    }
+
+    public function listWorkflowFiles($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Services::get('submission')->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $queryParams = $slimRequest->getQueryParams();
+        $requestedStages = isset($queryParams['stages'])
+            ? array_map('intval', explode(',', $queryParams['stages']))
+            : [4, 5];
+
+        $fileStageMap = [
+            4 => [SUBMISSION_FILE_COPYEDIT, SUBMISSION_FILE_FINAL],
+            5 => [SUBMISSION_FILE_PRODUCTION_READY, SUBMISSION_FILE_PROOF],
+        ];
+
+        $fileStages = [];
+        foreach ($requestedStages as $stageId) {
+            if (isset($fileStageMap[$stageId])) {
+                $fileStages = array_merge($fileStages, $fileStageMap[$stageId]);
+            }
+        }
+
+        if (empty($fileStages)) {
+            return $response->withJson([
+                'success' => true,
+                'submissionId' => $submissionId,
+                'files' => [],
+            ], 200);
+        }
+
+        $filesIterator = Services::get('submissionFile')->getMany([
+            'submissionIds' => [$submissionId],
+            'fileStages' => array_unique($fileStages),
+        ]);
+
+        $files = [];
+        $mainFileIds = [];
+
+        foreach ($filesIterator as $file) {
+            $fileStage = $file->getData('fileStage');
+            $workflowStage = $this->getWorkflowStageFromFileStage($fileStage);
+            $fileId = $file->getId();
+            $mainFileIds[] = $fileId;
+
+            $files[] = [
+                'id' => $fileId,
+                'fileId' => $file->getData('fileId'),
+                'name' => $file->getLocalizedData('name'),
+                'mimetype' => $file->getData('mimetype'),
+                'fileStage' => $fileStage,
+                'workflowStage' => $workflowStage,
+                'workflowStageName' => $workflowStage == 4 ? 'Copyediting' : 'Production',
+                'createdAt' => $file->getData('createdAt'),
+                'updatedAt' => $file->getData('updatedAt'),
+                'uploaderUserId' => $file->getData('uploaderUserId'),
+                'isDependent' => false,
+                'parentFileId' => null,
+            ];
+        }
+
+        foreach ($mainFileIds as $mainFileId) {
+            $dependentFilesIterator = Services::get('submissionFile')->getMany([
+                'assocTypes' => [ASSOC_TYPE_SUBMISSION_FILE],
+                'assocIds' => [$mainFileId],
+                'submissionIds' => [$submissionId],
+                'fileStages' => [SUBMISSION_FILE_DEPENDENT],
+                'includeDependentFiles' => true,
+            ]);
+
+            foreach ($dependentFilesIterator as $depFile) {
+                $parentWorkflowStage = null;
+                $parentStageName = 'Dependent';
+                foreach ($files as $parentFile) {
+                    if ($parentFile['id'] == $mainFileId) {
+                        $parentWorkflowStage = $parentFile['workflowStage'];
+                        $parentStageName = $parentFile['workflowStageName'];
+                        break;
+                    }
+                }
+
+                $files[] = [
+                    'id' => $depFile->getId(),
+                    'fileId' => $depFile->getData('fileId'),
+                    'name' => $depFile->getLocalizedData('name'),
+                    'mimetype' => $depFile->getData('mimetype'),
+                    'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                    'workflowStage' => $parentWorkflowStage,
+                    'workflowStageName' => $parentStageName,
+                    'createdAt' => $depFile->getData('createdAt'),
+                    'updatedAt' => $depFile->getData('updatedAt'),
+                    'uploaderUserId' => $depFile->getData('uploaderUserId'),
+                    'isDependent' => true,
+                    'parentFileId' => $mainFileId,
+                ];
+            }
+        }
+
+        return $response->withJson([
+            'success' => true,
+            'submissionId' => $submissionId,
+            'files' => $files,
+        ], 200);
+    }
+
+    public function downloadWorkflowFile($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submissionFileId = (int) $args['submissionFileId'];
+
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        if ($submissionFile->getData('submissionId') != $submissionId) {
+            return $response->withStatus(403)->withJsonError('api.403.unauthorized');
+        }
+
+        $allowedStages = [
+            SUBMISSION_FILE_COPYEDIT,
+            SUBMISSION_FILE_FINAL,
+            SUBMISSION_FILE_PRODUCTION_READY,
+            SUBMISSION_FILE_PROOF,
+            SUBMISSION_FILE_DEPENDENT,
+        ];
+
+        if (!in_array($submissionFile->getData('fileStage'), $allowedStages)) {
+            return $response->withStatus(403)->withJsonError('api.403.unauthorized');
+        }
+
+        if ($submissionFile->getData('fileStage') == SUBMISSION_FILE_DEPENDENT) {
+            $parentFileId = $submissionFile->getData('assocId');
+            if ($parentFileId) {
+                $parentFile = Services::get('submissionFile')->get($parentFileId);
+                if (!$parentFile || !in_array($parentFile->getData('fileStage'), [
+                    SUBMISSION_FILE_COPYEDIT,
+                    SUBMISSION_FILE_FINAL,
+                    SUBMISSION_FILE_PRODUCTION_READY,
+                    SUBMISSION_FILE_PROOF,
+                ])) {
+                    return $response->withStatus(403)->withJsonError('api.403.unauthorized');
+                }
+            }
+        }
+
+        $fileContent = Services::get('file')->fs->read($submissionFile->getData('path'));
+
+        if ($fileContent === false) {
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+
+        $filename = $submissionFile->getLocalizedData('name');
+
+        return $response
+            ->withHeader('Content-Type', $submissionFile->getData('mimetype'))
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withHeader('Content-Length', strlen($fileContent))
+            ->write($fileContent);
+    }
+
+    private function getWorkflowStageFromFileStage($fileStage)
+    {
+        $copyeditingStages = [SUBMISSION_FILE_COPYEDIT, SUBMISSION_FILE_FINAL];
+        $productionStages = [SUBMISSION_FILE_PRODUCTION_READY, SUBMISSION_FILE_PROOF];
+
+        if (in_array($fileStage, $copyeditingStages)) {
+            return 4;
+        }
+        if (in_array($fileStage, $productionStages)) {
+            return 5;
+        }
+        return null;
+    }
+}
