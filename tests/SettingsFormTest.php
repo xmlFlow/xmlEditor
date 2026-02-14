@@ -10,7 +10,8 @@ use PHPUnit\Framework\TestCase;
  */
 class SettingsFormTest extends TestCase
 {
-    private array $settings = [];
+    /** @var array */
+    private $settings = [];
 
     protected function setUp(): void
     {
@@ -69,12 +70,22 @@ class SettingsFormTest extends TestCase
 
     // Helper methods that simulate plugin setting behavior
 
-    private function getSetting(int $contextId, string $key): mixed
+    /**
+     * @param int $contextId
+     * @param string $key
+     * @return mixed
+     */
+    private function getSetting($contextId, $key)
     {
         return $this->settings[$contextId][$key] ?? null;
     }
 
-    private function updateSetting(int $contextId, string $key, mixed $value): void
+    /**
+     * @param int $contextId
+     * @param string $key
+     * @param mixed $value
+     */
+    private function updateSetting($contextId, $key, $value)
     {
         if (!isset($this->settings[$contextId])) {
             $this->settings[$contextId] = [];

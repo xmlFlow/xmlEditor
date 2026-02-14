@@ -10,7 +10,8 @@ use PHPUnit\Framework\TestCase;
  */
 class JournalMetadataServiceTest extends TestCase
 {
-    private array $settings = [];
+    /** @var array */
+    private $settings = [];
 
     protected function setUp(): void
     {
@@ -161,12 +162,21 @@ class JournalMetadataServiceTest extends TestCase
 
     // Helper methods that simulate service behavior
 
-    private function getSetting(int $contextId, string $key): mixed
+    /**
+     * @param int $contextId
+     * @param string $key
+     * @return mixed
+     */
+    private function getSetting($contextId, $key)
     {
         return $this->settings[$contextId][$key] ?? null;
     }
 
-    private function getStoredMetadata(int $contextId): ?array
+    /**
+     * @param int $contextId
+     * @return array|null
+     */
+    private function getStoredMetadata($contextId)
     {
         $json = $this->getSetting($contextId, 'journalMetadata');
         if (!$json) {
@@ -175,18 +185,31 @@ class JournalMetadataServiceTest extends TestCase
         return json_decode($json, true);
     }
 
-    private function getLastSyncedAt(int $contextId): ?string
+    /**
+     * @param int $contextId
+     * @return string|null
+     */
+    private function getLastSyncedAt($contextId)
     {
         return $this->getSetting($contextId, 'lastSyncedAt');
     }
 
-    private function getLastSyncedTimestamp(int $contextId): ?int
+    /**
+     * @param int $contextId
+     * @return int|null
+     */
+    private function getLastSyncedTimestamp($contextId)
     {
         $timestamp = $this->getSetting($contextId, 'lastSyncedTimestamp');
         return $timestamp !== null ? (int) $timestamp : null;
     }
 
-    private function needsSync(int $contextId, int $maxAgeHours = 24): bool
+    /**
+     * @param int $contextId
+     * @param int $maxAgeHours
+     * @return bool
+     */
+    private function needsSync($contextId, $maxAgeHours = 24)
     {
         $timestamp = $this->getLastSyncedTimestamp($contextId);
         if ($timestamp === null) {
@@ -195,7 +218,11 @@ class JournalMetadataServiceTest extends TestCase
         return (time() - $timestamp) > ($maxAgeHours * 3600);
     }
 
-    private function getSyncStatus(int $contextId): array
+    /**
+     * @param int $contextId
+     * @return array
+     */
+    private function getSyncStatus($contextId)
     {
         $metadata = $this->getStoredMetadata($contextId);
         $lastSyncedAt = $this->getLastSyncedAt($contextId);
@@ -214,7 +241,13 @@ class JournalMetadataServiceTest extends TestCase
         ];
     }
 
-    private function getMetadataValue(int $contextId, string $key, mixed $default = null): mixed
+    /**
+     * @param int $contextId
+     * @param string $key
+     * @param mixed $default
+     * @return mixed
+     */
+    private function getMetadataValue($contextId, $key, $default = null)
     {
         $metadata = $this->getStoredMetadata($contextId);
         if ($metadata === null) {
