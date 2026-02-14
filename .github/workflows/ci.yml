@@ -24,28 +24,20 @@ jobs:
         include:
           - branch: stable-3_3_0
             php: '7.4'
-            phpunit: '^9.6'
           - branch: stable-3_3_0
             php: '8.0'
-            phpunit: '^9.6'
           - branch: stable-3_4_0
             php: '8.0'
-            phpunit: '^9.6'
           - branch: stable-3_4_0
             php: '8.1'
-            phpunit: '^10.5'
           - branch: stable-3_4_0
             php: '8.2'
-            phpunit: '^10.5'
           - branch: stable-3_5_0
             php: '8.1'
-            phpunit: '^10.5'
           - branch: stable-3_5_0
             php: '8.2'
-            phpunit: '^10.5'
           - branch: stable-3_5_0
             php: '8.3'
-            phpunit: '^10.5'
 
     steps:
       - name: Checkout code
@@ -67,24 +59,11 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: dom, curl, libxml, mbstring, zip, json, xml
-          coverage: xdebug
-          tools: composer:v2
-
-      - name: Remove composer.lock for clean install
-        if: steps.check-branch.outputs.match == 'true'
-        run: rm -f composer.lock
-
-      - name: Install dependencies
-        if: steps.check-branch.outputs.match == 'true'
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: Install PHPUnit
-        if: steps.check-branch.outputs.match == 'true'
-        run: composer require --dev phpunit/phpunit:${{ matrix.phpunit }} --no-interaction --with-all-dependencies
+          tools: phpunit
 
       - name: Run tests
         if: steps.check-branch.outputs.match == 'true'
-        run: vendor/bin/phpunit tests --testdox || true
+        run: phpunit tests --testdox
 
   code-quality:
     name: Code Quality (PSR-12)
@@ -99,7 +78,7 @@ jobs:
         with:
           php-version: '8.2'
           extensions: dom, curl, libxml, mbstring, zip, json
-          tools: composer:v2, php-cs-fixer
+          tools: php-cs-fixer
 
       - name: Create PHP CS Fixer config
         run: |
@@ -125,30 +104,7 @@ jobs:
           EOF
 
       - name: Run PHP CS Fixer (dry run)
-        run: php-cs-fixer fix --dry-run --diff || true
-
-  security:
-    name: Security Check
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          extensions: dom, curl, libxml, mbstring, zip, json
-          tools: composer:v2
-
-      - name: Install dependencies
-        run: |
-          rm -f composer.lock
-          composer install --prefer-dist --no-interaction --no-progress
-
-      - name: Run Composer audit
-        run: composer audit --format=plain || true
+        run: php-cs-fixer fix --dry-run --diff
 
   validate:
     name: Validate Composer
