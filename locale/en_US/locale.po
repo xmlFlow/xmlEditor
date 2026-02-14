@@ -15,31 +15,76 @@ msgid "plugins.generic.xmlEditor.displayName"
 msgstr "XML Editor Plugin"
 
 msgid "plugins.generic.xmlEditor.description"
-msgstr "Lightweight plugin for editing XML files with media/image support."
-
-msgid "plugins.generic.xmlEditor.links.editWithXmlEditor"
-msgstr "Edit XML"
+msgstr "Lightweight plugin for converting Word documents to JATS XML."
 
 msgid "plugins.generic.xmlEditor.name"
 msgstr "XML Editor"
 
-msgid "plugins.generic.xmlEditor.archive.noArticle"
-msgstr "No article file available"
+msgid "plugins.generic.xmlEditor.links.convertWordToXml"
+msgstr "Convert Word to XML"
 
-msgid "plugins.generic.xmlEditor.notification.saved"
-msgstr "Document saved successfully"
+msgid "plugins.generic.xmlEditor.conversion.success"
+msgstr "Word document converted successfully"
 
-msgid "plugins.generic.xmlEditor.notification.error"
-msgstr "An error occurred while saving"
+msgid "plugins.generic.xmlEditor.conversion.error"
+msgstr "Error converting Word document"
 
-msgid "plugins.generic.xmlEditor.media.uploadSuccess"
-msgstr "Media uploaded successfully"
+msgid "plugins.generic.xmlEditor.conversion.processing"
+msgstr "Converting document..."
 
-msgid "plugins.generic.xmlEditor.media.uploadError"
-msgstr "Media upload failed"
+msgid "plugins.generic.xmlEditor.galley.created"
+msgstr "Galley created successfully"
 
-msgid "plugins.generic.xmlEditor.media.deleteSuccess"
-msgstr "Media deleted successfully"
+msgid "plugins.generic.xmlEditor.settings.sync"
+msgstr "OJS Metadata Synchronization"
 
-msgid "plugins.generic.xmlEditor.media.deleteError"
-msgstr "Media deletion failed"
+msgid "plugins.generic.xmlEditor.settings.ojsSynced"
+msgstr "OJS Synced"
+
+msgid "plugins.generic.xmlEditor.settings.notSynced"
+msgstr "Not Synced"
+
+msgid "plugins.generic.xmlEditor.settings.lastSynced"
+msgstr "Last synchronized"
+
+msgid "plugins.generic.xmlEditor.settings.syncNow"
+msgstr "Sync Now"
+
+msgid "plugins.generic.xmlEditor.settings.syncedMetadata"
+msgstr "Synced Journal Metadata"
+
+msgid "plugins.generic.xmlEditor.settings.conversion"
+msgstr "JATS Conversion Options"
+
+msgid "plugins.generic.xmlEditor.settings.reorderReferences"
+msgstr "Reorder references by citation order"
+
+msgid "plugins.generic.xmlEditor.settings.splitReferences"
+msgstr "Split combined references into individual entries"
+
+msgid "plugins.generic.xmlEditor.settings.processBrackets"
+msgstr "Add brackets to inline reference citations"
+
+msgid "plugins.generic.xmlEditor.metadata.name"
+msgstr "Journal Name"
+
+msgid "plugins.generic.xmlEditor.metadata.slug"
+msgstr "Slug"
+
+msgid "plugins.generic.xmlEditor.metadata.urlPath"
+msgstr "URL Path"
+
+msgid "plugins.generic.xmlEditor.metadata.primaryLocale"
+msgstr "Primary Language"
+
+msgid "plugins.generic.xmlEditor.metadata.onlineIssn"
+msgstr "Online ISSN"
+
+msgid "plugins.generic.xmlEditor.metadata.printIssn"
+msgstr "Print ISSN"
+
+msgid "plugins.generic.xmlEditor.metadata.publisher"
+msgstr "Publisher"
+
+msgid "plugins.generic.xmlEditor.metadata.contactEmail"
+msgstr "Contact Email"
