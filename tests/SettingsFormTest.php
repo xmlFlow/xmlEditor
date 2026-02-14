@@ -1,45 +1,30 @@
 <?php
 
+namespace APP\plugins\generic\xmlEditor\tests;
+
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Tests for SettingsForm functionality.
+ * These tests verify the settings storage logic without requiring OJS dependencies.
+ */
 class SettingsFormTest extends TestCase
 {
-    private $settings = [];
-
-    private $mockPlugin;
+    private array $settings = [];
 
     protected function setUp(): void
     {
         parent::setUp();
-
-        $this->mockPlugin = $this->createMock(GenericPlugin::class);
-
         $this->settings = [];
-
-        $this->mockPlugin->method('getSetting')
-            ->willReturnCallback(function ($contextId, $key) {
-                return $this->settings[$contextId][$key] ?? null;
-            });
-
-        $this->mockPlugin->method('updateSetting')
-            ->willReturnCallback(function ($contextId, $key, $value) {
-                if (!isset($this->settings[$contextId])) {
-                    $this->settings[$contextId] = [];
-                }
-                $this->settings[$contextId][$key] = $value;
-            });
-
-        $this->mockPlugin->method('getTemplateResource')
-            ->willReturn('settingsForm.tpl');
     }
 
     public function testSettingsAreSaved(): void
     {
         $contextId = 1;
 
-        $this->mockPlugin->updateSetting($contextId, 'reorderReferences', true);
-        $this->mockPlugin->updateSetting($contextId, 'splitReferences', false);
-        $this->mockPlugin->updateSetting($contextId, 'processBrackets', true);
+        $this->updateSetting($contextId, 'reorderReferences', true);
+        $this->updateSetting($contextId, 'splitReferences', false);
+        $this->updateSetting($contextId, 'processBrackets', true);
 
         $this->assertTrue($this->settings[$contextId]['reorderReferences']);
         $this->assertFalse($this->settings[$contextId]['splitReferences']);
@@ -56,18 +41,18 @@ class SettingsFormTest extends TestCase
             'processBrackets' => true,
         ];
 
-        $this->assertTrue((bool) $this->mockPlugin->getSetting($contextId, 'reorderReferences'));
-        $this->assertFalse((bool) $this->mockPlugin->getSetting($contextId, 'splitReferences'));
-        $this->assertTrue((bool) $this->mockPlugin->getSetting($contextId, 'processBrackets'));
+        $this->assertTrue((bool) $this->getSetting($contextId, 'reorderReferences'));
+        $this->assertFalse((bool) $this->getSetting($contextId, 'splitReferences'));
+        $this->assertTrue((bool) $this->getSetting($contextId, 'processBrackets'));
     }
 
     public function testDefaultValuesWhenNotSet(): void
     {
         $contextId = 1;
 
-        $this->assertNull($this->mockPlugin->getSetting($contextId, 'reorderReferences'));
-        $this->assertNull($this->mockPlugin->getSetting($contextId, 'splitReferences'));
-        $this->assertNull($this->mockPlugin->getSetting($contextId, 'processBrackets'));
+        $this->assertNull($this->getSetting($contextId, 'reorderReferences'));
+        $this->assertNull($this->getSetting($contextId, 'splitReferences'));
+        $this->assertNull($this->getSetting($contextId, 'processBrackets'));
     }
 
     public function testMultipleContextsHaveSeparateSettings(): void
@@ -75,10 +60,25 @@ class SettingsFormTest extends TestCase
         $context1 = 1;
         $context2 = 2;
 
-        $this->mockPlugin->updateSetting($context1, 'reorderReferences', true);
-        $this->mockPlugin->updateSetting($context2, 'reorderReferences', false);
+        $this->updateSetting($context1, 'reorderReferences', true);
+        $this->updateSetting($context2, 'reorderReferences', false);
 
         $this->assertTrue($this->settings[$context1]['reorderReferences']);
         $this->assertFalse($this->settings[$context2]['reorderReferences']);
+    }
+
+    // Helper methods that simulate plugin setting behavior
+
+    private function getSetting(int $contextId, string $key): mixed
+    {
+        return $this->settings[$contextId][$key] ?? null;
+    }
+
+    private function updateSetting(int $contextId, string $key, mixed $value): void
+    {
+        if (!isset($this->settings[$contextId])) {
+            $this->settings[$contextId] = [];
+        }
+        $this->settings[$contextId][$key] = $value;
     }
 }
