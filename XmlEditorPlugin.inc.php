@@ -1,95 +1,146 @@
 <?php
 
-/**
- * @file plugins/generic/xmlEditor/XmlEditorPlugin.inc.php
- *
- * Copyright (c) 2003-2019 Simon Fraser University
- * Copyright (c) 2003-2019 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
- *
- * @class XmlEditorPlugin
- * @ingroup plugins_generic_xmleditor
- *
- * @brief XML Editor plugin - Lightweight XML editor with media support
- *
- */
-
 import('lib.pkp.classes.plugins.GenericPlugin');
 
-define('DAR_MANIFEST_FILE', 'manifest.xml');
-define('DAR_MANUSCRIPT_FILE', 'manuscript.xml');
+class XmlEditorPlugin extends GenericPlugin
+{
+    private $metadataService;
 
-/**
- * Class XmlEditorPlugin
- */
-class XmlEditorPlugin extends GenericPlugin {
-	/**
-	 * @copydoc Plugin::getDisplayName()
-	 */
-	function getDisplayName() {
+	public function getDisplayName(): string
+	{
 		return __('plugins.generic.xmlEditor.displayName');
 	}
 
-	/**
-	 * @copydoc Plugin::getDescription()
-	 */
-	function getDescription() {
+	public function getDescription(): string
+	{
 		return __('plugins.generic.xmlEditor.description');
 	}
 
-	/**
-	 * @copydoc Plugin::register()
-	 */
-	function register($category, $path, $mainContextId = null) {
+	public function register($category, $path, $mainContextId = null): bool
+	{
 		if (parent::register($category, $path, $mainContextId)) {
 			if ($this->getEnabled()) {
-				// Register callbacks to add editor action to file grids
-				HookRegistry::register('editorsubmissiondetailsfilesgridhandler::initfeatures', [$this, 'addActionsToFileGrid']);
-				HookRegistry::register('editorreviewfilesgridhandler::initfeatures', [$this, 'addActionsToFileGrid']);
-				HookRegistry::register('copyeditfilesgridhandler::initfeatures', [$this, 'addActionsToFileGrid']);
-				HookRegistry::register('productionreadyfilesgridhandler::initfeatures', [$this, 'addActionsToFileGrid']);
-				HookRegistry::register('LoadHandler', array($this, 'callbackLoadHandler'));
-				HookRegistry::register('TemplateManager::fetch', array($this, 'templateFetchCallback'));
+				HookRegistry::register('LoadHandler', [$this, 'callbackLoadHandler']);
+				HookRegistry::register('TemplateManager::fetch', [$this, 'templateFetchCallback']);
+
+				$this->ensureApiSymlink();
 
 				$this->_registerTemplateResource();
+
+				$this->autoSyncMetadataIfNeeded($mainContextId);
 			}
 			return true;
 		}
 		return false;
 	}
 
-	/**
-	 * Get XML editor URL
-	 * @param $request PKPRequest
-	 * @return string
-	 */
-	function getEditorUrl($request) {
-		return $this->getPluginUrl($request) . '/editor';
+	private function autoSyncMetadataIfNeeded(?int $contextId): void
+	{
+		if ($contextId === null) {
+			$request = Application::get()->getRequest();
+			$context = $request->getContext();
+			if ($context) {
+				$contextId = $context->getId();
+			}
+		}
+
+		if ($contextId === null) {
+			return;
+		}
+
+		$lastSynced = $this->getSetting($contextId, 'lastSyncedTimestamp');
+		if ($lastSynced === null) {
+			$this->syncJournalMetadata($contextId);
+		}
 	}
 
-	/**
-	 * Get plugin URL
-	 * @param $request PKPRequest
-	 * @return string
-	 */
-	function getPluginUrl($request) {
+	public function syncJournalMetadata(int $contextId): array
+	{
+		import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+		$metadataService = new JournalMetadataService($this);
+		return $metadataService->syncMetadata($contextId);
+	}
+
+	public function getMetadataService(): JournalMetadataService
+	{
+		if ($this->metadataService === null) {
+			import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+			$this->metadataService = new JournalMetadataService($this);
+		}
+		return $this->metadataService;
+	}
+
+	public function getCanEnable(): bool
+	{
+		return $this->isApiSymlinkPossible();
+	}
+
+	public function getCanDisable(): bool
+	{
+		return true;
+	}
+
+	private function isApiSymlinkPossible(): bool
+	{
+		$apiDir = BASE_SYS_DIR . '/api/v1';
+		return is_writable($apiDir) || is_writable(BASE_SYS_DIR . '/api');
+	}
+
+	private function ensureApiSymlink(): void
+	{
+		$symlinkPath = BASE_SYS_DIR . '/api/v1/xmlEditor';
+		$targetPath = $this->getPluginPath() . '/api/v1/xmlEditor';
+
+		if (is_link($symlinkPath)) {
+			if (readlink($symlinkPath) === realpath($targetPath)) {
+				return;
+			}
+			@unlink($symlinkPath);
+		}
+
+		if (is_dir($symlinkPath) && !is_link($symlinkPath)) {
+			error_log('XML Editor: Cannot create API symlink - directory already exists at ' . $symlinkPath);
+			return;
+		}
+
+		if (@symlink(realpath($targetPath), $symlinkPath)) {
+			error_log('XML Editor: Created API symlink at ' . $symlinkPath);
+		} else {
+			error_log('XML Editor: Failed to create API symlink. Please manually create: ln -s ' . realpath($targetPath) . ' ' . $symlinkPath);
+		}
+	}
+
+	private function removeApiSymlink(): void
+	{
+		$symlinkPath = BASE_SYS_DIR . '/api/v1/xmlEditor';
+
+		if (is_link($symlinkPath)) {
+			@unlink($symlinkPath);
+			error_log('XML Editor: Removed API symlink at ' . $symlinkPath);
+		}
+	}
+
+	public function getPluginUrl($request): string
+	{
 		return $request->getBaseUrl() . '/' . $this->getPluginPath();
 	}
 
-	/**
-	 * @param $hookName string The name of the invoked hook
-	 * @param $args
-	 * @return bool
-	 * @see PKPPageRouter::route()
-	 */
-	public function callbackLoadHandler($hookName, $args) {
+	public function getApiUrl($request): string
+	{
+		$context = $request->getContext();
+		$contextPath = $context ? $context->getPath() : 'index';
+		return $request->getBaseUrl() . '/' . $contextPath . '/api/v1/xmlEditor';
+	}
+
+	public function callbackLoadHandler(string $hookName, array $args): bool
+	{
 		$page = $args[0];
 		$op = $args[1];
 
 		switch ("$page/$op") {
-			case 'xmlEditor/editor':
-			case 'xmlEditor/json':
-			case 'xmlEditor/media':
+			case 'xmlEditor/convertWordToXml':
+			case 'xmlEditor/diagnostic':
+			case 'xmlEditor/createGalley':
 				define('HANDLER_CLASS', 'XmlEditorHandler');
 				define('XMLEDITOR_PLUGIN_NAME', $this->getName());
 				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.inc.php';
@@ -99,24 +150,8 @@ class XmlEditorPlugin extends GenericPlugin {
 		return false;
 	}
 
-	/**
-	 * Add actions to file grid
-	 * @param $hookName string The name of the invoked hook
-	 * @param $params array Hook parameters
-	 * @return bool
-	 */
-	public function addActionsToFileGrid($hookName, $params) {
-		// This hook is called when grid features are initialized
-		// The actual action adding is handled by templateFetchCallback
-		return false;
-	}
-
-	/**
-	 * Adds additional links to submission files grid row
-	 * @param $hookName string The name of the invoked hook
-	 * @param $params array Hook parameters
-	 */
-	public function templateFetchCallback($hookName, $params) {
+	public function templateFetchCallback(string $hookName, array $params): void
+	{
 		$request = $this->getRequest();
 		$router = $request->getRouter();
 		$dispatcher = $router->getDispatcher();
@@ -128,44 +163,91 @@ class XmlEditorPlugin extends GenericPlugin {
 			$row = $templateMgr->getTemplateVars('row');
 			$data = $row->getData();
 
-			if (is_array($data) && (isset($data['submissionFile']))) {
+			if (is_array($data) && isset($data['submissionFile'])) {
 				$submissionFile = $data['submissionFile'];
 				$fileExtension = strtolower($submissionFile->getData('mimetype'));
 
-				// Get stage ID
-				$stageId = (int)$request->getUserVar('stageId');
+				$stageId = (int) $request->getUserVar('stageId');
 
-				// Add edit action for XML files
-				if (strtolower($fileExtension) == 'text/xml') {
-					import('lib.pkp.classes.linkAction.request.OpenWindowAction');
-					$this->_editWithXmlEditorAction($row, $dispatcher, $request, $submissionFile, $stageId);
+				if ($fileExtension == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+					import('lib.pkp.classes.linkAction.request.PostAndRedirectAction');
+					$this->addConvertWordToXmlAction($row, $dispatcher, $request, $submissionFile, $stageId);
 				}
 			}
 		}
 	}
 
-	/**
-	 * Adds edit with XML Editor action to files grid
-	 * @param $row SubmissionFilesGridRow
-	 * @param Dispatcher $dispatcher
-	 * @param PKPRequest $request
-	 * @param $submissionFile SubmissionFile
-	 * @param int $stageId
-	 */
-	private function _editWithXmlEditorAction($row, Dispatcher $dispatcher, PKPRequest $request, $submissionFile, int $stageId): void {
+	private function addConvertWordToXmlAction(
+		$row,
+		Dispatcher $dispatcher,
+		PKPRequest $request,
+		$submissionFile,
+		int $stageId
+	): void {
+		$submissionId = $submissionFile->getData('submissionId');
+
+		$conversionUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'convertWordToXml', null, [
+			'submissionId' => $submissionId,
+			'submissionFileId' => $submissionFile->getData('id'),
+			'stageId' => $stageId
+		]);
+
+		$redirectUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'workflow', 'access', $submissionId);
+
 		$row->addAction(new LinkAction(
-			'xmleditor_editor',
-			new OpenWindowAction(
-				$dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'editor', null,
-					array(
-						'submissionId' => $submissionFile->getData('submissionId'),
-						'submissionFileId' => $submissionFile->getData('id'),
-						'stageId' => $stageId
-					)
-				)
-			),
-			__('plugins.generic.xmlEditor.links.editWithXmlEditor'),
+			'xmleditor_convert',
+			new PostAndRedirectAction($conversionUrl, $redirectUrl),
+			__('plugins.generic.xmlEditor.links.convertWordToXml'),
 			null
 		));
 	}
+
+	public function getActions($request, $actionArgs): array
+	{
+		$router = $request->getRouter();
+		import('lib.pkp.classes.linkAction.request.AjaxModal');
+		return array_merge(
+			$this->getEnabled() ? [
+				new LinkAction(
+					'settings',
+					new AjaxModal(
+						$router->url($request, null, null, 'manage', null, [
+							'verb' => 'settings',
+							'plugin' => $this->getName(),
+							'category' => 'generic'
+						]),
+						$this->getDisplayName()
+					),
+					__('manager.plugins.settings'),
+					null
+				),
+			] : [],
+			parent::getActions($request, $actionArgs)
+		);
+	}
+
+	public function manage($args, $request)
+	{
+		switch ($request->getUserVar('verb')) {
+			case 'settings':
+				$context = $request->getContext();
+				$contextId = $context ? $context->getId() : CONTEXT_SITE;
+
+				import('plugins.generic.xmlEditor.classes.SettingsForm');
+				$form = new SettingsForm($this, $contextId);
+
+				if ($request->getUserVar('save')) {
+					$form->readInputData();
+					if ($form->validate()) {
+						$form->execute();
+						return new JSONMessage(true);
+					}
+				} else {
+					$form->initData();
+				}
+				return new JSONMessage(true, $form->fetch($request));
+		}
+		return parent::manage($args, $request);
+	}
+
 }
