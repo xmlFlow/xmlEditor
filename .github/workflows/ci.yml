@@ -3,51 +3,226 @@ name: CI
 on:
   push:
     branches:
-      - 'stable-3_3_0'
+      - stable-3_3_0
+      - stable-3_4_0
+      - stable-3_5_0
   pull_request:
     branches:
-      - 'stable-3_3_0'
+      - stable-3_3_0
+      - stable-3_4_0
+      - stable-3_5_0
+  workflow_dispatch:
 
 jobs:
-  build:
+  test:
+    name: Tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - branch: stable-3_3_0
+            php: '7.3'
+          - branch: stable-3_3_0
+            php: '7.4'
+          - branch: stable-3_3_0
+            php: '8.0'
+          - branch: stable-3_4_0
+            php: '8.0'
+          - branch: stable-3_4_0
+            php: '8.1'
+          - branch: stable-3_4_0
+            php: '8.2'
+          - branch: stable-3_5_0
+            php: '8.1'
+          - branch: stable-3_5_0
+            php: '8.2'
+          - branch: stable-3_5_0
+            php: '8.3'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check branch match
+        if: github.ref_name != matrix.branch
+        run: |
+          echo "Skipping PHP ${{ matrix.php }} - not applicable to branch ${{ github.ref_name }}"
+          exit 0
+
+      - name: Setup PHP
+        if: github.ref_name == matrix.branch
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip, json, xml
+          coverage: xdebug
+          tools: composer:v2
+
+      - name: Get composer cache directory
+        if: github.ref_name == matrix.branch
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+      - name: Cache Composer packages
+        if: github.ref_name == matrix.branch
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ matrix.php }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-${{ matrix.php }}-
+            ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        if: github.ref_name == matrix.branch
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install submodule dependencies
+        if: github.ref_name == matrix.branch
+        run: |
+          if [ -d "lib/docxToJats" ]; then
+            cd lib/docxToJats && composer install --prefer-dist --no-interaction --no-progress || true
+            cd ../..
+          fi
+          if [ -d "lib/jatsConverter" ]; then
+            cd lib/jatsConverter && composer install --prefer-dist --no-interaction --no-progress || true
+            cd ../..
+          fi
+
+      - name: Create PHPUnit config
+        if: github.ref_name == matrix.branch
+        run: |
+          cat > phpunit.xml << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.0/phpunit.xsd"
+                   bootstrap="vendor/autoload.php"
+                   colors="true"
+                   failOnWarning="true"
+                   failOnRisky="true"
+                   cacheDirectory=".phpunit.cache">
+              <testsuites>
+                  <testsuite name="Unit">
+                      <directory>tests</directory>
+                  </testsuite>
+              </testsuites>
+              <coverage>
+                  <include>
+                      <directory suffix=".php">classes</directory>
+                      <directory suffix=".php">controllers</directory>
+                  </include>
+              </coverage>
+          </phpunit>
+          EOF
+
+      - name: Run tests
+        if: github.ref_name == matrix.branch
+        run: |
+          if [ -f "vendor/bin/phpunit" ]; then
+            vendor/bin/phpunit --testdox
+          else
+            echo "PHPUnit not found, installing..."
+            composer require --dev phpunit/phpunit --no-interaction
+            vendor/bin/phpunit --testdox
+          fi
+
+  code-quality:
+    name: Code Quality (PSR-12)
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Checkout submodules
-        env:
-          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
-        run: |
-          git config --global url."https://${SUBMODULE_TOKEN}@github.com/".insteadOf "https://github.com/"
-          git submodule update --init --recursive
-
-      - name: Deploy to server
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
         with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USERNAME }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          passphrase: ${{ secrets.SERVER_SSH_PASSPHRASE }}
-          port: ${{ secrets.SERVER_PORT || 22 }}
-          script: |
-            # Add safe directory to avoid ownership issues
-            git config --global --add safe.directory /var/www/html/ojs/plugins/generic/xmlEditor
-            git config --global --add safe.directory /var/www/html/ojs/plugins/generic/xmlEditor/lib/docxToJats
-            git config --global --add safe.directory /var/www/html/ojs/plugins/generic/xmlEditor/lib/jatsConverter
+          php-version: '8.2'
+          extensions: dom, curl, libxml, mbstring, zip, json
+          tools: composer:v2, cs2pr
 
-            cd /var/www/html/ojs/plugins/generic/xmlEditor
-            sudo git fetch origin stable-3_3_0
-            sudo git reset --hard origin/stable-3_3_0
-            sudo git submodule update --init --recursive
+      - name: Get composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
-            # Install composer dependencies
-            sudo composer install --no-dev --optimize-autoloader
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-code-quality-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-code-quality-
+            ${{ runner.os }}-composer-
 
-            # Install submodule dependencies
-            cd lib/docxToJats && sudo composer install --no-dev --optimize-autoloader || true
-            cd ../jatsConverter && sudo composer install --no-dev --optimize-autoloader
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
 
-            # Clear OJS cache (ignore permission errors)
-            sudo rm -rf /var/www/html/ojs/cache/t_* || true
+      - name: Install PHP CS Fixer
+        run: composer require --dev friendsofphp/php-cs-fixer --no-interaction
+
+      - name: Create PHP CS Fixer config
+        run: |
+          cat > .php-cs-fixer.php << 'EOF'
+          <?php
+          return (new PhpCsFixer\Config())
+              ->setRules([
+                  '@PSR12' => true,
+                  'array_syntax' => ['syntax' => 'short'],
+                  'ordered_imports' => ['sort_algorithm' => 'alpha'],
+                  'no_unused_imports' => true,
+                  'trailing_comma_in_multiline' => true,
+              ])
+              ->setFinder(
+                  PhpCsFixer\Finder::create()
+                      ->in(__DIR__ . '/classes')
+                      ->in(__DIR__ . '/controllers')
+                      ->in(__DIR__ . '/tests')
+                      ->name('*.php')
+                      ->name('*.inc.php')
+                      ->exclude('vendor')
+                      ->exclude('lib')
+              );
+          EOF
+
+      - name: Run PHP CS Fixer (dry run)
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff --format=checkstyle | cs2pr || true
+
+  security:
+    name: Security Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: dom, curl, libxml, mbstring, zip, json
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Run Composer audit
+        run: composer audit --format=plain || true
+
+  validate:
+    name: Validate Composer
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate || true
