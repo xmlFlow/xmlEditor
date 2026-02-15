@@ -5,7 +5,7 @@ A generic plugin for Open Journal Systems (OJS) that enables editing of XML file
 ## Requirements
 
 - OJS 3.3.x
-- PHP 7.3+
+- PHP 8.1+
 
 ## Features
 
