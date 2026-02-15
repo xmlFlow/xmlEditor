@@ -150,6 +150,11 @@ class XmlEditorPlugin extends GenericPlugin
             case 'xmlEditor/convertWordToXml':
             case 'xmlEditor/diagnostic':
             case 'xmlEditor/createGalley':
+            // Issue galley endpoints
+            case 'xmlEditor/createIssueGalley':
+            case 'xmlEditor/getIssueGalley':
+            case 'xmlEditor/deleteIssueGalley':
+            case 'xmlEditor/listIssueGalleys':
                 define('HANDLER_CLASS', 'XmlEditorHandler');
                 define('XMLEDITOR_PLUGIN_NAME', $this->getName());
                 $args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.php';
