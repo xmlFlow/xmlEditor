@@ -2,9 +2,6 @@
 
 import('classes.handler.Handler');
 import('classes.notification.NotificationManager');
-require_once __DIR__ . "/../lib/docxToJats/vendor/autoload.php";
-use docx2jats\DOCXArchive;
-use docx2jats\jats\Document;
 
 class XmlEditorHandler extends Handler {
 	public $submission;
@@ -129,6 +126,9 @@ class XmlEditorHandler extends Handler {
 	}
 
 	public function convertWordToXml($args, $request) {
+		// Load docxToJats library only when needed
+		require_once __DIR__ . "/../lib/docxToJats/vendor/autoload.php";
+
 		$submissionFileId = (int)$request->getUserVar('submissionFileId');
 		$submissionId = (int)$request->getUserVar('submissionId');
 		$stageId = (int)$request->getUserVar('stageId');
