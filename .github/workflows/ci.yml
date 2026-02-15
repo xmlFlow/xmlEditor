@@ -152,6 +152,7 @@ jobs:
           passphrase: ${{ secrets.SERVER_SSH_PASSPHRASE }}
           script: |
             cd /var/www/html/ojs/plugins/generic/xmlEditor
-            git fetch origin
-            git reset --hard origin/stable-3_3_0
+            sudo git fetch origin
+            sudo git checkout stable-3_3_0
+            sudo git reset --hard origin/stable-3_3_0
             echo "Deployed commit: $(git rev-parse HEAD)"
