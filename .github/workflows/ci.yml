@@ -155,4 +155,5 @@ jobs:
             sudo git fetch origin
             sudo git checkout stable-3_3_0
             sudo git reset --hard origin/stable-3_3_0
+            sudo git submodule update --init --recursive
             echo "Deployed commit: $(git rev-parse HEAD)"
