@@ -542,6 +542,9 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 	 * @return User|null The user if token is valid, null otherwise
 	 */
 	private function _getUserFromJwtToken($jwt) {
+		// Load OJS vendor autoload for Firebase JWT library
+		require_once BASE_SYS_DIR . '/lib/pkp/lib/vendor/autoload.php';
+
 		$secret = Config::getVar('security', 'api_key_secret', '');
 		if (!$secret) {
 			error_log("XmlEditor: No api_key_secret configured");
