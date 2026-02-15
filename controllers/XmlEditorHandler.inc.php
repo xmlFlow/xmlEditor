@@ -553,7 +553,13 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 
 		try {
 			// Use Firebase JWT library (included in OJS)
-			$decoded = \Firebase\JWT\JWT::decode($jwt, new \Firebase\JWT\Key($secret, 'HS256'));
+			// Support both v5.x (without Key class) and v6.x (with Key class)
+			if (class_exists('\Firebase\JWT\Key')) {
+				$decoded = \Firebase\JWT\JWT::decode($jwt, new \Firebase\JWT\Key($secret, 'HS256'));
+			} else {
+				// Firebase JWT v5.x API
+				$decoded = \Firebase\JWT\JWT::decode($jwt, $secret, array('HS256'));
+			}
 			error_log("XmlEditor: JWT decoded successfully: " . print_r($decoded, true));
 
 			// The decoded token contains the API key
