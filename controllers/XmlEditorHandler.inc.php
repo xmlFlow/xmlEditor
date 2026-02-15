@@ -19,6 +19,11 @@ class XmlEditorHandler extends Handler {
 			array(ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_REVIEWER, ROLE_ID_AUTHOR),
 			array('convertWordToXml', 'diagnostic', 'createGalley')
 		);
+		// Issue galley operations - only for managers and editors
+		$this->addRoleAssignment(
+			array(ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR),
+			array('createIssueGalley', 'getIssueGalley', 'deleteIssueGalley', 'listIssueGalleys')
+		);
 	}
 
 	function initialize($request) {
@@ -32,12 +37,18 @@ class XmlEditorHandler extends Handler {
 	}
 
 	function authorize($request, &$args, $roleAssignments) {
-		if ($request->getUserVar('op') === 'diagnostic') {
+		$router = $request->getRouter();
+		$op = $router->getRequestedOp($request);
+		error_log("XmlEditorHandler::authorize() called, op=$op, args=" . print_r($args, true));
+
+		if ($op === 'diagnostic') {
 			return parent::authorize($request, $args, $roleAssignments);
 		}
 
-		if ($request->getUserVar('op') === 'createGalley') {
+		// API token authentication for createGalley (article galleys)
+		if ($op === 'createGalley') {
 			$apiToken = $request->getUserVar('apiToken');
+			error_log("XmlEditor: createGalley apiToken: " . ($apiToken ? 'yes' : 'no'));
 			if ($apiToken) {
 				$userDao = DAORegistry::getDAO('UserDAO');
 				$user = $userDao->getBySetting('apiKey', $apiToken);
@@ -46,6 +57,44 @@ class XmlEditorHandler extends Handler {
 					Validation::registerUserSession($user, $request);
 				}
 			}
+		}
+
+		// Issue galley operations - use JWT token authentication (same as OJS REST API)
+		$issueGalleyOps = array('createIssueGalley', 'getIssueGalley', 'deleteIssueGalley', 'listIssueGalleys');
+		error_log("XmlEditor: Checking if '$op' is in issueGalleyOps: " . (in_array($op, $issueGalleyOps) ? 'yes' : 'no'));
+		if (in_array($op, $issueGalleyOps)) {
+			error_log("XmlEditor: Issue galley operation detected: $op");
+			$apiToken = $request->getUserVar('apiToken');
+			error_log("XmlEditor: apiToken received: " . ($apiToken ? 'yes (length=' . strlen($apiToken) . ')' : 'no'));
+
+			if ($apiToken) {
+				// Try JWT token decoding first (OJS 3.3+ style)
+				$user = $this->_getUserFromJwtToken($apiToken);
+
+				// Fall back to raw API key lookup
+				if (!$user) {
+					$userDao = DAORegistry::getDAO('UserDAO');
+					$user = $userDao->getBySetting('apiKey', $apiToken);
+					error_log("XmlEditor: User found by raw apiKey: " . ($user ? 'yes' : 'no'));
+				}
+
+				if ($user) {
+					error_log("XmlEditor: User authenticated: " . $user->getUsername() . " (id=" . $user->getId() . ")");
+					import('lib.pkp.classes.security.Validation');
+					Validation::registerUserSession($user, $request);
+
+					// For issue galley ops, use context access policy instead of workflow stage
+					import('lib.pkp.classes.security.authorization.ContextAccessPolicy');
+					$this->addPolicy(new ContextAccessPolicy($request, $roleAssignments));
+					return parent::authorize($request, $args, $roleAssignments);
+				}
+			}
+
+			error_log("XmlEditor: Falling back to session-based auth");
+			// Fall back to session-based context authorization for issue galleys
+			import('lib.pkp.classes.security.authorization.ContextAccessPolicy');
+			$this->addPolicy(new ContextAccessPolicy($request, $roleAssignments));
+			return parent::authorize($request, $args, $roleAssignments);
 		}
 
 		import('lib.pkp.classes.security.authorization.WorkflowStageAccessPolicy');
@@ -483,5 +532,335 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 		$genres = $genreDao->getByDependenceAndContextId(false, $journal->getId());
 		$genre = $genres->next();
 		return $genre ? $genre->getId() : null;
+	}
+
+	/**
+	 * Decode JWT token and get user
+	 * Uses the same approach as OJS REST API authentication
+	 *
+	 * @param string $jwt The JWT token
+	 * @return User|null The user if token is valid, null otherwise
+	 */
+	private function _getUserFromJwtToken($jwt) {
+		$secret = Config::getVar('security', 'api_key_secret', '');
+		if (!$secret) {
+			error_log("XmlEditor: No api_key_secret configured");
+			return null;
+		}
+
+		try {
+			// Use Firebase JWT library (included in OJS)
+			$decoded = \Firebase\JWT\JWT::decode($jwt, new \Firebase\JWT\Key($secret, 'HS256'));
+			error_log("XmlEditor: JWT decoded successfully: " . print_r($decoded, true));
+
+			// The decoded token contains the API key
+			$apiKey = $decoded;
+
+			// Handle compatibility with old API keys that might be double-encoded
+			if (is_string($apiKey) && substr($apiKey, 0, 2) === '""') {
+				$apiKey = json_decode($apiKey);
+			}
+
+			if (!$apiKey) {
+				error_log("XmlEditor: No API key in decoded token");
+				return null;
+			}
+
+			// Look up user by API key
+			$userDao = DAORegistry::getDAO('UserDAO');
+			$user = $userDao->getBySetting('apiKey', $apiKey);
+
+			if ($user && $user->getData('apiKeyEnabled')) {
+				error_log("XmlEditor: User found via JWT: " . $user->getUsername());
+				return $user;
+			}
+
+			error_log("XmlEditor: No user found for API key from JWT");
+			return null;
+
+		} catch (\Firebase\JWT\ExpiredException $e) {
+			error_log("XmlEditor: JWT token expired: " . $e->getMessage());
+			return null;
+		} catch (\Firebase\JWT\SignatureInvalidException $e) {
+			error_log("XmlEditor: JWT signature invalid: " . $e->getMessage());
+			return null;
+		} catch (Exception $e) {
+			error_log("XmlEditor: JWT decode error: " . $e->getMessage());
+			return null;
+		}
+	}
+
+	// ============================================================================
+	// Issue Galley Methods
+	// ============================================================================
+
+	/**
+	 * Create an issue galley
+	 * POST xmlEditor/createIssueGalley?issueId=X&apiToken=Y
+	 */
+	public function createIssueGalley($args, $request) {
+		$context = $request->getContext();
+		$contextId = $context->getId();
+
+		// Get JSON input
+		$jsonInput = file_get_contents('php://input');
+		$data = json_decode($jsonInput, true);
+
+		if (!$data) {
+			return new JSONMessage(false, array('error' => 'Invalid JSON input'));
+		}
+
+		$issueId = isset($data['issueId']) ? (int)$data['issueId'] : (int)$request->getUserVar('issueId');
+		$label = isset($data['label']) ? $data['label'] : 'XML';
+		$locale = isset($data['locale']) ? $data['locale'] : $context->getPrimaryLocale();
+		$jatsXml = isset($data['jatsXml']) ? $data['jatsXml'] : null;
+		$fileData = isset($data['file']) ? $data['file'] : null;
+
+		if (!$issueId) {
+			return new JSONMessage(false, array('error' => 'issueId is required'));
+		}
+
+		// Validate issue exists and belongs to this journal
+		$issueDao = DAORegistry::getDAO('IssueDAO');
+		$issue = $issueDao->getById($issueId, $contextId);
+
+		if (!$issue) {
+			return new JSONMessage(false, array('error' => 'Issue not found'));
+		}
+
+		// Create issue file
+		import('classes.file.IssueFileManager');
+		$issueFileManager = new IssueFileManager($issueId);
+
+		$issueFileDao = DAORegistry::getDAO('IssueFileDAO');
+		$issueGalleyDao = DAORegistry::getDAO('IssueGalleyDAO');
+
+		// Determine file content and type
+		$fileContent = null;
+		$mimeType = 'text/xml';
+		$originalFilename = 'issue-galley.xml';
+
+		if ($jatsXml) {
+			$fileContent = $jatsXml;
+			$mimeType = 'text/xml';
+			$originalFilename = 'issue-galley.xml';
+		} elseif ($fileData && isset($fileData['content'])) {
+			$fileContent = base64_decode($fileData['content']);
+			$mimeType = isset($fileData['mimeType']) ? $fileData['mimeType'] : 'application/octet-stream';
+			$originalFilename = isset($fileData['filename']) ? $fileData['filename'] : 'issue-galley';
+		}
+
+		if (!$fileContent) {
+			return new JSONMessage(false, array('error' => 'No file content provided (jatsXml or file required)'));
+		}
+
+		// Create temporary file
+		$tempFile = tempnam(sys_get_temp_dir(), 'issuegalley_');
+		file_put_contents($tempFile, $fileContent);
+
+		// Generate unique filename with extension upfront (before insert)
+		$extension = pathinfo($originalFilename, PATHINFO_EXTENSION) ?: 'xml';
+		$uniqueId = uniqid('', true);
+		$tempStoredFilename = $uniqueId . '.' . $extension;
+
+		// Create IssueFile
+		import('classes.issue.IssueFile');
+		$issueFile = new IssueFile();
+		$issueFile->setIssueId($issueId);
+		$issueFile->setServerFileName($tempStoredFilename); // Use setServerFileName, not setFileName
+		$issueFile->setFileType($mimeType);
+		$issueFile->setFileSize(strlen($fileContent));
+		$issueFile->setContentType(ISSUE_FILE_PUBLIC);
+		$issueFile->setOriginalFileName($originalFilename);
+		$issueFile->setDateUploaded(Core::getCurrentDate());
+		$issueFile->setDateModified(Core::getCurrentDate());
+
+		// Insert file record to get ID
+		$issueFileId = $issueFileDao->insertObject($issueFile);
+
+		// Update filename to use the actual file ID (more readable)
+		$storedFilename = $issueFileId . '.' . $extension;
+		$issueFile->setServerFileName($storedFilename);
+		$issueFileDao->updateObject($issueFile);
+
+		// Copy to issue files directory (use contentTypeToPath to get 'public' folder name)
+		$contentTypePath = $issueFileManager->contentTypeToPath(ISSUE_FILE_PUBLIC);
+		$destPath = $issueFileManager->getFilesDir() . $contentTypePath . '/' . $storedFilename;
+		$destDir = dirname($destPath);
+		if (!file_exists($destDir)) {
+			mkdir($destDir, 0777, true);
+		}
+		copy($tempFile, $destPath);
+		unlink($tempFile);
+
+		// Create IssueGalley
+		import('classes.issue.IssueGalley');
+		$issueGalley = new IssueGalley();
+		$issueGalley->setIssueId($issueId);
+		$issueGalley->setFileId($issueFileId);
+		$issueGalley->setLabel($label);
+		$issueGalley->setLocale($locale);
+		$issueGalley->setSequence($issueGalleyDao->getNextGalleySequence($issueId));
+
+		$galleyId = $issueGalleyDao->insertObject($issueGalley);
+
+		return new JSONMessage(true, array(
+			'success' => true,
+			'galleyId' => $galleyId,
+			'fileId' => $issueFileId,
+			'label' => $label,
+			'locale' => $locale
+		));
+	}
+
+	/**
+	 * Get issue galley content
+	 * GET xmlEditor/getIssueGalley?issueId=X&galleyId=Y
+	 */
+	public function getIssueGalley($args, $request) {
+		$context = $request->getContext();
+		$contextId = $context->getId();
+
+		$issueId = (int)$request->getUserVar('issueId');
+		$galleyId = (int)$request->getUserVar('galleyId');
+
+		if (!$issueId || !$galleyId) {
+			return new JSONMessage(false, array('error' => 'issueId and galleyId are required'));
+		}
+
+		// Validate issue
+		$issueDao = DAORegistry::getDAO('IssueDAO');
+		$issue = $issueDao->getById($issueId, $contextId);
+
+		if (!$issue) {
+			return new JSONMessage(false, array('error' => 'Issue not found'));
+		}
+
+		// Get galley
+		$issueGalleyDao = DAORegistry::getDAO('IssueGalleyDAO');
+		$galley = $issueGalleyDao->getById($galleyId, $issueId);
+
+		if (!$galley) {
+			return new JSONMessage(false, array('error' => 'Galley not found'));
+		}
+
+		// Get file content
+		import('classes.file.IssueFileManager');
+		$issueFileManager = new IssueFileManager($issueId);
+
+		$issueFileDao = DAORegistry::getDAO('IssueFileDAO');
+		$issueFile = $issueFileDao->getById($galley->getFileId());
+
+		if (!$issueFile) {
+			return new JSONMessage(false, array('error' => 'File not found'));
+		}
+
+		$filePath = $issueFileManager->getFilesDir() . ISSUE_FILE_PUBLIC . '/' . $issueFile->getFileName();
+
+		if (!file_exists($filePath)) {
+			return new JSONMessage(false, array('error' => 'File not found on disk'));
+		}
+
+		$content = file_get_contents($filePath);
+
+		return new JSONMessage(true, array(
+			'success' => true,
+			'galleyId' => $galleyId,
+			'fileId' => $issueFile->getId(),
+			'label' => $galley->getLabel(),
+			'locale' => $galley->getLocale(),
+			'mimeType' => $issueFile->getFileType(),
+			'content' => $content
+		));
+	}
+
+	/**
+	 * Delete an issue galley
+	 * POST xmlEditor/deleteIssueGalley?issueId=X&galleyId=Y
+	 */
+	public function deleteIssueGalley($args, $request) {
+		$context = $request->getContext();
+		$contextId = $context->getId();
+
+		$issueId = (int)$request->getUserVar('issueId');
+		$galleyId = (int)$request->getUserVar('galleyId');
+
+		if (!$issueId || !$galleyId) {
+			return new JSONMessage(false, array('error' => 'issueId and galleyId are required'));
+		}
+
+		// Validate issue
+		$issueDao = DAORegistry::getDAO('IssueDAO');
+		$issue = $issueDao->getById($issueId, $contextId);
+
+		if (!$issue) {
+			return new JSONMessage(false, array('error' => 'Issue not found'));
+		}
+
+		// Get and delete galley
+		$issueGalleyDao = DAORegistry::getDAO('IssueGalleyDAO');
+		$galley = $issueGalleyDao->getById($galleyId, $issueId);
+
+		if (!$galley) {
+			return new JSONMessage(false, array('error' => 'Galley not found'));
+		}
+
+		// Delete file
+		import('classes.file.IssueFileManager');
+		$issueFileManager = new IssueFileManager($issueId);
+		$issueFileManager->deleteById($galley->getFileId());
+
+		// Delete galley record
+		$issueGalleyDao->deleteObject($galley);
+
+		return new JSONMessage(true, array(
+			'success' => true,
+			'deleted' => true
+		));
+	}
+
+	/**
+	 * List all galleys for an issue
+	 * GET xmlEditor/listIssueGalleys?issueId=X
+	 */
+	public function listIssueGalleys($args, $request) {
+		$context = $request->getContext();
+		$contextId = $context->getId();
+
+		$issueId = (int)$request->getUserVar('issueId');
+
+		if (!$issueId) {
+			return new JSONMessage(false, array('error' => 'issueId is required'));
+		}
+
+		// Validate issue
+		$issueDao = DAORegistry::getDAO('IssueDAO');
+		$issue = $issueDao->getById($issueId, $contextId);
+
+		if (!$issue) {
+			return new JSONMessage(false, array('error' => 'Issue not found'));
+		}
+
+		// Get galleys
+		$issueGalleyDao = DAORegistry::getDAO('IssueGalleyDAO');
+		$galleysIterator = $issueGalleyDao->getByIssueId($issueId);
+
+		$galleys = array();
+		while ($galley = $galleysIterator->next()) {
+			$galleys[] = array(
+				'id' => $galley->getId(),
+				'issueId' => $galley->getIssueId(),
+				'fileId' => $galley->getFileId(),
+				'label' => $galley->getLabel(),
+				'locale' => $galley->getLocale(),
+				'sequence' => $galley->getSequence(),
+				'urlPath' => $galley->getData('urlPath')
+			);
+		}
+
+		return new JSONMessage(true, array(
+			'success' => true,
+			'galleys' => $galleys
+		));
 	}
 }
