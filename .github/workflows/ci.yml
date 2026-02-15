@@ -146,9 +146,10 @@ jobs:
       - name: Deploy to withanage.de
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: withanage.de
-          username: withanage
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USERNAME }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          passphrase: ${{ secrets.SERVER_SSH_PASSPHRASE }}
           script: |
             cd /var/www/html/ojs/plugins/generic/xmlEditor
             git fetch origin
