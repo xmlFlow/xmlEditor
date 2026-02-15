@@ -137,10 +137,18 @@ class XmlEditorPlugin extends GenericPlugin
 		$page = $args[0];
 		$op = $args[1];
 
+		error_log("XmlEditor Plugin LoadHandler: page=$page, op=$op");
+
 		switch ("$page/$op") {
 			case 'xmlEditor/convertWordToXml':
 			case 'xmlEditor/diagnostic':
 			case 'xmlEditor/createGalley':
+			// Issue galley endpoints
+			case 'xmlEditor/createIssueGalley':
+			case 'xmlEditor/getIssueGalley':
+			case 'xmlEditor/deleteIssueGalley':
+			case 'xmlEditor/listIssueGalleys':
+				error_log("XmlEditor Plugin: Matched route $page/$op, loading handler");
 				define('HANDLER_CLASS', 'XmlEditorHandler');
 				define('XMLEDITOR_PLUGIN_NAME', $this->getName());
 				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.inc.php';
