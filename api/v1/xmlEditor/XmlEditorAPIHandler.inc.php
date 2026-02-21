@@ -115,6 +115,11 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'uploadDependentFile'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
                 ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/contributors/{submissionId}/{publicationId}',
+                    'handler' => [$this, 'updateContributors'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
             ],
             'DELETE' => [
                 [
@@ -2169,5 +2174,198 @@ class XmlEditorAPIHandler extends APIHandler
             return 5;
         }
         return null;
+    }
+
+    /**
+     * Update contributors (authors) for a publication
+     * POST /xmlEditor/contributors/{submissionId}/{publicationId}
+     *
+     * @param $slimRequest Request Slim request object
+     * @param $response Response object
+     * @param $args array Route arguments
+     * @return Response
+     */
+    public function updateContributors($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $submissionId = (int) $args['submissionId'];
+        $publicationId = (int) $args['publicationId'];
+
+        // Get submission
+        $submission = Services::get('submission')->get($submissionId);
+        if (!$submission || $submission->getData('contextId') !== $context->getId()) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        // Get publication
+        $publication = Services::get('publication')->get($publicationId);
+        if (!$publication || $publication->getData('submissionId') !== $submissionId) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $body = $slimRequest->getParsedBody();
+        if (empty($body) || !isset($body['authors'])) {
+            return $response->withStatus(400)->withJson([
+                'success' => false,
+                'error' => 'authors array is required'
+            ]);
+        }
+
+        $authors = $body['authors'];
+        $affiliations = isset($body['affiliations']) ? $body['affiliations'] : [];
+        $results = [];
+
+        // Get the Author user group for this context
+        $userGroupDao = DAORegistry::getDAO('UserGroupDAO');
+        $authorUserGroups = $userGroupDao->getByRoleId($context->getId(), ROLE_ID_AUTHOR);
+        $authorUserGroupId = null;
+        while ($authorUserGroup = $authorUserGroups->next()) {
+            $authorUserGroupId = $authorUserGroup->getId();
+            break; // Get first author user group
+        }
+
+        if (!$authorUserGroupId) {
+            return $response->withStatus(500)->withJson([
+                'success' => false,
+                'error' => 'Could not find Author user group'
+            ]);
+        }
+
+        // Get existing authors for this publication
+        $authorDao = DAORegistry::getDAO('AuthorDAO');
+        $existingAuthors = $authorDao->getByPublicationId($publicationId);
+        $existingAuthorsByEmail = [];
+        $existingAuthorsByName = [];
+        while ($existingAuthor = $existingAuthors->next()) {
+            $email = $existingAuthor->getData('email');
+            if ($email) {
+                $existingAuthorsByEmail[strtolower($email)] = $existingAuthor;
+            }
+            $nameKey = strtolower($existingAuthor->getLocalizedGivenName() . ' ' . $existingAuthor->getLocalizedFamilyName());
+            $existingAuthorsByName[$nameKey] = $existingAuthor;
+        }
+
+        // Build affiliation lookup
+        $affiliationMap = [];
+        foreach ($affiliations as $aff) {
+            if (isset($aff['id'])) {
+                $parts = array_filter([
+                    isset($aff['institution']) ? $aff['institution'] : null,
+                    isset($aff['department']) ? $aff['department'] : null,
+                    isset($aff['city']) ? $aff['city'] : null,
+                    isset($aff['country']) ? $aff['country'] : null
+                ]);
+                $affiliationMap[$aff['id']] = implode(', ', $parts);
+            }
+        }
+
+        $locale = $context->getPrimaryLocale();
+
+        foreach ($authors as $index => $authorData) {
+            $givenNames = isset($authorData['givenNames']) ? $authorData['givenNames'] : '';
+            $surname = isset($authorData['surname']) ? $authorData['surname'] : '';
+            $email = isset($authorData['email']) ? $authorData['email'] : '';
+            $orcid = isset($authorData['orcid']) ? $authorData['orcid'] : null;
+            $corresp = isset($authorData['corresp']) ? $authorData['corresp'] : false;
+            $authorAffiliations = isset($authorData['affiliations']) ? $authorData['affiliations'] : [];
+
+            // Build affiliation string
+            $affiliationStrings = [];
+            foreach ($authorAffiliations as $affId) {
+                if (isset($affiliationMap[$affId])) {
+                    $affiliationStrings[] = $affiliationMap[$affId];
+                }
+            }
+            $affiliationString = implode('; ', $affiliationStrings);
+
+            // Check if author exists
+            $existingAuthor = null;
+            if ($email && isset($existingAuthorsByEmail[strtolower($email)])) {
+                $existingAuthor = $existingAuthorsByEmail[strtolower($email)];
+            } elseif (isset($existingAuthorsByName[strtolower($givenNames . ' ' . $surname)])) {
+                $existingAuthor = $existingAuthorsByName[strtolower($givenNames . ' ' . $surname)];
+            }
+
+            try {
+                if ($existingAuthor) {
+                    // Update existing author
+                    $existingAuthor->setGivenName($givenNames, $locale);
+                    $existingAuthor->setFamilyName($surname, $locale);
+                    $existingAuthor->setEmail($email);
+                    $existingAuthor->setAffiliation($affiliationString, $locale);
+                    $existingAuthor->setSequence($index + 1);
+                    if ($orcid) {
+                        // Ensure ORCID is in URL format
+                        $orcidUrl = strpos($orcid, 'http') === 0 ? $orcid : 'https://orcid.org/' . $orcid;
+                        $existingAuthor->setOrcid($orcidUrl);
+                    }
+
+                    $authorDao->updateObject($existingAuthor);
+
+                    // Handle primary contact
+                    if ($corresp) {
+                        $publication = Services::get('publication')->edit($publication, [
+                            'primaryContactId' => $existingAuthor->getId()
+                        ], $request);
+                    }
+
+                    $results[] = [
+                        'action' => 'updated',
+                        'authorName' => $givenNames . ' ' . $surname,
+                        'success' => true
+                    ];
+                } else {
+                    // Create new author
+                    $author = $authorDao->newDataObject();
+                    $author->setData('publicationId', $publicationId);
+                    $author->setGivenName($givenNames, $locale);
+                    $author->setFamilyName($surname, $locale);
+                    $author->setEmail($email);
+                    $author->setAffiliation($affiliationString, $locale);
+                    $author->setSequence($index + 1);
+                    $author->setUserGroupId($authorUserGroupId);
+                    $author->setIncludeInBrowse(true);
+                    if ($orcid) {
+                        $orcidUrl = strpos($orcid, 'http') === 0 ? $orcid : 'https://orcid.org/' . $orcid;
+                        $author->setOrcid($orcidUrl);
+                    }
+
+                    $authorId = $authorDao->insertObject($author);
+
+                    // Handle primary contact
+                    if ($corresp) {
+                        $publication = Services::get('publication')->edit($publication, [
+                            'primaryContactId' => $authorId
+                        ], $request);
+                    }
+
+                    $results[] = [
+                        'action' => 'created',
+                        'authorName' => $givenNames . ' ' . $surname,
+                        'success' => true,
+                        'authorId' => $authorId
+                    ];
+                }
+            } catch (Exception $e) {
+                $results[] = [
+                    'action' => 'error',
+                    'authorName' => $givenNames . ' ' . $surname,
+                    'success' => false,
+                    'error' => $e->getMessage()
+                ];
+            }
+        }
+
+        return $response->withJson([
+            'success' => true,
+            'contributorResults' => $results,
+            'authorUserGroupId' => $authorUserGroupId
+        ]);
     }
 }
