@@ -230,4 +230,55 @@ class XmlEditorAPIHandlerTest extends TestCase
             'APIHandler should be imported via use statement'
         );
     }
+
+    public function testContributorsEndpointExists(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            '/contributors/{submissionId}/{publicationId}',
+            $handlerFile,
+            'Contributors endpoint pattern should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'public function updateContributors(',
+            $handlerFile,
+            'updateContributors method should be defined'
+        );
+    }
+
+    public function testPublicationMetadataEndpointExists(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            '/publication-metadata/{submissionId}/{publicationId}',
+            $handlerFile,
+            'Publication metadata endpoint pattern should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'public function updatePublicationMetadata(',
+            $handlerFile,
+            'updatePublicationMetadata method should be defined'
+        );
+    }
+
+    public function testLocaleFilterServiceImport(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            'use APP\plugins\generic\xmlEditor\LocaleFilterService',
+            $handlerFile,
+            'LocaleFilterService should be imported in XmlEditorAPIHandler'
+        );
+    }
 }
