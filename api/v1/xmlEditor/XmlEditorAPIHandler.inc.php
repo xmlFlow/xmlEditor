@@ -2242,7 +2242,9 @@ class XmlEditorAPIHandler extends APIHandler
         $existingAuthors = $authorDao->getByPublicationId($publicationId);
         $existingAuthorsByEmail = [];
         $existingAuthorsByName = [];
-        while ($existingAuthor = $existingAuthors->next()) {
+
+        // getByPublicationId returns an array, not an iterator
+        foreach ($existingAuthors as $existingAuthor) {
             $email = $existingAuthor->getData('email');
             if ($email) {
                 $existingAuthorsByEmail[strtolower($email)] = $existingAuthor;
@@ -2294,19 +2296,25 @@ class XmlEditorAPIHandler extends APIHandler
 
             try {
                 if ($existingAuthor) {
-                    // Update existing author
-                    $existingAuthor->setGivenName($givenNames, $locale);
-                    $existingAuthor->setFamilyName($surname, $locale);
-                    $existingAuthor->setEmail($email);
-                    $existingAuthor->setAffiliation($affiliationString, $locale);
-                    $existingAuthor->setSequence($index + 1);
-                    if ($orcid) {
-                        // Ensure ORCID is in URL format
-                        $orcidUrl = strpos($orcid, 'http') === 0 ? $orcid : 'https://orcid.org/' . $orcid;
-                        $existingAuthor->setOrcid($orcidUrl);
+                    // Update existing author using the AuthorService to ensure hooks are called
+                    $updateParams = [
+                        'givenName' => [$locale => $givenNames],
+                        'familyName' => [$locale => $surname],
+                        'affiliation' => [$locale => $affiliationString],
+                        'seq' => $index + 1,
+                    ];
+
+                    if ($email) {
+                        $updateParams['email'] = $email;
                     }
 
-                    $authorDao->updateObject($existingAuthor);
+                    if ($orcid) {
+                        $orcidUrl = strpos($orcid, 'http') === 0 ? $orcid : 'https://orcid.org/' . $orcid;
+                        $updateParams['orcid'] = $orcidUrl;
+                    }
+
+                    $authorService = Services::get('author');
+                    $authorService->edit($existingAuthor, $updateParams, $request);
 
                     // Handle primary contact
                     if ($corresp) {
@@ -2321,12 +2329,14 @@ class XmlEditorAPIHandler extends APIHandler
                         'success' => true
                     ];
                 } else {
-                    // Create new author
+                    // Create new author using the AuthorService to ensure hooks are called
+                    $authorDao = DAORegistry::getDAO('AuthorDAO');
                     $author = $authorDao->newDataObject();
                     $author->setData('publicationId', $publicationId);
                     $author->setGivenName($givenNames, $locale);
                     $author->setFamilyName($surname, $locale);
-                    $author->setEmail($email);
+                    // Email is required - use placeholder if empty
+                    $author->setEmail($email ?: 'author' . ($index + 1) . '@placeholder.local');
                     $author->setAffiliation($affiliationString, $locale);
                     $author->setSequence($index + 1);
                     $author->setUserGroupId($authorUserGroupId);
@@ -2336,7 +2346,10 @@ class XmlEditorAPIHandler extends APIHandler
                         $author->setOrcid($orcidUrl);
                     }
 
-                    $authorId = $authorDao->insertObject($author);
+                    // Use the author service to ensure hooks are called
+                    $authorService = Services::get('author');
+                    $newAuthor = $authorService->add($author, $request);
+                    $authorId = $newAuthor->getId();
 
                     // Handle primary contact
                     if ($corresp) {
