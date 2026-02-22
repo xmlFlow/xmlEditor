@@ -11,10 +11,12 @@ use PKP\plugins\PluginRegistry;
 use PKP\db\DAORegistry;
 use PKP\file\FileManager;
 use PKP\file\PrivateFileManager;
+use PKP\submission\PKPSubmission;
 use PKP\submissionFile\SubmissionFile;
 use PKP\facades\Locale;
 
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
+use APP\plugins\generic\xmlEditor\LocaleFilterService;
 
 class XmlEditorAPIHandler extends APIHandler
 {
@@ -126,6 +128,16 @@ class XmlEditorAPIHandler extends APIHandler
                 [
                     'pattern' => $this->getEndpointPattern() . '/dependentFile/{submissionId}',
                     'handler' => [$this, 'uploadDependentFile'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/contributors/{submissionId}/{publicationId}',
+                    'handler' => [$this, 'updateContributors'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/publication-metadata/{submissionId}/{publicationId}',
+                    'handler' => [$this, 'updatePublicationMetadata'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
                 ],
             ],
@@ -1077,7 +1089,7 @@ class XmlEditorAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        if ($publication->getData('status') == STATUS_PUBLISHED) {
+        if ($publication->getData('status') == PKPSubmission::STATUS_PUBLISHED) {
             return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
         }
 
@@ -1532,6 +1544,347 @@ class XmlEditorAPIHandler extends APIHandler
 
             Repo::submissionFile()->add($newDependentFile);
             unlink($tmpFile);
+        }
+    }
+
+    /**
+     * Update contributors (authors) for a publication
+     * POST /xmlEditor/contributors/{submissionId}/{publicationId}
+     *
+     * @param $slimRequest Request Slim request object
+     * @param $response Response object
+     * @param $args array Route arguments
+     * @return Response
+     */
+    public function updateContributors($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $submissionId = (int) $args['submissionId'];
+        $publicationId = (int) $args['publicationId'];
+
+        // Get submission
+        $submission = Repo::submission()->get($submissionId);
+        if (!$submission || $submission->getData('contextId') !== $context->getId()) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        // Get publication
+        $publication = Repo::publication()->get($publicationId);
+        if (!$publication || $publication->getData('submissionId') !== $submissionId) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $body = $slimRequest->getParsedBody();
+        if (empty($body) || !isset($body['authors'])) {
+            return $response->withStatus(400)->withJson([
+                'success' => false,
+                'error' => 'authors array is required'
+            ]);
+        }
+
+        $authors = $body['authors'];
+        $affiliations = $body['affiliations'] ?? [];
+        $results = [];
+
+        // Get the Author user group for this context using OJS 3.4 pattern
+        $authorUserGroup = Repo::userGroup()->getFirstSubmitAsAuthorUserGroup($context->getId());
+        if (!$authorUserGroup) {
+            // Fallback: try to get any author user group
+            $authorUserGroups = Repo::userGroup()
+                ->getCollector()
+                ->filterByContextIds([$context->getId()])
+                ->filterByRoleIds([ROLE_ID_AUTHOR])
+                ->getMany();
+
+            $authorUserGroup = $authorUserGroups->first();
+        }
+
+        if (!$authorUserGroup) {
+            return $response->withStatus(500)->withJson([
+                'success' => false,
+                'error' => 'Could not find Author user group'
+            ]);
+        }
+
+        $authorUserGroupId = $authorUserGroup->getId();
+
+        // Get existing authors for this publication
+        $existingAuthors = Repo::author()->getCollector()
+            ->filterByPublicationIds([$publicationId])
+            ->getMany();
+
+        $existingAuthorsByEmail = [];
+        $existingAuthorsByName = [];
+        foreach ($existingAuthors as $existingAuthor) {
+            $email = $existingAuthor->getData('email');
+            if ($email) {
+                $existingAuthorsByEmail[strtolower($email)] = $existingAuthor;
+            }
+            $nameKey = strtolower($existingAuthor->getLocalizedGivenName() . ' ' . $existingAuthor->getLocalizedFamilyName());
+            $existingAuthorsByName[$nameKey] = $existingAuthor;
+        }
+
+        // Build affiliation lookup
+        $affiliationMap = [];
+        foreach ($affiliations as $aff) {
+            if (isset($aff['id'])) {
+                $parts = array_filter([
+                    $aff['institution'] ?? null,
+                    $aff['department'] ?? null,
+                    $aff['city'] ?? null,
+                    $aff['country'] ?? null
+                ]);
+                $affiliationMap[$aff['id']] = implode(', ', $parts);
+            }
+        }
+
+        $locale = $context->getPrimaryLocale();
+
+        foreach ($authors as $index => $authorData) {
+            $givenNames = $authorData['givenNames'] ?? '';
+            $surname = $authorData['surname'] ?? '';
+            $email = $authorData['email'] ?? '';
+            $orcid = $authorData['orcid'] ?? null;
+            $corresp = $authorData['corresp'] ?? false;
+            $authorAffiliations = $authorData['affiliations'] ?? [];
+
+            // Build affiliation string
+            $affiliationStrings = [];
+            foreach ($authorAffiliations as $affId) {
+                if (isset($affiliationMap[$affId])) {
+                    $affiliationStrings[] = $affiliationMap[$affId];
+                }
+            }
+            $affiliationString = implode('; ', $affiliationStrings);
+
+            // Check if author exists
+            $existingAuthor = null;
+            if ($email && isset($existingAuthorsByEmail[strtolower($email)])) {
+                $existingAuthor = $existingAuthorsByEmail[strtolower($email)];
+            } elseif (isset($existingAuthorsByName[strtolower($givenNames . ' ' . $surname)])) {
+                $existingAuthor = $existingAuthorsByName[strtolower($givenNames . ' ' . $surname)];
+            }
+
+            try {
+                if ($existingAuthor) {
+                    // Update existing author using the Repo to ensure hooks are called
+                    $updateParams = [
+                        'givenName' => [$locale => $givenNames],
+                        'familyName' => [$locale => $surname],
+                        'affiliation' => [$locale => $affiliationString],
+                        'seq' => $index + 1,
+                    ];
+
+                    if ($email) {
+                        $updateParams['email'] = $email;
+                    }
+
+                    if ($orcid) {
+                        $orcidUrl = strpos($orcid, 'http') === 0 ? $orcid : 'https://orcid.org/' . $orcid;
+                        $updateParams['orcid'] = $orcidUrl;
+                    }
+
+                    Repo::author()->edit($existingAuthor, $updateParams);
+
+                    // Handle primary contact
+                    if ($corresp) {
+                        Repo::publication()->edit($publication, [
+                            'primaryContactId' => $existingAuthor->getId()
+                        ]);
+                    }
+
+                    $results[] = [
+                        'action' => 'updated',
+                        'authorName' => $givenNames . ' ' . $surname,
+                        'success' => true
+                    ];
+                } else {
+                    // Create new author
+                    $author = Repo::author()->newDataObject([
+                        'publicationId' => $publicationId,
+                        'email' => $email ?: 'author' . ($index + 1) . '@placeholder.local',
+                        'seq' => $index + 1,
+                        'userGroupId' => $authorUserGroupId,
+                        'includeInBrowse' => true,
+                    ]);
+
+                    $author->setGivenName($givenNames, $locale);
+                    $author->setFamilyName($surname, $locale);
+                    $author->setAffiliation($affiliationString, $locale);
+
+                    if ($orcid) {
+                        $orcidUrl = strpos($orcid, 'http') === 0 ? $orcid : 'https://orcid.org/' . $orcid;
+                        $author->setData('orcid', $orcidUrl);
+                    }
+
+                    $authorId = Repo::author()->add($author);
+
+                    // Handle primary contact
+                    if ($corresp) {
+                        Repo::publication()->edit($publication, [
+                            'primaryContactId' => $authorId
+                        ]);
+                    }
+
+                    $results[] = [
+                        'action' => 'created',
+                        'authorName' => $givenNames . ' ' . $surname,
+                        'success' => true,
+                        'authorId' => $authorId
+                    ];
+                }
+            } catch (\Exception $e) {
+                $results[] = [
+                    'action' => 'error',
+                    'authorName' => $givenNames . ' ' . $surname,
+                    'success' => false,
+                    'error' => $e->getMessage()
+                ];
+            }
+        }
+
+        return $response->withJson([
+            'success' => true,
+            'contributorResults' => $results,
+            'authorUserGroupId' => $authorUserGroupId
+        ]);
+    }
+
+    /**
+     * Update publication metadata with locale filtering
+     * POST /xmlEditor/publication-metadata/{submissionId}/{publicationId}
+     *
+     * This endpoint filters incoming metadata to only include locales that are
+     * supported by the journal, preventing "This language is not accepted" errors.
+     *
+     * @param $slimRequest Request Slim request object
+     * @param $response Response object
+     * @param $args array Route arguments
+     * @return Response
+     */
+    public function updatePublicationMetadata($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJson([
+                'success' => false,
+                'error' => 'Context not found'
+            ]);
+        }
+
+        $submissionId = (int) $args['submissionId'];
+        $publicationId = (int) $args['publicationId'];
+
+        // Get submission
+        $submission = Repo::submission()->get($submissionId);
+        if (!$submission || $submission->getData('contextId') !== $context->getId()) {
+            return $response->withStatus(404)->withJson([
+                'success' => false,
+                'error' => 'Submission not found'
+            ]);
+        }
+
+        // Get publication
+        $publication = Repo::publication()->get($publicationId);
+        if (!$publication || $publication->getData('submissionId') !== $submissionId) {
+            return $response->withStatus(404)->withJson([
+                'success' => false,
+                'error' => 'Publication not found'
+            ]);
+        }
+
+        // Check if publication is published
+        if ($publication->getData('status') === PKPSubmission::STATUS_PUBLISHED) {
+            return $response->withStatus(403)->withJson([
+                'success' => false,
+                'error' => 'Cannot modify a published publication. Create a new version first.'
+            ]);
+        }
+
+        // Get request body
+        $body = $slimRequest->getParsedBody();
+        if (empty($body)) {
+            return $response->withStatus(400)->withJson([
+                'success' => false,
+                'error' => 'No data provided'
+            ]);
+        }
+
+        // Use the LocaleFilterService
+        $localeFilter = new LocaleFilterService();
+
+        // Get supported locales for form/submission data
+        $supportedFormLocales = $localeFilter->getSupportedFormLocales($context);
+        $supportedSubmissionLocales = $localeFilter->getSupportedSubmissionLocales($context);
+
+        // Use submission locales for publication metadata
+        $supportedLocales = !empty($supportedSubmissionLocales) ? $supportedSubmissionLocales : $supportedFormLocales;
+
+        // Define which fields are localized in publication metadata
+        $localizedFields = [
+            'title',
+            'abstract',
+            'subtitle',
+            'coverage',
+            'discipline',
+            'keywords',
+            'subjects',
+            'agencies',
+            'type',
+            'rights',
+            'source',
+            'copyrightHolder',
+            'prefix'
+        ];
+
+        // Validate and report unsupported locales before filtering
+        $validationReport = $localeFilter->validateMetadata($body, $supportedLocales, $localizedFields);
+        $filteredData = $localeFilter->filterPublicationMetadata($body, $supportedLocales, $localizedFields);
+
+        // Remove empty arrays that result from filtering
+        foreach ($localizedFields as $field) {
+            if (isset($filteredData[$field]) && is_array($filteredData[$field]) && empty($filteredData[$field])) {
+                unset($filteredData[$field]);
+            }
+        }
+
+        // If no valid data remains, return an error
+        if (empty($filteredData)) {
+            return $response->withStatus(400)->withJson([
+                'success' => false,
+                'error' => 'No valid metadata after locale filtering',
+                'supportedLocales' => $supportedLocales,
+                'unsupportedLocalesProvided' => $validationReport['unsupportedLocalesFound']
+            ]);
+        }
+
+        try {
+            // Update the publication with filtered data
+            Repo::publication()->edit($publication, $filteredData);
+
+            return $response->withJson([
+                'success' => true,
+                'publicationId' => $publication->getId(),
+                'supportedLocales' => $supportedLocales,
+                'filteredFields' => array_keys($filteredData),
+                'localeValidation' => $validationReport,
+                'message' => !$validationReport['valid']
+                    ? 'Metadata updated. Some locales were filtered out: ' . implode(', ', $validationReport['unsupportedLocalesFound'])
+                    : 'Metadata updated successfully'
+            ]);
+        } catch (\Exception $e) {
+            return $response->withStatus(500)->withJson([
+                'success' => false,
+                'error' => 'Failed to update publication: ' . $e->getMessage()
+            ]);
         }
     }
 }
