@@ -120,6 +120,11 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'updateContributors'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
                 ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/publication-metadata/{submissionId}/{publicationId}',
+                    'handler' => [$this, 'updatePublicationMetadata'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
             ],
             'DELETE' => [
                 [
@@ -2380,5 +2385,138 @@ class XmlEditorAPIHandler extends APIHandler
             'contributorResults' => $results,
             'authorUserGroupId' => $authorUserGroupId
         ]);
+    }
+
+    /**
+     * Update publication metadata with locale filtering
+     * POST /xmlEditor/publication-metadata/{submissionId}/{publicationId}
+     *
+     * This endpoint filters incoming metadata to only include locales that are
+     * supported by the journal, preventing "This language is not accepted" errors.
+     *
+     * @param $slimRequest Request Slim request object
+     * @param $response Response object
+     * @param $args array Route arguments
+     * @return Response
+     */
+    public function updatePublicationMetadata($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJson([
+                'success' => false,
+                'error' => 'Context not found'
+            ]);
+        }
+
+        $submissionId = (int) $args['submissionId'];
+        $publicationId = (int) $args['publicationId'];
+
+        // Get submission
+        $submission = Services::get('submission')->get($submissionId);
+        if (!$submission || $submission->getData('contextId') !== $context->getId()) {
+            return $response->withStatus(404)->withJson([
+                'success' => false,
+                'error' => 'Submission not found'
+            ]);
+        }
+
+        // Get publication
+        $publication = Services::get('publication')->get($publicationId);
+        if (!$publication || $publication->getData('submissionId') !== $submissionId) {
+            return $response->withStatus(404)->withJson([
+                'success' => false,
+                'error' => 'Publication not found'
+            ]);
+        }
+
+        // Check if publication is published
+        if ($publication->getData('status') === STATUS_PUBLISHED) {
+            return $response->withStatus(403)->withJson([
+                'success' => false,
+                'error' => 'Cannot modify a published publication. Create a new version first.'
+            ]);
+        }
+
+        // Get request body
+        $body = $slimRequest->getParsedBody();
+        if (empty($body)) {
+            return $response->withStatus(400)->withJson([
+                'success' => false,
+                'error' => 'No data provided'
+            ]);
+        }
+
+        // Import and use the LocaleFilterService
+        import('plugins.generic.xmlEditor.classes.LocaleFilterService');
+        $localeFilter = new LocaleFilterService();
+
+        // Get supported locales for form/submission data
+        $supportedFormLocales = $localeFilter->getSupportedFormLocales($context);
+        $supportedSubmissionLocales = $localeFilter->getSupportedSubmissionLocales($context);
+
+        // Use submission locales for publication metadata
+        $supportedLocales = !empty($supportedSubmissionLocales) ? $supportedSubmissionLocales : $supportedFormLocales;
+
+        // Define which fields are localized in publication metadata
+        $localizedFields = [
+            'title',
+            'abstract',
+            'subtitle',
+            'coverage',
+            'discipline',
+            'keywords',
+            'subjects',
+            'agencies',
+            'type',
+            'rights',
+            'source',
+            'copyrightHolder',
+            'prefix'
+        ];
+
+        // Validate and report unsupported locales before filtering
+        $validationReport = $localeFilter->validateMetadata($body, $supportedLocales, $localizedFields);
+        $filteredData = $localeFilter->filterPublicationMetadata($body, $supportedLocales, $localizedFields);
+
+        // Remove empty arrays that result from filtering
+        foreach ($localizedFields as $field) {
+            if (isset($filteredData[$field]) && is_array($filteredData[$field]) && empty($filteredData[$field])) {
+                unset($filteredData[$field]);
+            }
+        }
+
+        // If no valid data remains, return an error
+        if (empty($filteredData)) {
+            return $response->withStatus(400)->withJson([
+                'success' => false,
+                'error' => 'No valid metadata after locale filtering',
+                'supportedLocales' => $supportedLocales,
+                'unsupportedLocalesProvided' => $validationReport['unsupportedLocalesFound']
+            ]);
+        }
+
+        try {
+            // Update the publication with filtered data
+            $publication = Services::get('publication')->edit($publication, $filteredData, $request);
+
+            return $response->withJson([
+                'success' => true,
+                'publicationId' => $publication->getId(),
+                'supportedLocales' => $supportedLocales,
+                'filteredFields' => array_keys($filteredData),
+                'localeValidation' => $validationReport,
+                'message' => !$validationReport['valid']
+                    ? 'Metadata updated. Some locales were filtered out: ' . implode(', ', $validationReport['unsupportedLocalesFound'])
+                    : 'Metadata updated successfully'
+            ]);
+        } catch (Exception $e) {
+            return $response->withStatus(500)->withJson([
+                'success' => false,
+                'error' => 'Failed to update publication: ' . $e->getMessage()
+            ]);
+        }
     }
 }

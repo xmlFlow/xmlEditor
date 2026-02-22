@@ -224,4 +224,36 @@ class XmlEditorAPIHandlerTest extends TestCase
             'APIHandler should be imported'
         );
     }
+
+    public function testPublicationMetadataEndpointExists(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+        );
+
+        $this->assertStringContainsString(
+            '/publication-metadata/{submissionId}/{publicationId}',
+            $handlerFile,
+            'Publication metadata endpoint pattern should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'public function updatePublicationMetadata(',
+            $handlerFile,
+            'updatePublicationMetadata method should be defined'
+        );
+    }
+
+    public function testLocaleFilterServiceImport(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+        );
+
+        $this->assertStringContainsString(
+            "import('plugins.generic.xmlEditor.classes.LocaleFilterService')",
+            $handlerFile,
+            'LocaleFilterService should be imported in updatePublicationMetadata'
+        );
+    }
 }
