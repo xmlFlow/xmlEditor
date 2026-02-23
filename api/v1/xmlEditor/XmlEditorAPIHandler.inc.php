@@ -56,6 +56,11 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'downloadWorkflowFile'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
                 ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/submissions',
+                    'handler' => [$this, 'listSubmissions'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
             ],
             'PUT' => [
                 [
@@ -2518,5 +2523,168 @@ class XmlEditorAPIHandler extends APIHandler
                 'error' => 'Failed to update publication: ' . $e->getMessage()
             ]);
         }
+    }
+
+    /**
+     * List non-published submissions for the current journal context
+     *
+     * Returns submissions that are not yet published (STATUS_QUEUED, STATUS_DECLINED, STATUS_SCHEDULED)
+     * excluding STATUS_PUBLISHED articles.
+     *
+     * @param \Slim\Http\Request $slimRequest
+     * @param \Slim\Http\Response $response
+     * @param array $args
+     * @return \Slim\Http\Response
+     */
+    public function listSubmissions($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $queryParams = $slimRequest->getQueryParams();
+        $count = isset($queryParams['count']) ? min((int) $queryParams['count'], 100) : 20;
+        $offset = isset($queryParams['offset']) ? (int) $queryParams['offset'] : 0;
+        $searchPhrase = $queryParams['searchPhrase'] ?? null;
+        $stageId = isset($queryParams['stageId']) ? (int) $queryParams['stageId'] : null;
+
+        $submissions = Services::get('submission')->getMany([
+            'contextId' => $context->getId(),
+            'status' => [STATUS_QUEUED, STATUS_DECLINED, STATUS_SCHEDULED],
+            'count' => $count,
+            'offset' => $offset,
+            'searchPhrase' => $searchPhrase,
+            'stageIds' => $stageId ? [$stageId] : null,
+            'orderBy' => 'dateSubmitted',
+            'orderDirection' => 'DESC',
+        ]);
+
+        $result = [];
+        foreach ($submissions as $submission) {
+            $publication = $submission->getCurrentPublication();
+            $authors = $this->getSubmissionAuthors($submission);
+
+            $result[] = [
+                'id' => $submission->getId(),
+                'title' => $publication ? $publication->getLocalizedTitle() : null,
+                'titles' => $publication ? $publication->getData('title') : [],
+                'abstract' => $publication ? $publication->getLocalizedData('abstract') : null,
+                'abstracts' => $publication ? $publication->getData('abstract') : [],
+                'status' => $submission->getData('status'),
+                'statusLabel' => $this->getStatusLabel($submission->getData('status')),
+                'stageId' => $submission->getData('stageId'),
+                'stageLabel' => $this->getStageLabel($submission->getData('stageId')),
+                'dateSubmitted' => $submission->getData('dateSubmitted'),
+                'dateLastActivity' => $submission->getData('dateLastActivity'),
+                'locale' => $submission->getData('locale'),
+                'publicationId' => $publication ? $publication->getId() : null,
+                'authors' => $authors,
+                'urlWorkflow' => $this->getSubmissionWorkflowUrl($request, $context, $submission),
+            ];
+        }
+
+        $total = Services::get('submission')->getMax([
+            'contextId' => $context->getId(),
+            'status' => [STATUS_QUEUED, STATUS_DECLINED, STATUS_SCHEDULED],
+            'searchPhrase' => $searchPhrase,
+            'stageIds' => $stageId ? [$stageId] : null,
+        ]);
+
+        return $response->withJson([
+            'success' => true,
+            'submissions' => $result,
+            'count' => count($result),
+            'total' => $total,
+            'offset' => $offset,
+        ], 200);
+    }
+
+    /**
+     * Get authors for a submission
+     *
+     * @param \Submission $submission
+     * @return array
+     */
+    private function getSubmissionAuthors($submission): array
+    {
+        $publication = $submission->getCurrentPublication();
+        if (!$publication) {
+            return [];
+        }
+
+        $authors = $publication->getData('authors');
+        if (!$authors) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($authors as $author) {
+            $result[] = [
+                'id' => $author->getId(),
+                'givenName' => $author->getLocalizedData('givenName'),
+                'familyName' => $author->getLocalizedData('familyName'),
+                'fullName' => $author->getFullName(),
+                'email' => $author->getData('email'),
+                'affiliation' => $author->getLocalizedData('affiliation'),
+                'orcid' => $author->getData('orcid'),
+                'sequence' => $author->getData('seq'),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Get human-readable status label
+     *
+     * @param int $status
+     * @return string
+     */
+    private function getStatusLabel(int $status): string
+    {
+        $labels = [
+            STATUS_QUEUED => 'Queued',
+            STATUS_PUBLISHED => 'Published',
+            STATUS_DECLINED => 'Declined',
+            STATUS_SCHEDULED => 'Scheduled',
+        ];
+
+        return $labels[$status] ?? 'Unknown';
+    }
+
+    /**
+     * Get human-readable stage label
+     *
+     * @param int $stageId
+     * @return string
+     */
+    private function getStageLabel(int $stageId): string
+    {
+        $labels = [
+            WORKFLOW_STAGE_ID_SUBMISSION => 'Submission',
+            WORKFLOW_STAGE_ID_INTERNAL_REVIEW => 'Internal Review',
+            WORKFLOW_STAGE_ID_EXTERNAL_REVIEW => 'External Review',
+            WORKFLOW_STAGE_ID_EDITING => 'Copyediting',
+            WORKFLOW_STAGE_ID_PRODUCTION => 'Production',
+        ];
+
+        return $labels[$stageId] ?? 'Unknown';
+    }
+
+    /**
+     * Get URL to submission workflow
+     *
+     * @param \PKPRequest $request
+     * @param \Context $context
+     * @param \Submission $submission
+     * @return string
+     */
+    private function getSubmissionWorkflowUrl($request, $context, $submission): string
+    {
+        return $request->getBaseUrl() . '/' . $context->getPath()
+            . '/workflow/access/' . $submission->getId();
     }
 }
