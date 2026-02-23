@@ -281,4 +281,93 @@ class XmlEditorAPIHandlerTest extends TestCase
             'LocaleFilterService should be imported in XmlEditorAPIHandler'
         );
     }
+
+    public function testListSubmissionsEndpointExists(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            '/submissions',
+            $handlerFile,
+            'Submissions endpoint pattern should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'public function listSubmissions(',
+            $handlerFile,
+            'listSubmissions method should be defined'
+        );
+    }
+
+    public function testListSubmissionsFiltersNonPublishedArticles(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            'PKPSubmission::STATUS_QUEUED',
+            $handlerFile,
+            'listSubmissions should filter by STATUS_QUEUED'
+        );
+
+        $this->assertStringContainsString(
+            'PKPSubmission::STATUS_DECLINED',
+            $handlerFile,
+            'listSubmissions should filter by STATUS_DECLINED'
+        );
+
+        $this->assertStringContainsString(
+            'PKPSubmission::STATUS_SCHEDULED',
+            $handlerFile,
+            'listSubmissions should filter by STATUS_SCHEDULED'
+        );
+    }
+
+    public function testListSubmissionsHasRequiredHelperMethods(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            'private function getSubmissionAuthors(',
+            $handlerFile,
+            'getSubmissionAuthors helper method should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'private function getStatusLabel(',
+            $handlerFile,
+            'getStatusLabel helper method should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'private function getStageLabel(',
+            $handlerFile,
+            'getStageLabel helper method should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'private function getSubmissionWorkflowUrl(',
+            $handlerFile,
+            'getSubmissionWorkflowUrl helper method should be defined'
+        );
+    }
+
+    public function testListSubmissionsRolesAssignment(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $pattern = "/\\/submissions'.*?'roles'\\s*=>\\s*\\[ROLE_ID_MANAGER,\\s*ROLE_ID_SUB_EDITOR\\]/s";
+        $this->assertMatchesRegularExpression(
+            $pattern,
+            $handlerFile,
+            'Submissions endpoint should be restricted to ROLE_ID_MANAGER and ROLE_ID_SUB_EDITOR'
+        );
+    }
 }
