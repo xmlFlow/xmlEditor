@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file classes/LocaleFilterService.php
+ * @file LocaleFilterService.php
  *
  * Copyright (c) 2024 xmlFlow
  * Distributed under the GNU GPL v3.

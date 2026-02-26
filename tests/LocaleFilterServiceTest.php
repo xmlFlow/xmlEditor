@@ -5,7 +5,7 @@ namespace APP\plugins\generic\xmlEditor\tests;
 use PHPUnit\Framework\TestCase;
 use APP\plugins\generic\xmlEditor\LocaleFilterService;
 
-require_once dirname(__DIR__) . '/classes/LocaleFilterService.php';
+require_once dirname(__DIR__) . '/LocaleFilterService.php';
 
 class LocaleFilterServiceTest extends TestCase
 {
