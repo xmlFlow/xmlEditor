@@ -6,6 +6,8 @@ use APP\core\Application;
 use APP\template\TemplateManager;
 use PKP\plugins\GenericPlugin;
 use PKP\plugins\Hook;
+use PKP\core\PKPBaseController;
+use PKP\handler\APIHandler;
 use PKP\linkAction\LinkAction;
 use PKP\linkAction\request\AjaxModal;
 use PKP\linkAction\request\PostAndRedirectAction;
@@ -33,7 +35,7 @@ class XmlEditorPlugin extends GenericPlugin
             if ($this->getEnabled()) {
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
                 Hook::add('TemplateManager::fetch', [$this, 'templateFetchCallback']);
-                Hook::add('APIHandler::endpoints', [$this, 'registerApiEndpoints']);
+                Hook::add('APIHandler::endpoints::plugin', [$this, 'addApiRoutes']);
 
                 $this->_registerTemplateResource();
 
@@ -44,10 +46,16 @@ class XmlEditorPlugin extends GenericPlugin
         return false;
     }
 
-    public function registerApiEndpoints(string $hookName, array $args): bool
+    /**
+     * Register the plugin's API controller
+     *
+     * @hook APIHandler::endpoints::plugin
+     */
+    public function addApiRoutes(string $hookName, \PKP\core\APIRouter $apiRouter): bool
     {
-        $endpoints = &$args[0];
-        $endpoints[] = new api\v1\xmlEditor\XmlEditorController();
+        $controller = new api\v1\xmlEditor\XmlEditorController();
+        $apiRouter->registerPluginApiControllers([$controller]);
+
         return Hook::CONTINUE;
     }
 
