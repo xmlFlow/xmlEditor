@@ -40,4 +40,6 @@ Plugin settings available under Settings > Website > Plugins > XML Editor Settin
 
 ## License
 
-This plugin is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
+This work is licensed under the [Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
+
+You are free to share and adapt this work for non-commercial purposes with appropriate attribution. See [LICENSE](LICENSE) for details.
