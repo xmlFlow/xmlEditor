@@ -59,6 +59,7 @@ class XmlEditorController extends PKPBaseController
         Route::post('convert/jats/{submissionFileId}', $this->convertJatsToJats(...))->name('xmlEditor.convertJats');
         Route::post('media/{submissionFileId}', $this->uploadMedia(...))->name('xmlEditor.uploadMedia');
         Route::post('galley/{submissionId}', $this->createGalley(...))->name('xmlEditor.createGalley');
+        Route::post('production-file/{submissionId}', $this->createProductionFile(...))->name('xmlEditor.createProductionFile');
         Route::post('galleys/{submissionId}', $this->createMultipleGalleys(...))->name('xmlEditor.createGalleys');
         Route::post('htmlGalley/{submissionId}', $this->createHtmlGalley(...))->name('xmlEditor.createHtmlGalley');
         Route::post('dependentFile/{submissionId}', $this->uploadDependentFile(...))->name('xmlEditor.uploadDependentFile');
@@ -593,11 +594,11 @@ class XmlEditorController extends PKPBaseController
                         'uploaderUserId' => $request->getUser()->getId(),
                     ]);
 
-                    $depSubmissionFile = Repo::submissionFile()->add($depSubmissionFile);
+                    $depSubmissionFileId = Repo::submissionFile()->add($depSubmissionFile);
 
                     $dependentFiles[] = [
                         'filename' => $image['filename'],
-                        'submissionFileId' => $depSubmissionFile->getId(),
+                        'submissionFileId' => $depSubmissionFileId,
                         'created' => true,
                     ];
                 }
@@ -711,11 +712,11 @@ class XmlEditorController extends PKPBaseController
             'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
         ]);
 
-        $newSubmissionFile = Repo::submissionFile()->add($newSubmissionFile);
+        $newSubmissionFileId = Repo::submissionFile()->add($newSubmissionFile);
 
         return response()->json([
             'success' => true,
-            'submissionFileId' => $newSubmissionFile->getId(),
+            'submissionFileId' => $newSubmissionFileId,
             'fileId' => $fileId,
         ], 201);
     }
@@ -817,7 +818,8 @@ class XmlEditorController extends PKPBaseController
                 'submissionId' => $submission->getData('id'),
             ]);
 
-            $newSubmissionFile = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFileId = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFile = Repo::submissionFile()->get($newSubmissionFileId);
             unlink($tmpfname);
 
             $mediaData = $docxArchive->getMediaFilesContent();
@@ -827,7 +829,7 @@ class XmlEditorController extends PKPBaseController
 
             return response()->json([
                 'success' => true,
-                'submissionFileId' => $newSubmissionFile->getId(),
+                'submissionFileId' => $newSubmissionFileId,
                 'fileId' => $newFileId,
             ], 201);
         } catch (\Exception $e) {
@@ -934,7 +936,8 @@ class XmlEditorController extends PKPBaseController
                 'submissionId' => $submission->getData('id'),
             ]);
 
-            $newSubmissionFile = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFileId = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFile = Repo::submissionFile()->get($newSubmissionFileId);
 
             $this->copyDependentFiles($request, $submission, $submissionFile, $newSubmissionFile, $context);
 
@@ -943,7 +946,7 @@ class XmlEditorController extends PKPBaseController
 
             return response()->json([
                 'success' => true,
-                'submissionFileId' => $newSubmissionFile->getId(),
+                'submissionFileId' => $newSubmissionFileId,
                 'fileId' => $newFileId,
                 'messages' => $result->getMessages(),
             ], 201);
@@ -1022,7 +1025,9 @@ class XmlEditorController extends PKPBaseController
                 'uploaderUserId' => $request->getUser()->getId(),
             ]);
 
-            $xmlSubmissionFile = Repo::submissionFile()->add($xmlSubmissionFile);
+            // OJS 3.5: Repo::submissionFile()->add() returns the new id (int), not the entity.
+            $xmlSubmissionFileId = Repo::submissionFile()->add($xmlSubmissionFile);
+            $xmlSubmissionFile = Repo::submissionFile()->get($xmlSubmissionFileId);
 
             $dependentFiles = [];
             $fileManager = new FileManager();
@@ -1068,11 +1073,11 @@ class XmlEditorController extends PKPBaseController
                     'uploaderUserId' => $request->getUser()->getId(),
                 ]);
 
-                $depSubmissionFile = Repo::submissionFile()->add($depSubmissionFile);
+                $depSubmissionFileId = Repo::submissionFile()->add($depSubmissionFile);
 
                 $dependentFiles[] = [
                     'filename' => $image['filename'],
-                    'submissionFileId' => $depSubmissionFile->getId(),
+                    'submissionFileId' => $depSubmissionFileId,
                 ];
             }
 
@@ -1100,9 +1105,143 @@ class XmlEditorController extends PKPBaseController
                 'submissionFileId' => $xmlSubmissionFile->getId(),
                 'dependentFiles' => $dependentFiles,
             ], 201);
-        } catch (\Exception $e) {
-            error_log('XML Editor createGalley error: ' . $e->getMessage());
-            return response()->json(['error' => 'Internal server error'], 500);
+        } catch (\Throwable $e) {
+            error_log('XML Editor createGalley error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine()
+                . "\n" . $e->getTraceAsString());
+            return response()->json([
+                'success' => false,
+                'error' => 'createGalley failed: ' . $e->getMessage(),
+                'detail' => $e->getFile() . ':' . $e->getLine(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Create a production-ready submission file (fileStage=11) with optional
+     * dependent images. Does NOT create a publication_galleys row. Use this
+     * from the editor's "Save" flow; reserve createGalley for publish-time.
+     *
+     * POST /api/v1/xmlEditor/production-file/{submissionId}
+     * Body: { jatsXml: string, images?: [{filename, data, mimeType}] }
+     */
+    public function createProductionFile(Request $illuminateRequest): JsonResponse
+    {
+        $submissionId = (int) $illuminateRequest->route('submissionId');
+        $submission = Repo::submission()->get($submissionId);
+
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $illuminateRequest->all();
+
+        if (empty($body['jatsXml'])) {
+            return response()->json(['error' => 'No content'], 400);
+        }
+
+        $jatsXml = $body['jatsXml'];
+        $images = $body['images'] ?? [];
+
+        try {
+            $formLocales = $context->getSupportedFormLocales();
+            $submissionDir = Repo::submissionFile()->getSubmissionDir(
+                $context->getData('id'),
+                $submissionId
+            );
+
+            $tmpXmlFile = tempnam(sys_get_temp_dir(), 'prodfile_');
+            file_put_contents($tmpXmlFile, $jatsXml);
+
+            $xmlFileId = app()->get('file')->add(
+                $tmpXmlFile,
+                $submissionDir . '/' . uniqid() . '.xml'
+            );
+            unlink($tmpXmlFile);
+
+            $xmlGenreId = $this->getXmlGenreId($request);
+            $xmlFileName = 'article_' . $submissionId . '.xml';
+
+            $xmlSubmissionFile = Repo::submissionFile()->newDataObject([
+                'fileId' => $xmlFileId,
+                'submissionId' => $submissionId,
+                'fileStage' => SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
+                'genreId' => $xmlGenreId,
+                'name' => array_fill_keys($formLocales, $xmlFileName),
+                'mimetype' => 'text/xml',
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]);
+
+            $xmlSubmissionFileId = Repo::submissionFile()->add($xmlSubmissionFile);
+
+            $dependentFiles = [];
+            $fileManager = new FileManager();
+
+            foreach ($images as $image) {
+                if (empty($image['filename']) || empty($image['data'])) {
+                    continue;
+                }
+
+                $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
+                $imageBinary = base64_decode($imageData);
+
+                if ($imageBinary === false) {
+                    continue;
+                }
+
+                $tmpImageFile = tempnam(sys_get_temp_dir(), 'prodfile_img_');
+                file_put_contents($tmpImageFile, $imageBinary);
+
+                $mimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
+                $extension = $fileManager->parseFileExtension($image['filename']);
+
+                $imageFileId = app()->get('file')->add(
+                    $tmpImageFile,
+                    $submissionDir . '/' . uniqid() . '.' . $extension
+                );
+                unlink($tmpImageFile);
+
+                $imageGenreId = $this->getImageGenreId($request, $extension);
+                if (!$imageGenreId) {
+                    continue;
+                }
+
+                $depSubmissionFile = Repo::submissionFile()->newDataObject([
+                    'fileId' => $imageFileId,
+                    'submissionId' => $submissionId,
+                    'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
+                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocId' => $xmlSubmissionFileId,
+                    'genreId' => $imageGenreId,
+                    'name' => array_fill_keys($formLocales, $image['filename']),
+                    'mimetype' => $mimeType,
+                    'uploaderUserId' => $request->getUser()->getId(),
+                ]);
+
+                $depSubmissionFileId = Repo::submissionFile()->add($depSubmissionFile);
+
+                $dependentFiles[] = [
+                    'filename' => $image['filename'],
+                    'submissionFileId' => $depSubmissionFileId,
+                ];
+            }
+
+            return response()->json([
+                'success' => true,
+                'submissionFileId' => $xmlSubmissionFileId,
+                'dependentFiles' => $dependentFiles,
+            ], 201);
+        } catch (\Throwable $e) {
+            error_log('XML Editor createProductionFile error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine()
+                . "\n" . $e->getTraceAsString());
+            return response()->json([
+                'success' => false,
+                'error' => 'createProductionFile failed: ' . $e->getMessage(),
+                'detail' => $e->getFile() . ':' . $e->getLine(),
+            ], 500);
         }
     }
 
