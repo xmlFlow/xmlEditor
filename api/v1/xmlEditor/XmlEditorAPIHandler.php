@@ -7,6 +7,7 @@ use APP\facades\Repo;
 use PKP\handler\APIHandler;
 use PKP\security\authorization\ContextAccessPolicy;
 use PKP\security\authorization\UserRolesRequiredPolicy;
+use PKP\security\Role;
 use PKP\plugins\PluginRegistry;
 use PKP\db\DAORegistry;
 use PKP\file\FileManager;
@@ -29,128 +30,128 @@ class XmlEditorAPIHandler extends APIHandler
                 [
                     'pattern' => $this->getEndpointPattern() . '/journals',
                     'handler' => [$this, 'listJournals'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/journals/{journalId}',
                     'handler' => [$this, 'getJournalById'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/journal-metadata',
                     'handler' => [$this, 'getJournalMetadata'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/sync-status',
                     'handler' => [$this, 'getSyncStatus'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/stored-metadata',
                     'handler' => [$this, 'getStoredMetadata'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/document/{submissionFileId}',
                     'handler' => [$this, 'getDocument'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/media/{submissionFileId}/{fileId}',
                     'handler' => [$this, 'getMedia'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/workflow-files/{submissionId}',
                     'handler' => [$this, 'listWorkflowFiles'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/workflow-files/{submissionId}/{submissionFileId}/download',
                     'handler' => [$this, 'downloadWorkflowFile'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/submissions',
                     'handler' => [$this, 'listSubmissions'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
             ],
             'PUT' => [
                 [
                     'pattern' => $this->getEndpointPattern() . '/document/{submissionFileId}',
                     'handler' => [$this, 'saveDocument'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/galleyFile/{submissionId}/{submissionFileId}',
                     'handler' => [$this, 'updateGalleyFile'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
             ],
             'POST' => [
                 [
                     'pattern' => $this->getEndpointPattern() . '/sync-metadata',
                     'handler' => [$this, 'syncMetadata'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/journals/{journalId}/sync',
                     'handler' => [$this, 'syncJournalById'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/convert/docx/{submissionFileId}',
                     'handler' => [$this, 'convertDocxToJats'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/convert/jats/{submissionFileId}',
                     'handler' => [$this, 'convertJatsToJats'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/media/{submissionFileId}',
                     'handler' => [$this, 'uploadMedia'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/galley/{submissionId}',
                     'handler' => [$this, 'createGalley'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/galleys/{submissionId}',
                     'handler' => [$this, 'createMultipleGalleys'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/htmlGalley/{submissionId}',
                     'handler' => [$this, 'createHtmlGalley'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/dependentFile/{submissionId}',
                     'handler' => [$this, 'uploadDependentFile'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/contributors/{submissionId}/{publicationId}',
                     'handler' => [$this, 'updateContributors'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/publication-metadata/{submissionId}/{publicationId}',
                     'handler' => [$this, 'updatePublicationMetadata'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
             ],
             'DELETE' => [
                 [
                     'pattern' => $this->getEndpointPattern() . '/media/{submissionFileId}/{fileId}',
                     'handler' => [$this, 'deleteMedia'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
             ],
         ];
@@ -328,6 +329,7 @@ class XmlEditorAPIHandler extends APIHandler
                 'ojsUrl' => $request->getBaseUrl() . '/' . $journal->getPath(),
                 'ojsImportUrl' => $request->getBaseUrl() . '/' . $journal->getPath() . '/management/importexport',
                 'ojsSubmissionsUrl' => $request->getBaseUrl() . '/' . $journal->getPath() . '/submissions',
+                'ojsSettingsUrl' => $request->getBaseUrl() . '/' . $journal->getPath() . '/management/settings/context',
                 'sync' => $syncStatus ? [
                     'isSynced' => $syncStatus['isSynced'],
                     'lastSyncedAt' => $syncStatus['lastSyncedAt'],
@@ -1075,136 +1077,33 @@ class XmlEditorAPIHandler extends APIHandler
             return $response->withStatus(400)->withJsonError('api.400.noContent');
         }
 
-        $jatsXml = $body['jatsXml'];
-        $images = $body['images'] ?? [];
-        $label = $body['label'] ?? 'XML';
-        $locale = $body['locale'] ?? $submission->getData('locale');
-        $publicationId = $body['publicationId'] ?? null;
-
-        if ($publicationId) {
-            $publication = Repo::publication()->get($publicationId);
-            if (!$publication || $publication->getData('submissionId') != $submissionId) {
-                return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
-            }
-        } else {
-            $publication = $submission->getCurrentPublication();
+        $publication = $this->resolvePublication($submission, $body['publicationId'] ?? null);
+        if ($publication instanceof \Slim\Http\Response) {
+            return $publication;
         }
-
         if (!$publication) {
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
-
         if ($publication->getData('status') == PKPSubmission::STATUS_PUBLISHED) {
             return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
         }
 
         try {
-            $formLocales = $context->getSupportedFormLocales();
-            $submissionDir = Repo::submissionFile()->getSubmissionDir(
-                $context->getData('id'),
-                $submissionId
+            $result = $this->createSingleGalley(
+                $request,
+                $context,
+                $submission,
+                $publication,
+                $body['jatsXml'],
+                'text/xml',
+                '.xml',
+                $body['label'] ?? 'XML',
+                $body['locale'] ?? $submission->getData('locale'),
+                $this->nextGalleySequence($publication),
+                $body['images'] ?? []
             );
 
-            $tmpXmlFile = tempnam(sys_get_temp_dir(), 'jats_galley_');
-            file_put_contents($tmpXmlFile, $jatsXml);
-
-            $xmlFileId = app()->get('file')->add(
-                $tmpXmlFile,
-                $submissionDir . '/' . uniqid() . '.xml'
-            );
-            unlink($tmpXmlFile);
-
-            $xmlGenreId = $this->getXmlGenreId($request);
-            $xmlFileName = 'article_' . $submissionId . '.xml';
-
-            $xmlSubmissionFile = Repo::submissionFile()->newDataObject([
-                'fileId' => $xmlFileId,
-                'submissionId' => $submissionId,
-                'fileStage' => SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
-                'genreId' => $xmlGenreId,
-                'name' => array_fill_keys($formLocales, $xmlFileName),
-                'mimetype' => 'text/xml',
-                'uploaderUserId' => $request->getUser()->getId(),
-            ]);
-
-            $xmlSubmissionFile = Repo::submissionFile()->add($xmlSubmissionFile);
-
-            $dependentFiles = [];
-            $fileManager = new FileManager();
-
-            foreach ($images as $image) {
-                if (empty($image['filename']) || empty($image['data'])) {
-                    continue;
-                }
-
-                $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
-                $imageBinary = base64_decode($imageData);
-
-                if ($imageBinary === false) {
-                    continue;
-                }
-
-                $tmpImageFile = tempnam(sys_get_temp_dir(), 'jats_img_');
-                file_put_contents($tmpImageFile, $imageBinary);
-
-                $mimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
-                $extension = $fileManager->parseFileExtension($image['filename']);
-
-                $imageFileId = app()->get('file')->add(
-                    $tmpImageFile,
-                    $submissionDir . '/' . uniqid() . '.' . $extension
-                );
-                unlink($tmpImageFile);
-
-                $imageGenreId = $this->getImageGenreId($request, $extension);
-                if (!$imageGenreId) {
-                    continue;
-                }
-
-                $depSubmissionFile = Repo::submissionFile()->newDataObject([
-                    'fileId' => $imageFileId,
-                    'submissionId' => $submissionId,
-                    'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
-                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
-                    'assocId' => $xmlSubmissionFile->getId(),
-                    'genreId' => $imageGenreId,
-                    'name' => array_fill_keys($formLocales, $image['filename']),
-                    'mimetype' => $mimeType,
-                    'uploaderUserId' => $request->getUser()->getId(),
-                ]);
-
-                $depSubmissionFile = Repo::submissionFile()->add($depSubmissionFile);
-
-                $dependentFiles[] = [
-                    'filename' => $image['filename'],
-                    'submissionFileId' => $depSubmissionFile->getId(),
-                ];
-            }
-
-            $galley = Repo::galley()->newDataObject([
-                'publicationId' => $publication->getId(),
-                'submissionFileId' => $xmlSubmissionFile->getId(),
-                'label' => $label,
-                'locale' => $locale,
-            ]);
-
-            $existingGalleys = Repo::galley()->getCollector()
-                ->filterByPublicationIds([$publication->getId()])
-                ->getMany();
-            $seq = 0;
-            foreach ($existingGalleys as $existingGalley) {
-                $seq = max($seq, $existingGalley->getSequence());
-            }
-            $galley->setSequence($seq + 1);
-
-            $galleyId = Repo::galley()->add($galley);
-
-            return $response->withJson([
-                'success' => true,
-                'galleyId' => $galleyId,
-                'submissionFileId' => $xmlSubmissionFile->getId(),
-                'dependentFiles' => $dependentFiles,
-            ], 201);
+            return $response->withJson($result, 201);
         } catch (\Exception $e) {
             error_log('XML Editor createGalley error: ' . $e->getMessage());
             return $response->withStatus(500)->withJsonError('api.500.internalServerError');
@@ -1213,18 +1112,317 @@ class XmlEditorAPIHandler extends APIHandler
 
     public function createMultipleGalleys($slimRequest, $response, $args)
     {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Repo::submission()->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        if (empty($body['jatsXml'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $jatsXml = $body['jatsXml'];
+        $images = $body['images'] ?? [];
+        $locale = $body['locale'] ?? $submission->getData('locale');
+        $htmlContent = $body['htmlContent'] ?? null;
+        $pdfContent = $body['pdfContent'] ?? null;
+        $formats = $body['formats'] ?? [['format' => 'xml', 'label' => 'XML']];
+
+        $publication = $this->resolvePublication($submission, $body['publicationId'] ?? null);
+        if ($publication instanceof \Slim\Http\Response) {
+            return $publication;
+        }
+        if (!$publication) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+        if ($publication->getData('status') == PKPSubmission::STATUS_PUBLISHED) {
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+
+        $results = [];
+        $seq = $this->nextGalleySequence($publication) - 1;
+
+        foreach ($formats as $formatConfig) {
+            $format = $formatConfig['format'] ?? 'xml';
+            $label = $formatConfig['label'] ?? strtoupper($format);
+            $seq++;
+
+            try {
+                if ($format === 'xml') {
+                    $result = $this->createSingleGalley(
+                        $request, $context, $submission, $publication,
+                        $jatsXml, 'text/xml', '.xml', $label, $locale, $seq, $images
+                    );
+                } elseif ($format === 'html') {
+                    $content = $htmlContent ?: $jatsXml;
+                    $result = $this->createSingleGalley(
+                        $request, $context, $submission, $publication,
+                        $content, 'text/html', '.html', $label, $locale, $seq, $images
+                    );
+                } elseif ($format === 'pdf') {
+                    if (!$pdfContent) {
+                        $results[] = [
+                            'format' => 'pdf',
+                            'label' => $label,
+                            'success' => false,
+                            'error' => 'PDF content not provided',
+                        ];
+                        continue;
+                    }
+                    $pdfBinary = base64_decode($pdfContent);
+                    $result = $this->createSingleGalley(
+                        $request, $context, $submission, $publication,
+                        $pdfBinary, 'application/pdf', '.pdf', $label, $locale, $seq, []
+                    );
+                } else {
+                    $results[] = [
+                        'format' => $format,
+                        'label' => $label,
+                        'success' => false,
+                        'error' => 'Unsupported format',
+                    ];
+                    continue;
+                }
+
+                $result['format'] = $format;
+                $result['label'] = $label;
+                $results[] = $result;
+            } catch (\Exception $e) {
+                error_log('XML Editor createMultipleGalleys error for ' . $format . ': ' . $e->getMessage());
+                $results[] = [
+                    'format' => $format,
+                    'label' => $label,
+                    'success' => false,
+                    'error' => $e->getMessage(),
+                ];
+            }
+        }
+
+        $anySuccess = false;
+        foreach ($results as $r) {
+            if ($r['success']) {
+                $anySuccess = true;
+                break;
+            }
+        }
+
         return $response->withJson([
-            'success' => false,
-            'error' => 'Not implemented in this version',
-        ], 501);
+            'success' => $anySuccess,
+            'results' => $results,
+        ], $anySuccess ? 201 : 500);
     }
 
     public function createHtmlGalley($slimRequest, $response, $args)
     {
-        return $response->withJson([
-            'success' => false,
-            'error' => 'Not implemented in this version',
-        ], 501);
+        $submissionId = (int) $args['submissionId'];
+        $submission = Repo::submission()->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        if (empty($body['htmlContent'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $publication = $this->resolvePublication($submission, $body['publicationId'] ?? null);
+        if ($publication instanceof \Slim\Http\Response) {
+            return $publication;
+        }
+        if (!$publication) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        try {
+            $result = $this->createSingleGalley(
+                $request,
+                $context,
+                $submission,
+                $publication,
+                $body['htmlContent'],
+                'text/html',
+                '.html',
+                $body['label'] ?? 'HTML',
+                $body['locale'] ?? $submission->getData('locale'),
+                $this->nextGalleySequence($publication),
+                $body['images'] ?? []
+            );
+
+            $result['message'] = 'HTML galley created with ' . count($result['dependentFiles']) . ' dependent images';
+            return $response->withJson($result, 201);
+        } catch (\Exception $e) {
+            error_log('XML Editor createHtmlGalley error: ' . $e->getMessage());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    private function resolvePublication($submission, $publicationId)
+    {
+        if (!$publicationId) {
+            return $submission->getCurrentPublication();
+        }
+        $publication = Repo::publication()->get((int) $publicationId);
+        if (!$publication || $publication->getData('submissionId') != $submission->getId()) {
+            $response = $this->getResponse();
+            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+        }
+        return $publication;
+    }
+
+    private function nextGalleySequence($publication): int
+    {
+        $existingGalleys = Repo::galley()->getCollector()
+            ->filterByPublicationIds([$publication->getId()])
+            ->getMany();
+        $seq = 0;
+        foreach ($existingGalleys as $existingGalley) {
+            $seq = max($seq, (int) $existingGalley->getSequence());
+        }
+        return $seq + 1;
+    }
+
+    private function createSingleGalley(
+        $request,
+        $context,
+        $submission,
+        $publication,
+        $content,
+        string $mimeType,
+        string $extension,
+        string $label,
+        string $locale,
+        int $seq,
+        array $images
+    ): array {
+        $submissionId = $submission->getId();
+        $formLocales = $context->getSupportedFormLocales();
+        $submissionDir = Repo::submissionFile()->getSubmissionDir(
+            $context->getData('id'),
+            $submissionId
+        );
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'galley_');
+        file_put_contents($tmpFile, $content);
+        $fileId = app()->get('file')->add(
+            $tmpFile,
+            $submissionDir . '/' . uniqid() . $extension
+        );
+        unlink($tmpFile);
+
+        $genreId = $this->getGenreIdForMimeType($request, $mimeType);
+        $fileName = 'article_' . $submissionId . $extension;
+
+        $submissionFile = Repo::submissionFile()->newDataObject([
+            'fileId' => $fileId,
+            'submissionId' => $submissionId,
+            'fileStage' => SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
+            'genreId' => $genreId,
+            'name' => array_fill_keys($formLocales, $fileName),
+            'mimetype' => $mimeType,
+            'uploaderUserId' => $request->getUser()->getId(),
+        ]);
+        $submissionFile = Repo::submissionFile()->add($submissionFile);
+
+        $dependentFiles = $this->attachDependentImages(
+            $request,
+            $context,
+            $submissionFile,
+            $submissionDir,
+            $formLocales,
+            $images
+        );
+
+        $galley = Repo::galley()->newDataObject([
+            'publicationId' => $publication->getId(),
+            'submissionFileId' => $submissionFile->getId(),
+            'label' => $label,
+            'locale' => $locale,
+        ]);
+        $galley->setSequence($seq);
+
+        $galleyId = Repo::galley()->add($galley);
+
+        return [
+            'success' => true,
+            'galleyId' => $galleyId,
+            'submissionFileId' => $submissionFile->getId(),
+            'dependentFiles' => $dependentFiles,
+        ];
+    }
+
+    private function attachDependentImages(
+        $request,
+        $context,
+        $parentSubmissionFile,
+        string $submissionDir,
+        array $formLocales,
+        array $images
+    ): array {
+        if (empty($images)) {
+            return [];
+        }
+
+        $fileManager = new FileManager();
+        $dependentFiles = [];
+
+        foreach ($images as $image) {
+            if (empty($image['filename']) || empty($image['data'])) {
+                continue;
+            }
+
+            $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
+            $imageBinary = base64_decode($imageData);
+            if ($imageBinary === false) {
+                continue;
+            }
+
+            $tmpImageFile = tempnam(sys_get_temp_dir(), 'galley_img_');
+            file_put_contents($tmpImageFile, $imageBinary);
+
+            $mimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
+            $extension = $fileManager->parseFileExtension($image['filename']);
+
+            $imageFileId = app()->get('file')->add(
+                $tmpImageFile,
+                $submissionDir . '/' . uniqid() . '.' . $extension
+            );
+            unlink($tmpImageFile);
+
+            $imageGenreId = $this->getImageGenreId($request, $extension);
+            if (!$imageGenreId) {
+                continue;
+            }
+
+            $depSubmissionFile = Repo::submissionFile()->newDataObject([
+                'fileId' => $imageFileId,
+                'submissionId' => $parentSubmissionFile->getData('submissionId'),
+                'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
+                'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                'assocId' => $parentSubmissionFile->getId(),
+                'genreId' => $imageGenreId,
+                'name' => array_fill_keys($formLocales, $image['filename']),
+                'mimetype' => $mimeType,
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]);
+            $depSubmissionFile = Repo::submissionFile()->add($depSubmissionFile);
+
+            $dependentFiles[] = [
+                'filename' => $image['filename'],
+                'submissionFileId' => $depSubmissionFile->getId(),
+            ];
+        }
+
+        return $dependentFiles;
     }
 
     public function uploadDependentFile($slimRequest, $response, $args)
@@ -1437,6 +1635,25 @@ class XmlEditorAPIHandler extends APIHandler
         return null;
     }
 
+    private function getGenreIdForMimeType($request, $mimeType)
+    {
+        $journal = $request->getJournal();
+        $genreDao = DAORegistry::getDAO('GenreDAO');
+        $genres = $genreDao->getByContextId($journal->getId());
+
+        $expectedKeys = ['ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'];
+
+        while ($genre = $genres->next()) {
+            if (in_array($genre->getKey(), $expectedKeys)) {
+                return $genre->getId();
+            }
+        }
+
+        $genres = $genreDao->getByDependenceAndContextId(false, $journal->getId());
+        $genre = $genres->next();
+        return $genre ? $genre->getId() : null;
+    }
+
     private function getXmlGenreId($request)
     {
         $journal = $request->getJournal();
@@ -1604,7 +1821,7 @@ class XmlEditorAPIHandler extends APIHandler
             $authorUserGroups = Repo::userGroup()
                 ->getCollector()
                 ->filterByContextIds([$context->getId()])
-                ->filterByRoleIds([ROLE_ID_AUTHOR])
+                ->filterByRoleIds([Role::ROLE_ID_AUTHOR])
                 ->getMany();
 
             $authorUserGroup = $authorUserGroups->first();
