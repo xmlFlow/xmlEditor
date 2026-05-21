@@ -106,6 +106,11 @@ class XmlEditorAPIHandler extends APIHandler
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
                 ],
                 [
+                    'pattern' => $this->getEndpointPattern() . '/production-file/{submissionId}',
+                    'handler' => [$this, 'createProductionFile'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                ],
+                [
                     'pattern' => $this->getEndpointPattern() . '/galleys/{submissionId}',
                     'handler' => [$this, 'createMultipleGalleys'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
@@ -1106,6 +1111,139 @@ class XmlEditorAPIHandler extends APIHandler
         }
     }
 
+    /**
+     * Create a production-ready submission file (fileStage=11) with optional
+     * dependent images. Does NOT create an article_galleys row. Use this from
+     * the editor's "Save" flow; reserve createGalley for publish-time.
+     *
+     * POST /api/v1/xmlEditor/production-file/{submissionId}
+     * Body: { jatsXml: string, images?: [{filename, data, mimeType}] }
+     */
+    public function createProductionFile($slimRequest, $response, $args)
+    {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Services::get('submission')->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        if (empty($body['jatsXml'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $jatsXml = $body['jatsXml'];
+        $images = $body['images'] ?? [];
+
+        try {
+            $formLocales = AppLocale::getSupportedFormLocales();
+            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
+                $context->getData('id'),
+                $submissionId
+            );
+
+            $tmpXmlFile = tempnam(sys_get_temp_dir(), 'prodfile_');
+            file_put_contents($tmpXmlFile, $jatsXml);
+
+            $xmlFileId = Services::get('file')->add(
+                $tmpXmlFile,
+                $submissionDir . '/' . uniqid() . '.xml'
+            );
+            unlink($tmpXmlFile);
+
+            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
+            $xmlSubmissionFile = $submissionFileDao->newDataObject();
+
+            $xmlGenreId = $this->getXmlGenreId($request);
+            $xmlFileName = 'article_' . $submissionId . '.xml';
+
+            $xmlSubmissionFile->setAllData([
+                'fileId' => $xmlFileId,
+                'submissionId' => $submissionId,
+                'fileStage' => SUBMISSION_FILE_PRODUCTION_READY,
+                'genreId' => $xmlGenreId,
+                'name' => array_fill_keys(array_keys($formLocales), $xmlFileName),
+                'mimetype' => 'text/xml',
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]);
+
+            $xmlSubmissionFile = Services::get('submissionFile')->add($xmlSubmissionFile, $request);
+
+            $dependentFiles = [];
+            foreach ($images as $image) {
+                if (empty($image['filename']) || empty($image['data'])) {
+                    continue;
+                }
+
+                $imageData = preg_replace('#^data:[^;]+;base64,#i', '', $image['data']);
+                $imageBinary = base64_decode($imageData);
+
+                if ($imageBinary === false) {
+                    continue;
+                }
+
+                $tmpImageFile = tempnam(sys_get_temp_dir(), 'prodfile_img_');
+                file_put_contents($tmpImageFile, $imageBinary);
+
+                $mimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
+
+                import('lib.pkp.classes.file.FileManager');
+                $fileManager = new FileManager();
+                $extension = $fileManager->parseFileExtension($image['filename']);
+
+                $imageFileId = Services::get('file')->add(
+                    $tmpImageFile,
+                    $submissionDir . '/' . uniqid() . '.' . $extension
+                );
+                unlink($tmpImageFile);
+
+                $imageGenreId = $this->getImageGenreId($request, $extension);
+                if (!$imageGenreId) {
+                    continue;
+                }
+
+                $depSubmissionFile = $submissionFileDao->newDataObject();
+                $depSubmissionFile->setAllData([
+                    'fileId' => $imageFileId,
+                    'submissionId' => $submissionId,
+                    'fileStage' => SUBMISSION_FILE_DEPENDENT,
+                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocId' => $xmlSubmissionFile->getId(),
+                    'genreId' => $imageGenreId,
+                    'name' => array_fill_keys(array_keys($formLocales), $image['filename']),
+                    'mimetype' => $mimeType,
+                    'uploaderUserId' => $request->getUser()->getId(),
+                ]);
+
+                $depSubmissionFile = Services::get('submissionFile')->add($depSubmissionFile, $request);
+
+                $dependentFiles[] = [
+                    'filename' => $image['filename'],
+                    'submissionFileId' => $depSubmissionFile->getId(),
+                ];
+            }
+
+            return $response->withJson([
+                'success' => true,
+                'submissionFileId' => $xmlSubmissionFile->getId(),
+                'dependentFiles' => $dependentFiles,
+            ], 201);
+        } catch (\Throwable $e) {
+            error_log('XML Editor createProductionFile error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine()
+                . "\n" . $e->getTraceAsString());
+            return $response->withStatus(500)->withJson([
+                'success' => false,
+                'error' => 'createProductionFile failed: ' . $e->getMessage(),
+                'detail' => $e->getFile() . ':' . $e->getLine(),
+            ]);
+        }
+    }
+
     public function createGalley($slimRequest, $response, $args)
     {
         $submissionId = (int) $args['submissionId'];
@@ -2022,6 +2160,9 @@ class XmlEditorAPIHandler extends APIHandler
             : [4, 5];
 
         $fileStageMap = [
+            1 => [SUBMISSION_FILE_SUBMISSION],
+            2 => [SUBMISSION_FILE_INTERNAL_REVIEW_FILE, SUBMISSION_FILE_INTERNAL_REVIEW_REVISION],
+            3 => [SUBMISSION_FILE_REVIEW_FILE, SUBMISSION_FILE_REVIEW_ATTACHMENT, SUBMISSION_FILE_REVIEW_REVISION],
             4 => [SUBMISSION_FILE_COPYEDIT, SUBMISSION_FILE_FINAL],
             5 => [SUBMISSION_FILE_PRODUCTION_READY, SUBMISSION_FILE_PROOF],
         ];
@@ -2062,7 +2203,7 @@ class XmlEditorAPIHandler extends APIHandler
                 'mimetype' => $file->getData('mimetype'),
                 'fileStage' => $fileStage,
                 'workflowStage' => $workflowStage,
-                'workflowStageName' => $workflowStage == 4 ? 'Copyediting' : 'Production',
+                'workflowStageName' => $this->getWorkflowStageName($workflowStage),
                 'createdAt' => $file->getData('createdAt'),
                 'updatedAt' => $file->getData('updatedAt'),
                 'uploaderUserId' => $file->getData('uploaderUserId'),
@@ -2174,9 +2315,21 @@ class XmlEditorAPIHandler extends APIHandler
 
     private function getWorkflowStageFromFileStage($fileStage)
     {
+        $submissionStages = [SUBMISSION_FILE_SUBMISSION];
+        $internalReviewStages = [SUBMISSION_FILE_INTERNAL_REVIEW_FILE, SUBMISSION_FILE_INTERNAL_REVIEW_REVISION];
+        $externalReviewStages = [SUBMISSION_FILE_REVIEW_FILE, SUBMISSION_FILE_REVIEW_ATTACHMENT, SUBMISSION_FILE_REVIEW_REVISION];
         $copyeditingStages = [SUBMISSION_FILE_COPYEDIT, SUBMISSION_FILE_FINAL];
         $productionStages = [SUBMISSION_FILE_PRODUCTION_READY, SUBMISSION_FILE_PROOF];
 
+        if (in_array($fileStage, $submissionStages)) {
+            return 1;
+        }
+        if (in_array($fileStage, $internalReviewStages)) {
+            return 2;
+        }
+        if (in_array($fileStage, $externalReviewStages)) {
+            return 3;
+        }
         if (in_array($fileStage, $copyeditingStages)) {
             return 4;
         }
@@ -2184,6 +2337,18 @@ class XmlEditorAPIHandler extends APIHandler
             return 5;
         }
         return null;
+    }
+
+    private function getWorkflowStageName($workflowStage)
+    {
+        $stageNames = [
+            1 => 'Submission',
+            2 => 'Internal Review',
+            3 => 'Review',
+            4 => 'Copyediting',
+            5 => 'Production',
+        ];
+        return isset($stageNames[$workflowStage]) ? $stageNames[$workflowStage] : 'Unknown';
     }
 
     /**
