@@ -3,6 +3,7 @@
 namespace APP\plugins\generic\xmlEditor\api\v1\xmlEditor;
 
 use APP\core\Application;
+use APP\core\Services;
 use APP\facades\Repo;
 use PKP\handler\APIHandler;
 use PKP\security\authorization\ContextAccessPolicy;
@@ -119,6 +120,11 @@ class XmlEditorAPIHandler extends APIHandler
                 [
                     'pattern' => $this->getEndpointPattern() . '/galley/{submissionId}',
                     'handler' => [$this, 'createGalley'],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/production-file/{submissionId}',
+                    'handler' => [$this, 'createProductionFile'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
@@ -614,7 +620,7 @@ class XmlEditorAPIHandler extends APIHandler
             $context->getData('id'),
             $submission->getData('id')
         );
-        $fileId = app()->get('file')->add(
+        $fileId = Services::get('file')->add(
             $tmpfname,
             $submissionDir . '/' . uniqid() . '.' . $extension
         );
@@ -664,7 +670,7 @@ class XmlEditorAPIHandler extends APIHandler
                 $mimeType = isset($image['mimeType']) ? $image['mimeType'] : mime_content_type($tmpImageFile);
                 $imgExtension = $fileManager->parseFileExtension($image['filename']);
 
-                $imageFileId = app()->get('file')->add(
+                $imageFileId = Services::get('file')->add(
                     $tmpImageFile,
                     $submissionDir . '/' . uniqid() . '.' . $imgExtension
                 );
@@ -699,11 +705,11 @@ class XmlEditorAPIHandler extends APIHandler
                         'uploaderUserId' => $request->getUser()->getId(),
                     ]);
 
-                    $depSubmissionFile = Repo::submissionFile()->add($depSubmissionFile);
+                    $depSubmissionFileId = Repo::submissionFile()->add($depSubmissionFile);
 
                     $dependentFiles[] = [
                         'filename' => $image['filename'],
-                        'submissionFileId' => $depSubmissionFile->getId(),
+                        'submissionFileId' => $depSubmissionFileId,
                         'created' => true,
                     ];
                 }
@@ -751,7 +757,7 @@ class XmlEditorAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        $mediaFileContent = app()->get('file')->fs->read($mediaFile->getData('path'));
+        $mediaFileContent = Services::get('file')->fs->read($mediaFile->getData('path'));
 
         return $response
             ->withHeader('Content-Type', $mediaFile->getData('mimetype'))
@@ -800,7 +806,7 @@ class XmlEditorAPIHandler extends APIHandler
             $context->getData('id'),
             $submission->getData('id')
         );
-        $fileId = app()->get('file')->add(
+        $fileId = Services::get('file')->add(
             $tempMediaFile,
             $submissionDir . '/' . uniqid() . '.' . $extension
         );
@@ -818,11 +824,11 @@ class XmlEditorAPIHandler extends APIHandler
             'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
         ]);
 
-        $newSubmissionFile = Repo::submissionFile()->add($newSubmissionFile);
+        $newSubmissionFileId = Repo::submissionFile()->add($newSubmissionFile);
 
         return $response->withJson([
             'success' => true,
-            'submissionFileId' => $newSubmissionFile->getId(),
+            'submissionFileId' => $newSubmissionFileId,
             'fileId' => $fileId,
         ], 201);
     }
@@ -894,7 +900,7 @@ class XmlEditorAPIHandler extends APIHandler
                 $context->getData('id'),
                 $submission->getData('id')
             );
-            $newFileId = app()->get('file')->add(
+            $newFileId = Services::get('file')->add(
                 $tmpfname,
                 $submissionDir . '/' . uniqid() . '.xml'
             );
@@ -924,7 +930,8 @@ class XmlEditorAPIHandler extends APIHandler
                 'submissionId' => $submission->getData('id'),
             ]);
 
-            $newSubmissionFile = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFileId = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFile = Repo::submissionFile()->get($newSubmissionFileId);
             unlink($tmpfname);
 
             $mediaData = $docxArchive->getMediaFilesContent();
@@ -934,7 +941,7 @@ class XmlEditorAPIHandler extends APIHandler
 
             return $response->withJson([
                 'success' => true,
-                'submissionFileId' => $newSubmissionFile->getId(),
+                'submissionFileId' => $newSubmissionFileId,
                 'fileId' => $newFileId,
             ], 201);
         } catch (\Exception $e) {
@@ -1010,7 +1017,7 @@ class XmlEditorAPIHandler extends APIHandler
                 $context->getData('id'),
                 $submission->getData('id')
             );
-            $newFileId = app()->get('file')->add(
+            $newFileId = Services::get('file')->add(
                 $tmpOutputFile,
                 $submissionDir . '/' . uniqid() . '_converted.xml'
             );
@@ -1041,7 +1048,8 @@ class XmlEditorAPIHandler extends APIHandler
                 'submissionId' => $submission->getData('id'),
             ]);
 
-            $newSubmissionFile = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFileId = Repo::submissionFile()->add($newSubmissionFile);
+            $newSubmissionFile = Repo::submissionFile()->get($newSubmissionFileId);
 
             $this->copyDependentFiles($request, $submission, $submissionFile, $newSubmissionFile, $context);
 
@@ -1050,7 +1058,7 @@ class XmlEditorAPIHandler extends APIHandler
 
             return $response->withJson([
                 'success' => true,
-                'submissionFileId' => $newSubmissionFile->getId(),
+                'submissionFileId' => $newSubmissionFileId,
                 'fileId' => $newFileId,
                 'messages' => $result->getMessages(),
             ], 201);
@@ -1062,6 +1070,7 @@ class XmlEditorAPIHandler extends APIHandler
 
     public function createGalley($slimRequest, $response, $args)
     {
+      try {
         $submissionId = (int) $args['submissionId'];
         $submission = Repo::submission()->get($submissionId);
 
@@ -1088,7 +1097,6 @@ class XmlEditorAPIHandler extends APIHandler
             return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
         }
 
-        try {
             $result = $this->createSingleGalley(
                 $request,
                 $context,
@@ -1104,9 +1112,15 @@ class XmlEditorAPIHandler extends APIHandler
             );
 
             return $response->withJson($result, 201);
-        } catch (\Exception $e) {
-            error_log('XML Editor createGalley error: ' . $e->getMessage());
-            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        } catch (\Throwable $e) {
+            error_log('XML Editor createGalley error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine()
+                . "\n" . $e->getTraceAsString());
+            return $response->withStatus(500)->withJson([
+                'success' => false,
+                'error' => 'createGalley failed: ' . $e->getMessage(),
+                'detail' => $e->getFile() . ':' . $e->getLine(),
+            ]);
         }
     }
 
@@ -1291,6 +1305,87 @@ class XmlEditorAPIHandler extends APIHandler
         return $seq + 1;
     }
 
+    /**
+     * Create a production-ready submission file (fileStage=11) with optional
+     * dependent images. Does NOT create a publication_galleys row. Use this
+     * from the editor's "Save" flow; reserve createGalley for publish-time.
+     *
+     * POST {baseUrl}/{contextPath}/api/v1/xmlEditor/production-file/{submissionId}
+     * Body: { jatsXml: string, images?: [{filename, data, mimeType}] }
+     */
+    public function createProductionFile($slimRequest, $response, $args)
+    {
+      try {
+        $submissionId = (int) $args['submissionId'];
+        $submission = Repo::submission()->get($submissionId);
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $body = $slimRequest->getParsedBody();
+
+        if (empty($body['jatsXml'])) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $formLocales = $context->getSupportedFormLocales();
+        $submissionDir = Repo::submissionFile()->getSubmissionDir(
+            $context->getData('id'),
+            $submissionId
+        );
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'prodfile_');
+        file_put_contents($tmpFile, $body['jatsXml']);
+        $fileId = Services::get('file')->add(
+            $tmpFile,
+            $submissionDir . '/' . uniqid() . '.xml'
+        );
+        unlink($tmpFile);
+
+        $genreId = $this->getGenreIdForMimeType($request, 'text/xml');
+        $fileName = 'article_' . $submissionId . '.xml';
+
+        $submissionFile = Repo::submissionFile()->newDataObject([
+            'fileId' => $fileId,
+            'submissionId' => $submissionId,
+            'fileStage' => SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
+            'genreId' => $genreId,
+            'name' => array_fill_keys($formLocales, $fileName),
+            'mimetype' => 'text/xml',
+            'uploaderUserId' => $request->getUser()->getId(),
+        ]);
+        $submissionFileId = Repo::submissionFile()->add($submissionFile);
+        $submissionFile = Repo::submissionFile()->get($submissionFileId);
+
+        $dependentFiles = $this->attachDependentImages(
+            $request,
+            $context,
+            $submissionFile,
+            $submissionDir,
+            $formLocales,
+            $body['images'] ?? []
+        );
+
+        return $response->withJson([
+            'success' => true,
+            'submissionFileId' => $submissionFileId,
+            'dependentFiles' => $dependentFiles,
+        ], 201);
+      } catch (\Throwable $e) {
+        error_log('XML Editor createProductionFile error: ' . $e->getMessage()
+            . ' in ' . $e->getFile() . ':' . $e->getLine()
+            . "\n" . $e->getTraceAsString());
+        return $response->withStatus(500)->withJson([
+            'success' => false,
+            'error' => 'createProductionFile failed: ' . $e->getMessage(),
+            'detail' => $e->getFile() . ':' . $e->getLine(),
+        ]);
+      }
+    }
+
     private function createSingleGalley(
         $request,
         $context,
@@ -1313,7 +1408,7 @@ class XmlEditorAPIHandler extends APIHandler
 
         $tmpFile = tempnam(sys_get_temp_dir(), 'galley_');
         file_put_contents($tmpFile, $content);
-        $fileId = app()->get('file')->add(
+        $fileId = Services::get('file')->add(
             $tmpFile,
             $submissionDir . '/' . uniqid() . $extension
         );
@@ -1331,7 +1426,9 @@ class XmlEditorAPIHandler extends APIHandler
             'mimetype' => $mimeType,
             'uploaderUserId' => $request->getUser()->getId(),
         ]);
-        $submissionFile = Repo::submissionFile()->add($submissionFile);
+        // OJS 3.4: Repo::submissionFile()->add() returns the new id (int), not the entity.
+        $submissionFileId = Repo::submissionFile()->add($submissionFile);
+        $submissionFile = Repo::submissionFile()->get($submissionFileId);
 
         $dependentFiles = $this->attachDependentImages(
             $request,
@@ -1392,7 +1489,7 @@ class XmlEditorAPIHandler extends APIHandler
             $mimeType = $image['mimeType'] ?? mime_content_type($tmpImageFile);
             $extension = $fileManager->parseFileExtension($image['filename']);
 
-            $imageFileId = app()->get('file')->add(
+            $imageFileId = Services::get('file')->add(
                 $tmpImageFile,
                 $submissionDir . '/' . uniqid() . '.' . $extension
             );
@@ -1414,11 +1511,11 @@ class XmlEditorAPIHandler extends APIHandler
                 'mimetype' => $mimeType,
                 'uploaderUserId' => $request->getUser()->getId(),
             ]);
-            $depSubmissionFile = Repo::submissionFile()->add($depSubmissionFile);
+            $depSubmissionFileId = Repo::submissionFile()->add($depSubmissionFile);
 
             $dependentFiles[] = [
                 'filename' => $image['filename'],
-                'submissionFileId' => $depSubmissionFile->getId(),
+                'submissionFileId' => $depSubmissionFileId,
             ];
         }
 
@@ -1591,7 +1688,7 @@ class XmlEditorAPIHandler extends APIHandler
             }
         }
 
-        $fileContent = app()->get('file')->fs->read($submissionFile->getData('path'));
+        $fileContent = Services::get('file')->fs->read($submissionFile->getData('path'));
 
         if ($fileContent === false) {
             return $response->withStatus(500)->withJsonError('api.500.internalServerError');
@@ -1701,7 +1798,7 @@ class XmlEditorAPIHandler extends APIHandler
                 continue;
             }
 
-            $newFileId = app()->get('file')->add(
+            $newFileId = Services::get('file')->add(
                 $tmpfname,
                 $submissionDir . '/' . uniqid() . '.' . $extension
             );
@@ -1736,7 +1833,7 @@ class XmlEditorAPIHandler extends APIHandler
         $fileManager = new FileManager();
 
         foreach ($dependentFilesIterator as $dependentFile) {
-            $dependentFileContent = app()->get('file')->fs->read($dependentFile->getData('path'));
+            $dependentFileContent = Services::get('file')->fs->read($dependentFile->getData('path'));
 
             $tmpFile = tempnam(sys_get_temp_dir(), 'xmleditor_dep_');
             file_put_contents($tmpFile, $dependentFileContent);
@@ -1748,7 +1845,7 @@ class XmlEditorAPIHandler extends APIHandler
                 $context->getData('id'),
                 $submission->getData('id')
             );
-            $newFileId = app()->get('file')->add(
+            $newFileId = Services::get('file')->add(
                 $tmpFile,
                 $submissionDir . '/' . uniqid() . '.' . $extension
             );
