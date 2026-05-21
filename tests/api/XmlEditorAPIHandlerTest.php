@@ -370,4 +370,143 @@ class XmlEditorAPIHandlerTest extends TestCase
             'Submissions endpoint should be restricted to ROLE_ID_MANAGER and ROLE_ID_SUB_EDITOR'
         );
     }
+
+    public function testCreateMultipleGalleysIsImplemented(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            'public function createMultipleGalleys(',
+            $handlerFile,
+            'createMultipleGalleys method should be defined'
+        );
+
+        $this->assertStringNotContainsString(
+            "'error' => 'Not implemented in this version',\n        ], 501);\n    }\n\n    public function createHtmlGalley",
+            $handlerFile,
+            'createMultipleGalleys must not be a 501 stub'
+        );
+
+        $this->assertStringContainsString(
+            "\$formats = \$body['formats']",
+            $handlerFile,
+            'createMultipleGalleys should read the formats array from the request body'
+        );
+    }
+
+    public function testCreateHtmlGalleyIsImplemented(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            'public function createHtmlGalley(',
+            $handlerFile,
+            'createHtmlGalley method should be defined'
+        );
+
+        $this->assertStringContainsString(
+            "empty(\$body['htmlContent'])",
+            $handlerFile,
+            'createHtmlGalley should validate htmlContent in the request body'
+        );
+
+        $this->assertStringContainsString(
+            "'text/html'",
+            $handlerFile,
+            'createHtmlGalley should set text/html mime type'
+        );
+    }
+
+    public function testCreateSingleGalleyHelperExists(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            'private function createSingleGalley(',
+            $handlerFile,
+            'createSingleGalley helper should be defined and shared by all create*Galley methods'
+        );
+
+        $this->assertStringContainsString(
+            'private function attachDependentImages(',
+            $handlerFile,
+            'attachDependentImages helper should be defined for image handling'
+        );
+
+        $this->assertStringContainsString(
+            'private function resolvePublication(',
+            $handlerFile,
+            'resolvePublication helper should be defined for publication lookup/validation'
+        );
+
+        $this->assertStringContainsString(
+            'private function nextGalleySequence(',
+            $handlerFile,
+            'nextGalleySequence helper should be defined for galley ordering'
+        );
+    }
+
+    public function testGetGenreIdForMimeTypeHelperExists(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            'private function getGenreIdForMimeType(',
+            $handlerFile,
+            'getGenreIdForMimeType helper should be defined for galley genre lookup'
+        );
+
+        $this->assertStringContainsString(
+            "'ARTICLE_TEXT', 'SUBMISSION', 'DOCUMENT'",
+            $handlerFile,
+            'getGenreIdForMimeType should look up the standard article-text genre keys'
+        );
+    }
+
+    public function testGalleyEndpointsRegistered(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $expectedPatterns = [
+            '/galleys/{submissionId}',
+            '/htmlGalley/{submissionId}',
+        ];
+
+        foreach ($expectedPatterns as $pattern) {
+            $this->assertStringContainsString(
+                $pattern,
+                $handlerFile,
+                "Galley endpoint pattern $pattern should be registered"
+            );
+        }
+    }
+
+    public function testListJournalsExposesOjsSettingsUrl(): void
+    {
+        $handlerFile = file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
+        );
+
+        $this->assertStringContainsString(
+            "'ojsSettingsUrl'",
+            $handlerFile,
+            'listJournals payload should include ojsSettingsUrl for parity with the 3.3 API contract'
+        );
+
+        $this->assertStringContainsString(
+            "'/management/settings/context'",
+            $handlerFile,
+            'ojsSettingsUrl should point to the management/settings/context route'
+        );
+    }
 }
