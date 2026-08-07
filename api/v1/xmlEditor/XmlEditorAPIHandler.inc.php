@@ -2450,6 +2450,11 @@ class XmlEditorAPIHandler extends APIHandler
             $email = isset($authorData['email']) ? $authorData['email'] : '';
             $orcid = isset($authorData['orcid']) ? $authorData['orcid'] : null;
             $corresp = isset($authorData['corresp']) ? $authorData['corresp'] : false;
+            // Bio (multilingual), URL and location (country) — supplied by the
+            // editor's author bio field; round-tripped back into OJS.
+            $bio = isset($authorData['bio']) ? trim((string) $authorData['bio']) : '';
+            $url = isset($authorData['url']) ? trim((string) $authorData['url']) : '';
+            $location = isset($authorData['location']) ? trim((string) $authorData['location']) : '';
             $authorAffiliations = isset($authorData['affiliations']) ? $authorData['affiliations'] : [];
 
             // Build affiliation string
@@ -2488,6 +2493,18 @@ class XmlEditorAPIHandler extends APIHandler
                         $updateParams['orcid'] = $orcidUrl;
                     }
 
+                    // biography is multilingual; country/url are scalar. Only
+                    // send url when non-empty (the schema validates it as a URL).
+                    if ($bio !== '') {
+                        $updateParams['biography'] = [$locale => $bio];
+                    }
+                    if ($location !== '') {
+                        $updateParams['country'] = $location;
+                    }
+                    if ($url !== '') {
+                        $updateParams['url'] = $url;
+                    }
+
                     $authorService = Services::get('author');
                     $authorService->edit($existingAuthor, $updateParams, $request);
 
@@ -2519,6 +2536,17 @@ class XmlEditorAPIHandler extends APIHandler
                     if ($orcid) {
                         $orcidUrl = strpos($orcid, 'http') === 0 ? $orcid : 'https://orcid.org/' . $orcid;
                         $author->setOrcid($orcidUrl);
+                    }
+                    // biography is multilingual; country/url are scalar. Only set
+                    // url when non-empty (the schema validates it as a URL).
+                    if ($bio !== '') {
+                        $author->setData('biography', $bio, $locale);
+                    }
+                    if ($location !== '') {
+                        $author->setData('country', $location);
+                    }
+                    if ($url !== '') {
+                        $author->setData('url', $url);
                     }
 
                     // Use the author service to ensure hooks are called
