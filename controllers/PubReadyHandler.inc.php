@@ -3,7 +3,7 @@
 import('classes.handler.Handler');
 import('classes.notification.NotificationManager');
 
-class XmlEditorHandler extends Handler {
+class PubReadyHandler extends Handler {
 	public $submission;
 
 	protected $plugin;
@@ -11,7 +11,7 @@ class XmlEditorHandler extends Handler {
 	function __construct() {
 		parent::__construct();
 
-		$this->plugin = PluginRegistry::getPlugin('generic', XMLEDITOR_PLUGIN_NAME);
+		$this->plugin = PluginRegistry::getPlugin('generic', PUBREADY_PLUGIN_NAME);
 		$this->addRoleAssignment(
 			array(ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_REVIEWER, ROLE_ID_AUTHOR),
 			array('convertWordToXml', 'diagnostic', 'createGalley')
@@ -36,7 +36,7 @@ class XmlEditorHandler extends Handler {
 	function authorize($request, &$args, $roleAssignments) {
 		$router = $request->getRouter();
 		$op = $router->getRequestedOp($request);
-		error_log("XmlEditorHandler::authorize() called, op=$op, args=" . print_r($args, true));
+		error_log("PubReadyHandler::authorize() called, op=$op, args=" . print_r($args, true));
 
 		if ($op === 'diagnostic') {
 			return parent::authorize($request, $args, $roleAssignments);
@@ -45,7 +45,7 @@ class XmlEditorHandler extends Handler {
 		// API token authentication for createGalley (article galleys)
 		if ($op === 'createGalley') {
 			$apiToken = $request->getUserVar('apiToken');
-			error_log("XmlEditor: createGalley apiToken: " . ($apiToken ? 'yes' : 'no'));
+			error_log("PubReady: createGalley apiToken: " . ($apiToken ? 'yes' : 'no'));
 			if ($apiToken) {
 				$userDao = DAORegistry::getDAO('UserDAO');
 				$user = $userDao->getBySetting('apiKey', $apiToken);
@@ -58,11 +58,11 @@ class XmlEditorHandler extends Handler {
 
 		// Issue galley operations - use JWT token authentication (same as OJS REST API)
 		$issueGalleyOps = array('createIssueGalley', 'getIssueGalley', 'deleteIssueGalley', 'listIssueGalleys');
-		error_log("XmlEditor: Checking if '$op' is in issueGalleyOps: " . (in_array($op, $issueGalleyOps) ? 'yes' : 'no'));
+		error_log("PubReady: Checking if '$op' is in issueGalleyOps: " . (in_array($op, $issueGalleyOps) ? 'yes' : 'no'));
 		if (in_array($op, $issueGalleyOps)) {
-			error_log("XmlEditor: Issue galley operation detected: $op");
+			error_log("PubReady: Issue galley operation detected: $op");
 			$apiToken = $request->getUserVar('apiToken');
-			error_log("XmlEditor: apiToken received: " . ($apiToken ? 'yes (length=' . strlen($apiToken) . ')' : 'no'));
+			error_log("PubReady: apiToken received: " . ($apiToken ? 'yes (length=' . strlen($apiToken) . ')' : 'no'));
 
 			if ($apiToken) {
 				// Try JWT token decoding first (OJS 3.3+ style)
@@ -72,11 +72,11 @@ class XmlEditorHandler extends Handler {
 				if (!$user) {
 					$userDao = DAORegistry::getDAO('UserDAO');
 					$user = $userDao->getBySetting('apiKey', $apiToken);
-					error_log("XmlEditor: User found by raw apiKey: " . ($user ? 'yes' : 'no'));
+					error_log("PubReady: User found by raw apiKey: " . ($user ? 'yes' : 'no'));
 				}
 
 				if ($user) {
-					error_log("XmlEditor: User authenticated: " . $user->getUsername() . " (id=" . $user->getId() . ")");
+					error_log("PubReady: User authenticated: " . $user->getUsername() . " (id=" . $user->getId() . ")");
 					import('lib.pkp.classes.security.Validation');
 					Validation::registerUserSession($user, $request);
 
@@ -87,7 +87,7 @@ class XmlEditorHandler extends Handler {
 				}
 			}
 
-			error_log("XmlEditor: Falling back to session-based auth");
+			error_log("PubReady: Falling back to session-based auth");
 			// Fall back to session-based context authorization for issue galleys
 			import('lib.pkp.classes.security.authorization.ContextAccessPolicy');
 			$this->addPolicy(new ContextAccessPolicy($request, $roleAssignments));
@@ -136,7 +136,7 @@ class XmlEditorHandler extends Handler {
 		$submissionFile = Services::get('submissionFile')->get($submissionFileId);
 
 		if (!$submissionFile) {
-			return new JSONMessage(false, __('plugins.generic.xmlEditor.conversion.error'));
+			return new JSONMessage(false, __('plugins.generic.pubReady.conversion.error'));
 		}
 
 		$submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
@@ -144,7 +144,7 @@ class XmlEditorHandler extends Handler {
 
 		$mimeType = $submissionFile->getData('mimetype');
 		if ($mimeType !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-			return new JSONMessage(false, __('plugins.generic.xmlEditor.conversion.error'));
+			return new JSONMessage(false, __('plugins.generic.pubReady.conversion.error'));
 		}
 
 		try {
@@ -156,7 +156,7 @@ class XmlEditorHandler extends Handler {
 			$jatsDocument = new Document($docxArchive);
 			$jatsXML = $jatsDocument->saveXML();
 
-			$tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
+			$tmpfname = tempnam(sys_get_temp_dir(), 'pubready');
 			file_put_contents($tmpfname, $jatsXML);
 
 			$submissionDir = Services::get('submissionFile')->getSubmissionDir($context->getData('id'), $submissionId);
@@ -209,12 +209,12 @@ class XmlEditorHandler extends Handler {
 
 		} catch (Exception $e) {
 			error_log('XML Editor conversion error: ' . $e->getMessage());
-			return new JSONMessage(false, __('plugins.generic.xmlEditor.conversion.error'));
+			return new JSONMessage(false, __('plugins.generic.pubReady.conversion.error'));
 		}
 	}
 
 	private function attachImageFile($request, $submission, $submissionFileDao, $newSubmissionFile, $fileManager, $originalName, $singleData) {
-		$tmpfnameSuppl = tempnam(sys_get_temp_dir(), 'xmleditor');
+		$tmpfnameSuppl = tempnam(sys_get_temp_dir(), 'pubready');
 		file_put_contents($tmpfnameSuppl, $singleData);
 		$mimeType = mime_content_type($tmpfnameSuppl);
 
@@ -500,7 +500,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 			$notificationMgr->createTrivialNotification(
 				$request->getUser()->getId(),
 				NOTIFICATION_TYPE_SUCCESS,
-				['contents' => __('plugins.generic.xmlEditor.galley.created')]
+				['contents' => __('plugins.generic.pubReady.galley.created')]
 			);
 
 			return new JSONMessage(true, [
@@ -547,7 +547,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 
 		$secret = Config::getVar('security', 'api_key_secret', '');
 		if (!$secret) {
-			error_log("XmlEditor: No api_key_secret configured");
+			error_log("PubReady: No api_key_secret configured");
 			return null;
 		}
 
@@ -560,7 +560,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 				// Firebase JWT v5.x API
 				$decoded = \Firebase\JWT\JWT::decode($jwt, $secret, array('HS256'));
 			}
-			error_log("XmlEditor: JWT decoded successfully: " . print_r($decoded, true));
+			error_log("PubReady: JWT decoded successfully: " . print_r($decoded, true));
 
 			// The decoded token contains the API key
 			$apiKey = $decoded;
@@ -571,7 +571,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 			}
 
 			if (!$apiKey) {
-				error_log("XmlEditor: No API key in decoded token");
+				error_log("PubReady: No API key in decoded token");
 				return null;
 			}
 
@@ -580,21 +580,21 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 			$user = $userDao->getBySetting('apiKey', $apiKey);
 
 			if ($user && $user->getData('apiKeyEnabled')) {
-				error_log("XmlEditor: User found via JWT: " . $user->getUsername());
+				error_log("PubReady: User found via JWT: " . $user->getUsername());
 				return $user;
 			}
 
-			error_log("XmlEditor: No user found for API key from JWT");
+			error_log("PubReady: No user found for API key from JWT");
 			return null;
 
 		} catch (\Firebase\JWT\ExpiredException $e) {
-			error_log("XmlEditor: JWT token expired: " . $e->getMessage());
+			error_log("PubReady: JWT token expired: " . $e->getMessage());
 			return null;
 		} catch (\Firebase\JWT\SignatureInvalidException $e) {
-			error_log("XmlEditor: JWT signature invalid: " . $e->getMessage());
+			error_log("PubReady: JWT signature invalid: " . $e->getMessage());
 			return null;
 		} catch (Exception $e) {
-			error_log("XmlEditor: JWT decode error: " . $e->getMessage());
+			error_log("PubReady: JWT decode error: " . $e->getMessage());
 			return null;
 		}
 	}
@@ -605,7 +605,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 
 	/**
 	 * Create an issue galley
-	 * POST xmlEditor/createIssueGalley?issueId=X&apiToken=Y
+	 * POST pubReady/createIssueGalley?issueId=X&apiToken=Y
 	 */
 	public function createIssueGalley($args, $request) {
 		$context = $request->getContext();
@@ -724,7 +724,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 
 	/**
 	 * Get issue galley content
-	 * GET xmlEditor/getIssueGalley?issueId=X&galleyId=Y
+	 * GET pubReady/getIssueGalley?issueId=X&galleyId=Y
 	 */
 	public function getIssueGalley($args, $request) {
 		$context = $request->getContext();
@@ -785,7 +785,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 
 	/**
 	 * Delete an issue galley
-	 * POST xmlEditor/deleteIssueGalley?issueId=X&galleyId=Y
+	 * POST pubReady/deleteIssueGalley?issueId=X&galleyId=Y
 	 */
 	public function deleteIssueGalley($args, $request) {
 		$context = $request->getContext();
@@ -830,7 +830,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
 
 	/**
 	 * List all galleys for an issue
-	 * GET xmlEditor/listIssueGalleys?issueId=X
+	 * GET pubReady/listIssueGalleys?issueId=X
 	 */
 	public function listIssueGalleys($args, $request) {
 		$context = $request->getContext();

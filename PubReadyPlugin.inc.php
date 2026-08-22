@@ -2,18 +2,27 @@
 
 import('lib.pkp.classes.plugins.GenericPlugin');
 
-class XmlEditorPlugin extends GenericPlugin
+class PubReadyPlugin extends GenericPlugin
 {
     private $metadataService;
 
 	public function getDisplayName(): string
 	{
-		return __('plugins.generic.xmlEditor.displayName');
+		return __('plugins.generic.pubReady.displayName');
 	}
 
 	public function getDescription(): string
 	{
-		return __('plugins.generic.xmlEditor.description');
+		return __('plugins.generic.pubReady.description');
+	}
+
+	/**
+	 * @copydoc Plugin::getInstallMigration()
+	 */
+	public function getInstallMigration()
+	{
+		$this->import('classes.PubReadySchemaMigration');
+		return new PubReadySchemaMigration();
 	}
 
 	public function register($category, $path, $mainContextId = null): bool
@@ -56,7 +65,7 @@ class XmlEditorPlugin extends GenericPlugin
 
 	public function syncJournalMetadata(int $contextId): array
 	{
-		import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+		import('plugins.generic.pubReady.classes.JournalMetadataService');
 		$metadataService = new JournalMetadataService($this);
 		return $metadataService->syncMetadata($contextId);
 	}
@@ -64,7 +73,7 @@ class XmlEditorPlugin extends GenericPlugin
 	public function getMetadataService(): JournalMetadataService
 	{
 		if ($this->metadataService === null) {
-			import('plugins.generic.xmlEditor.classes.JournalMetadataService');
+			import('plugins.generic.pubReady.classes.JournalMetadataService');
 			$this->metadataService = new JournalMetadataService($this);
 		}
 		return $this->metadataService;
@@ -88,8 +97,8 @@ class XmlEditorPlugin extends GenericPlugin
 
 	private function ensureApiSymlink(): void
 	{
-		$symlinkPath = BASE_SYS_DIR . '/api/v1/xmlEditor';
-		$targetPath = $this->getPluginPath() . '/api/v1/xmlEditor';
+		$symlinkPath = BASE_SYS_DIR . '/api/v1/pubReady';
+		$targetPath = $this->getPluginPath() . '/api/v1/pubReady';
 
 		if (is_link($symlinkPath)) {
 			if (readlink($symlinkPath) === realpath($targetPath)) {
@@ -112,7 +121,7 @@ class XmlEditorPlugin extends GenericPlugin
 
 	private function removeApiSymlink(): void
 	{
-		$symlinkPath = BASE_SYS_DIR . '/api/v1/xmlEditor';
+		$symlinkPath = BASE_SYS_DIR . '/api/v1/pubReady';
 
 		if (is_link($symlinkPath)) {
 			@unlink($symlinkPath);
@@ -129,7 +138,7 @@ class XmlEditorPlugin extends GenericPlugin
 	{
 		$context = $request->getContext();
 		$contextPath = $context ? $context->getPath() : 'index';
-		return $request->getBaseUrl() . '/' . $contextPath . '/api/v1/xmlEditor';
+		return $request->getBaseUrl() . '/' . $contextPath . '/api/v1/pubReady';
 	}
 
 	public function callbackLoadHandler(string $hookName, array $args): bool
@@ -137,21 +146,21 @@ class XmlEditorPlugin extends GenericPlugin
 		$page = $args[0];
 		$op = $args[1];
 
-		error_log("XmlEditor Plugin LoadHandler: page=$page, op=$op");
+		error_log("PubReady Plugin LoadHandler: page=$page, op=$op");
 
 		switch ("$page/$op") {
-			case 'xmlEditor/convertWordToXml':
-			case 'xmlEditor/diagnostic':
-			case 'xmlEditor/createGalley':
+			case 'pubReady/convertWordToXml':
+			case 'pubReady/diagnostic':
+			case 'pubReady/createGalley':
 			// Issue galley endpoints
-			case 'xmlEditor/createIssueGalley':
-			case 'xmlEditor/getIssueGalley':
-			case 'xmlEditor/deleteIssueGalley':
-			case 'xmlEditor/listIssueGalleys':
-				error_log("XmlEditor Plugin: Matched route $page/$op, loading handler");
-				define('HANDLER_CLASS', 'XmlEditorHandler');
-				define('XMLEDITOR_PLUGIN_NAME', $this->getName());
-				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.inc.php';
+			case 'pubReady/createIssueGalley':
+			case 'pubReady/getIssueGalley':
+			case 'pubReady/deleteIssueGalley':
+			case 'pubReady/listIssueGalleys':
+				error_log("PubReady Plugin: Matched route $page/$op, loading handler");
+				define('HANDLER_CLASS', 'PubReadyHandler');
+				define('PUBREADY_PLUGIN_NAME', $this->getName());
+				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'PubReadyHandler.inc.php';
 				break;
 		}
 
@@ -194,7 +203,7 @@ class XmlEditorPlugin extends GenericPlugin
 	): void {
 		$submissionId = $submissionFile->getData('submissionId');
 
-		$conversionUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'convertWordToXml', null, [
+		$conversionUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'pubReady', 'convertWordToXml', null, [
 			'submissionId' => $submissionId,
 			'submissionFileId' => $submissionFile->getData('id'),
 			'stageId' => $stageId
@@ -203,9 +212,9 @@ class XmlEditorPlugin extends GenericPlugin
 		$redirectUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'workflow', 'access', $submissionId);
 
 		$row->addAction(new LinkAction(
-			'xmleditor_convert',
+			'pubready_convert',
 			new PostAndRedirectAction($conversionUrl, $redirectUrl),
-			__('plugins.generic.xmlEditor.links.convertWordToXml'),
+			__('plugins.generic.pubReady.links.convertWordToXml'),
 			null
 		));
 	}
@@ -241,7 +250,7 @@ class XmlEditorPlugin extends GenericPlugin
 				$context = $request->getContext();
 				$contextId = $context ? $context->getId() : CONTEXT_SITE;
 
-				import('plugins.generic.xmlEditor.classes.SettingsForm');
+				import('plugins.generic.pubReady.classes.SettingsForm');
 				$form = new SettingsForm($this, $contextId);
 
 				if ($request->getUserVar('save')) {
