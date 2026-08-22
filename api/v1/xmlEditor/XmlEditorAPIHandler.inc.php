@@ -135,6 +135,11 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'updatePublicationMetadata'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
                 ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/note/{submissionFileId}',
+                    'handler' => [$this, 'addNote'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
             ],
             'DELETE' => [
                 [
@@ -2879,5 +2884,130 @@ class XmlEditorAPIHandler extends APIHandler
     {
         return $request->getBaseUrl() . '/' . $context->getPath()
             . '/workflow/access/' . $submission->getId();
+    }
+
+    /**
+     * Add a note to a submission file
+     * POST /api/v1/xmlEditor/note/{submissionFileId}
+     *
+     * @param \Slim\Http\Request $slimRequest
+     * @param \APIResponse $response
+     * @param array $args
+     * @return \APIResponse
+     */
+    public function addNote($slimRequest, $response, $args)
+    {
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
+
+        if (!$submissionFile) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $request = $this->getRequest();
+        $submission = Services::get('submission')->get($submissionFile->getData('submissionId'));
+
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $accessError = $this->authorizeSubmissionAccess($request, $submission);
+        if ($accessError !== null) {
+            return $response->withStatus($accessError['status'])->withJsonError($accessError['error']);
+        }
+
+        $body = $slimRequest->getParsedBody();
+        if (empty($body)) {
+            return $response->withStatus(400)->withJsonError('api.400.noContent');
+        }
+
+        $noteContent = isset($body['content']) ? trim($body['content']) : '';
+        $noteTitle = isset($body['title']) ? trim($body['title']) : '';
+
+        if (empty($noteContent) && empty($noteTitle)) {
+            return $response->withStatus(400)->withJson([
+                'success' => false,
+                'error' => 'Note content or title is required',
+            ], 400);
+        }
+
+        try {
+            // Create a note associated with the submission file
+            import('lib.pkp.classes.note.Note');
+            $noteDao = DAORegistry::getDAO('NoteDAO');
+            $note = $noteDao->newDataObject();
+
+            // Use the API user ID for the note (the authenticated API user)
+            $note->setUserId($request->getUser()->getId());
+            $note->setAssocType(ASSOC_TYPE_SUBMISSION_FILE);
+            $note->setAssocId($submissionFileId);
+            $note->setTitle($noteTitle);
+            $note->setContents($noteContent);
+
+            $noteId = $noteDao->insertObject($note);
+
+            return $response->withJson([
+                'success' => true,
+                'noteId' => $noteId,
+                'message' => 'Note added successfully',
+            ], 201);
+        } catch (\Throwable $e) {
+            error_log('XML Editor addNote error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
+        }
+    }
+
+    /**
+     * Verify the requesting user may act on the given submission.
+     *
+     * Role assignment alone is not enough: the routes only establish that the
+     * user holds a role somewhere in this context, not that the submission
+     * named in the path belongs to that context or to this user. Without this
+     * the submissionId/submissionFileId path parameter is a direct object
+     * reference into the whole installation.
+     *
+     * Editorial roles (manager, sub-editor) may act on any submission in their
+     * own context; everyone else additionally needs a stage assignment.
+     *
+     * @param \PKPRequest $request
+     * @param \Submission $submission
+     * @return array|null ['status' => int, 'error' => string] on denial, null when allowed
+     */
+    private function authorizeSubmissionAccess($request, $submission)
+    {
+        $context = $request->getContext();
+
+        // 404 rather than 403: a submission outside this context should not be
+        // distinguishable from one that does not exist.
+        if (!$context || $submission->getData('contextId') != $context->getId()) {
+            return ['status' => 404, 'error' => 'api.404.resourceNotFound'];
+        }
+
+        $user = $request->getUser();
+        if (!$user) {
+            return ['status' => 401, 'error' => 'api.401.authorizationRequired'];
+        }
+
+        $userRoles = (array) $this->getAuthorizedContextObject(ASSOC_TYPE_USER_ROLES);
+        $editorialRoles = [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR];
+
+        if (array_intersect($editorialRoles, $userRoles)) {
+            return null;
+        }
+
+        // ROLE_ID_ASSISTANT and ROLE_ID_AUTHOR must be assigned to this
+        // particular submission before they may touch it.
+        $stageAssignmentDao = DAORegistry::getDAO('StageAssignmentDAO');
+        $assignments = $stageAssignmentDao->getBySubmissionAndUserIdAndStageId(
+            $submission->getId(),
+            $user->getId()
+        );
+
+        if (!$assignments->next()) {
+            return ['status' => 403, 'error' => 'api.403.unauthorized'];
+        }
+
+        return null;
     }
 }
