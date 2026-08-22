@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-class XmlEditorAPIHandlerTest extends TestCase
+class PubReadyAPIHandlerTest extends TestCase
 {
     private $handler;
 
@@ -27,7 +27,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testHandlerPath(): void
     {
         $this->assertTrue(
-            file_exists(dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'),
+            file_exists(dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'),
             'API handler file should exist'
         );
     }
@@ -35,7 +35,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testIndexReturnsHandler(): void
     {
         $this->assertTrue(
-            file_exists(dirname(__FILE__) . '/../../api/v1/xmlEditor/index.php'),
+            file_exists(dirname(__FILE__) . '/../../api/v1/pubReady/index.php'),
             'API index file should exist'
         );
     }
@@ -43,7 +43,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testEndpointDefinitionsStructure(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -74,7 +74,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testRequiredMethodsExist(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $requiredMethods = [
@@ -100,7 +100,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testAuthorizeMethodExists(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -113,20 +113,20 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testHandlerPathConstant(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
-            "\$_handlerPath = 'xmlEditor'",
+            "\$_handlerPath = 'pubReady'",
             $handlerFile,
-            'Handler path should be set to xmlEditor'
+            'Handler path should be set to pubReady'
         );
     }
 
     public function testRolesAssignment(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -157,7 +157,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testEndpointPatterns(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $expectedPatterns = [
@@ -180,7 +180,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testHelperMethodsExist(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $helperMethods = [
@@ -202,11 +202,11 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testExtendsAPIHandler(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
-            'class XmlEditorAPIHandler extends APIHandler',
+            'class PubReadyAPIHandler extends APIHandler',
             $handlerFile,
             'Class should extend APIHandler'
         );
@@ -215,7 +215,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testImports(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -228,7 +228,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testPublicationMetadataEndpointExists(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -247,11 +247,11 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testLocaleFilterServiceImport(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
-            "import('plugins.generic.xmlEditor.classes.LocaleFilterService')",
+            "import('plugins.generic.pubReady.classes.LocaleFilterService')",
             $handlerFile,
             'LocaleFilterService should be imported in updatePublicationMetadata'
         );
@@ -260,7 +260,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testListSubmissionsEndpointExists(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -279,7 +279,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testListSubmissionsFiltersNonPublishedArticles(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -298,7 +298,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testListSubmissionsHasRequiredHelperMethods(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $this->assertStringContainsString(
@@ -329,7 +329,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     public function testListSubmissionsRolesAssignment(): void
     {
         $handlerFile = file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
 
         $pattern = "/\\/submissions'.*?'roles'\\s*=>\\s*\\[ROLE_ID_MANAGER,\\s*ROLE_ID_SUB_EDITOR\\]/s";
@@ -462,7 +462,7 @@ class XmlEditorAPIHandlerTest extends TestCase
     private function getHandlerFile(): string
     {
         return file_get_contents(
-            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+            dirname(__FILE__) . '/../../api/v1/pubReady/PubReadyAPIHandler.inc.php'
         );
     }
 
