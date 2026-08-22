@@ -340,6 +340,113 @@ class XmlEditorAPIHandlerTest extends TestCase
         );
     }
 
+    public function testAddNoteEndpointExists(): void
+    {
+        $handlerFile = $this->getHandlerFile();
+
+        $this->assertStringContainsString(
+            '/note/{submissionFileId}',
+            $handlerFile,
+            'Note endpoint pattern should be defined'
+        );
+
+        $this->assertStringContainsString(
+            'public function addNote(',
+            $handlerFile,
+            'addNote method should be defined'
+        );
+    }
+
+    public function testAddNoteScopesSubmissionToContext(): void
+    {
+        $body = $this->getMethodBody('addNote');
+
+        $this->assertNotEmpty($body, 'addNote method body should be extractable');
+
+        $this->assertStringContainsString(
+            'authorizeSubmissionAccess(',
+            $body,
+            'addNote must delegate to the shared authorization guard so a submission '
+                . 'from another journal cannot be targeted by its submissionFileId'
+        );
+    }
+
+    public function testAuthorizationGuardHelperExists(): void
+    {
+        $handlerFile = $this->getHandlerFile();
+
+        $this->assertStringContainsString(
+            'private function authorizeSubmissionAccess(',
+            $handlerFile,
+            'Shared authorization guard helper should be defined'
+        );
+
+        $guard = $this->getMethodBody('authorizeSubmissionAccess');
+
+        $this->assertStringContainsString(
+            "getData('contextId')",
+            $guard,
+            'Guard must compare the submission contextId against the request context'
+        );
+
+        $this->assertStringContainsString(
+            'StageAssignmentDAO',
+            $guard,
+            'Guard must check stage assignments for non-editorial roles'
+        );
+    }
+
+    public function testAuthorizationGuardChecksAssignmentForAuthorRole(): void
+    {
+        $guard = $this->getMethodBody('authorizeSubmissionAccess');
+
+        $this->assertStringContainsString(
+            'ROLE_ID_AUTHOR',
+            $guard,
+            'Guard must treat ROLE_ID_AUTHOR as a non-editorial role requiring assignment'
+        );
+
+        $this->assertStringContainsString(
+            'getBySubmissionAndUserIdAndStageId(',
+            $guard,
+            'Guard must look up the stage assignment for the requesting user'
+        );
+    }
+
+    public function testAddNoteDoesNotLeakExceptionDetailsToClient(): void
+    {
+        $body = $this->getMethodBody('addNote');
+
+        $this->assertStringNotContainsString(
+            '$e->getMessage()',
+            $this->getJsonResponseSection($body),
+            'addNote must not return the raw exception message in the JSON response body'
+        );
+
+        $this->assertStringContainsString(
+            'error_log(',
+            $body,
+            'addNote should still log the underlying error server-side'
+        );
+
+        $this->assertStringContainsString(
+            'api.500.internalServerError',
+            $body,
+            'addNote should return a generic error code to the client'
+        );
+    }
+
+    public function testAddNoteCatchesThrowable(): void
+    {
+        $body = $this->getMethodBody('addNote');
+
+        $this->assertStringContainsString(
+            'catch (\\Throwable',
+            $body,
+            'addNote should catch \\Throwable to match createProductionFile'
+        );
+    }
+
     /**
      * Extract the listSubmissions method body from the handler file
      */
@@ -350,5 +457,37 @@ class XmlEditorAPIHandlerTest extends TestCase
             return $matches[1];
         }
         return '';
+    }
+
+    private function getHandlerFile(): string
+    {
+        return file_get_contents(
+            dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.inc.php'
+        );
+    }
+
+    /**
+     * Extract an arbitrary method body from the handler file
+     */
+    private function getMethodBody(string $method): string
+    {
+        $pattern = '/function ' . preg_quote($method, '/') . '\([^)]*\)[^{]*\{(.*?)^\s{4}\}/ms';
+        if (preg_match($pattern, $this->getHandlerFile(), $matches)) {
+            return $matches[1];
+        }
+        return '';
+    }
+
+    /**
+     * Isolate the portions of a method body that build client-facing JSON,
+     * so logging calls are not mistaken for leaked detail.
+     */
+    private function getJsonResponseSection(string $body): string
+    {
+        $sections = [];
+        if (preg_match_all('/withJson\(\[(.*?)\]/ms', $body, $matches)) {
+            $sections = $matches[1];
+        }
+        return implode("\n", $sections);
     }
 }
