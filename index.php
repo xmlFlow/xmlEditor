@@ -1,7 +1,7 @@
 <?php
 
-require_once('PubReadyPlugin.inc.php');
+require_once('XmlEditorPlugin.inc.php');
 
-return new PubReadyPlugin();
+return new XmlEditorPlugin();
 
 ?>
