@@ -1,6 +1,6 @@
 <?php
 
-namespace APP\plugins\generic\pubReady\tests;
+namespace APP\plugins\generic\xmlEditor\tests;
 
 use PHPUnit\Framework\TestCase;
 

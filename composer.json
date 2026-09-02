@@ -2,7 +2,7 @@
     "name": "withanage/xml-editor",
     "autoload": {
         "psr-4": {
-            "Withanage\\PubReady\\": "src/"
+            "Withanage\\XmlEditor\\": "src/"
         }
     },
     "authors": [

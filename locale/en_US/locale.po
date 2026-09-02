@@ -11,80 +11,80 @@ msgstr ""
 "PO-Revision-Date: 2025-01-17T00:00:00-00:00\n"
 "Language: \n"
 
-msgid "plugins.generic.pubReady.displayName"
+msgid "plugins.generic.xmlEditor.displayName"
 msgstr "XML Editor Plugin"
 
-msgid "plugins.generic.pubReady.description"
+msgid "plugins.generic.xmlEditor.description"
 msgstr "Lightweight plugin for converting Word documents to JATS XML."
 
-msgid "plugins.generic.pubReady.name"
+msgid "plugins.generic.xmlEditor.name"
 msgstr "XML Editor"
 
-msgid "plugins.generic.pubReady.links.convertWordToXml"
+msgid "plugins.generic.xmlEditor.links.convertWordToXml"
 msgstr "Convert Word to XML"
 
-msgid "plugins.generic.pubReady.conversion.success"
+msgid "plugins.generic.xmlEditor.conversion.success"
 msgstr "Word document converted successfully"
 
-msgid "plugins.generic.pubReady.conversion.error"
+msgid "plugins.generic.xmlEditor.conversion.error"
 msgstr "Error converting Word document"
 
-msgid "plugins.generic.pubReady.conversion.processing"
+msgid "plugins.generic.xmlEditor.conversion.processing"
 msgstr "Converting document..."
 
-msgid "plugins.generic.pubReady.galley.created"
+msgid "plugins.generic.xmlEditor.galley.created"
 msgstr "Galley created successfully"
 
-msgid "plugins.generic.pubReady.settings.sync"
+msgid "plugins.generic.xmlEditor.settings.sync"
 msgstr "OJS Metadata Synchronization"
 
-msgid "plugins.generic.pubReady.settings.ojsSynced"
+msgid "plugins.generic.xmlEditor.settings.ojsSynced"
 msgstr "OJS Synced"
 
-msgid "plugins.generic.pubReady.settings.notSynced"
+msgid "plugins.generic.xmlEditor.settings.notSynced"
 msgstr "Not Synced"
 
-msgid "plugins.generic.pubReady.settings.lastSynced"
+msgid "plugins.generic.xmlEditor.settings.lastSynced"
 msgstr "Last synchronized"
 
-msgid "plugins.generic.pubReady.settings.syncNow"
+msgid "plugins.generic.xmlEditor.settings.syncNow"
 msgstr "Sync Now"
 
-msgid "plugins.generic.pubReady.settings.syncedMetadata"
+msgid "plugins.generic.xmlEditor.settings.syncedMetadata"
 msgstr "Synced Journal Metadata"
 
-msgid "plugins.generic.pubReady.settings.conversion"
+msgid "plugins.generic.xmlEditor.settings.conversion"
 msgstr "JATS Conversion Options"
 
-msgid "plugins.generic.pubReady.settings.reorderReferences"
+msgid "plugins.generic.xmlEditor.settings.reorderReferences"
 msgstr "Reorder references by citation order"
 
-msgid "plugins.generic.pubReady.settings.splitReferences"
+msgid "plugins.generic.xmlEditor.settings.splitReferences"
 msgstr "Split combined references into individual entries"
 
-msgid "plugins.generic.pubReady.settings.processBrackets"
+msgid "plugins.generic.xmlEditor.settings.processBrackets"
 msgstr "Add brackets to inline reference citations"
 
-msgid "plugins.generic.pubReady.metadata.name"
+msgid "plugins.generic.xmlEditor.metadata.name"
 msgstr "Journal Name"
 
-msgid "plugins.generic.pubReady.metadata.slug"
+msgid "plugins.generic.xmlEditor.metadata.slug"
 msgstr "Slug"
 
-msgid "plugins.generic.pubReady.metadata.urlPath"
+msgid "plugins.generic.xmlEditor.metadata.urlPath"
 msgstr "URL Path"
 
-msgid "plugins.generic.pubReady.metadata.primaryLocale"
+msgid "plugins.generic.xmlEditor.metadata.primaryLocale"
 msgstr "Primary Language"
 
-msgid "plugins.generic.pubReady.metadata.onlineIssn"
+msgid "plugins.generic.xmlEditor.metadata.onlineIssn"
 msgstr "Online ISSN"
 
-msgid "plugins.generic.pubReady.metadata.printIssn"
+msgid "plugins.generic.xmlEditor.metadata.printIssn"
 msgstr "Print ISSN"
 
-msgid "plugins.generic.pubReady.metadata.publisher"
+msgid "plugins.generic.xmlEditor.metadata.publisher"
 msgstr "Publisher"
 
-msgid "plugins.generic.pubReady.metadata.contactEmail"
+msgid "plugins.generic.xmlEditor.metadata.contactEmail"
 msgstr "Contact Email"
