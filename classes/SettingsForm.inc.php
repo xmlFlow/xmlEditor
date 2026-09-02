@@ -41,7 +41,7 @@ class SettingsForm extends Form
     {
         $templateMgr = TemplateManager::getManager($request);
 
-        import('plugins.generic.pubReady.classes.JournalMetadataService');
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
         $metadataService = new JournalMetadataService($this->plugin);
         $syncStatus = $metadataService->getSyncStatus($this->contextId);
         $metadata = $metadataService->getStoredMetadata($this->contextId);

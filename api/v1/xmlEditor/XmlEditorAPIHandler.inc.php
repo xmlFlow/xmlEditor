@@ -3,9 +3,9 @@
 import('lib.pkp.classes.handler.APIHandler');
 import('lib.pkp.classes.submission.SubmissionFile');
 
-class PubReadyAPIHandler extends APIHandler
+class XmlEditorAPIHandler extends APIHandler
 {
-    protected $_handlerPath = 'pubReady';
+    protected $_handlerPath = 'xmlEditor';
 
     public function __construct()
     {
@@ -180,12 +180,12 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
         $syncStatus = null;
         $storedMetadata = null;
 
         if ($plugin) {
-            import('plugins.generic.pubReady.classes.JournalMetadataService');
+            import('plugins.generic.xmlEditor.classes.JournalMetadataService');
             $metadataService = new JournalMetadataService($plugin);
             $syncStatus = $metadataService->getSyncStatus($context->getId());
             $storedMetadata = $metadataService->getStoredMetadata($context->getId());
@@ -325,9 +325,9 @@ class PubReadyAPIHandler extends APIHandler
         $journalDao = DAORegistry::getDAO('JournalDAO');
         $journals = $journalDao->getAll(true);
 
-        $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
 
-        import('plugins.generic.pubReady.classes.JournalMetadataService');
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
         $metadataService = $plugin ? new JournalMetadataService($plugin) : null;
 
         $result = [];
@@ -396,9 +396,9 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
 
-        import('plugins.generic.pubReady.classes.JournalMetadataService');
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
         $metadataService = $plugin ? new JournalMetadataService($plugin) : null;
 
         $syncStatus = null;
@@ -475,12 +475,12 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
         if (!$plugin) {
             return $response->withStatus(500)->withJsonError('api.500.internalServerError');
         }
 
-        import('plugins.generic.pubReady.classes.JournalMetadataService');
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
         $metadataService = new JournalMetadataService($plugin);
 
         $result = $metadataService->syncMetadata($journalId);
@@ -501,12 +501,12 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
         if (!$plugin) {
             return $response->withStatus(500)->withJsonError('api.500.internalServerError');
         }
 
-        import('plugins.generic.pubReady.classes.JournalMetadataService');
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
         $metadataService = new JournalMetadataService($plugin);
 
         $result = $metadataService->syncMetadata($context->getId());
@@ -527,12 +527,12 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
         if (!$plugin) {
             return $response->withStatus(500)->withJsonError('api.500.internalServerError');
         }
 
-        import('plugins.generic.pubReady.classes.JournalMetadataService');
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
         $metadataService = new JournalMetadataService($plugin);
 
         $status = $metadataService->getSyncStatus($context->getId());
@@ -549,12 +549,12 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
         if (!$plugin) {
             return $response->withStatus(500)->withJsonError('api.500.internalServerError');
         }
 
-        import('plugins.generic.pubReady.classes.JournalMetadataService');
+        import('plugins.generic.xmlEditor.classes.JournalMetadataService');
         $metadataService = new JournalMetadataService($plugin);
 
         $metadata = $metadataService->getStoredMetadata($context->getId());
@@ -586,7 +586,7 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        import('plugins.generic.pubReady.classes.DAR');
+        import('plugins.generic.xmlEditor.classes.DAR');
         $dar = new DAR();
         $request = $this->getRequest();
 
@@ -647,7 +647,7 @@ class PubReadyAPIHandler extends APIHandler
             return $response->withStatus(400)->withJsonError('api.400.noContent');
         }
 
-        $tmpfname = tempnam(sys_get_temp_dir(), 'pubready');
+        $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
         file_put_contents($tmpfname, $modifiedData);
 
         import('lib.pkp.classes.file.FileManager');
@@ -704,7 +704,7 @@ class PubReadyAPIHandler extends APIHandler
                     continue;
                 }
 
-                $tmpImageFile = tempnam(sys_get_temp_dir(), 'pubready_img_');
+                $tmpImageFile = tempnam(sys_get_temp_dir(), 'xmleditor_img_');
                 file_put_contents($tmpImageFile, $imageBinary);
 
                 $mimeType = isset($image['mimeType']) ? $image['mimeType'] : mime_content_type($tmpImageFile);
@@ -842,7 +842,7 @@ class PubReadyAPIHandler extends APIHandler
         }
 
         $mediaBlob = base64_decode(preg_replace('#^data:\w+/\w+;base64,#i', '', $media['data']));
-        $tempMediaFile = tempnam(sys_get_temp_dir(), 'pubready');
+        $tempMediaFile = tempnam(sys_get_temp_dir(), 'xmleditor');
         file_put_contents($tempMediaFile, $mediaBlob);
 
         $formLocales = AppLocale::getSupportedFormLocales();
@@ -938,7 +938,7 @@ class PubReadyAPIHandler extends APIHandler
             $jatsDocument = new \docx2jats\jats\Document($docxArchive);
             $jatsXML = $jatsDocument->saveXML();
 
-            $tmpfname = tempnam(sys_get_temp_dir(), 'pubready');
+            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
             file_put_contents($tmpfname, $jatsXML);
 
             $submissionDir = Services::get('submissionFile')->getSubmissionDir(
@@ -1027,7 +1027,7 @@ class PubReadyAPIHandler extends APIHandler
             $fileManager = new PrivateFileManager();
             $filePath = $fileManager->getBasePath() . '/' . $submissionFile->getData('path');
 
-            $plugin = PluginRegistry::getPlugin('generic', 'pubreadyplugin');
+            $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
             $reorderReferences = $body['reorderReferences'] ?? (bool) $plugin->getSetting($context->getId(), 'reorderReferences');
             $splitReferences = $body['splitReferences'] ?? (bool) $plugin->getSetting($context->getId(), 'splitReferences');
             $processBrackets = $body['processBrackets'] ?? (bool) $plugin->getSetting($context->getId(), 'processBrackets');
@@ -1121,7 +1121,7 @@ class PubReadyAPIHandler extends APIHandler
      * dependent images. Does NOT create an article_galleys row. Use this from
      * the editor's "Save" flow; reserve createGalley for publish-time.
      *
-     * POST /api/v1/pubReady/production-file/{submissionId}
+     * POST /api/v1/xmlEditor/production-file/{submissionId}
      * Body: { jatsXml: string, images?: [{filename, data, mimeType}] }
      */
     public function createProductionFile($slimRequest, $response, $args)
@@ -2059,7 +2059,7 @@ class PubReadyAPIHandler extends APIHandler
         $fileManager = new FileManager();
 
         foreach ($mediaData as $originalName => $singleData) {
-            $tmpfname = tempnam(sys_get_temp_dir(), 'pubready');
+            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
             file_put_contents($tmpfname, $singleData);
             $mimeType = mime_content_type($tmpfname);
 
@@ -2118,7 +2118,7 @@ class PubReadyAPIHandler extends APIHandler
         foreach ($dependentFilesIterator as $dependentFile) {
             $dependentFileContent = Services::get('file')->fs->read($dependentFile->getData('path'));
 
-            $tmpFile = tempnam(sys_get_temp_dir(), 'pubready_dep_');
+            $tmpFile = tempnam(sys_get_temp_dir(), 'xmleditor_dep_');
             file_put_contents($tmpFile, $dependentFileContent);
 
             $fileName = $dependentFile->getLocalizedData('name');
@@ -2358,7 +2358,7 @@ class PubReadyAPIHandler extends APIHandler
 
     /**
      * Update contributors (authors) for a publication
-     * POST /pubReady/contributors/{submissionId}/{publicationId}
+     * POST /xmlEditor/contributors/{submissionId}/{publicationId}
      *
      * @param $slimRequest Request Slim request object
      * @param $response Response object
@@ -2592,7 +2592,7 @@ class PubReadyAPIHandler extends APIHandler
 
     /**
      * Update publication metadata with locale filtering
-     * POST /pubReady/publication-metadata/{submissionId}/{publicationId}
+     * POST /xmlEditor/publication-metadata/{submissionId}/{publicationId}
      *
      * This endpoint filters incoming metadata to only include locales that are
      * supported by the journal, preventing "This language is not accepted" errors.
@@ -2653,7 +2653,7 @@ class PubReadyAPIHandler extends APIHandler
         }
 
         // Import and use the LocaleFilterService
-        import('plugins.generic.pubReady.classes.LocaleFilterService');
+        import('plugins.generic.xmlEditor.classes.LocaleFilterService');
         $localeFilter = new LocaleFilterService();
 
         // Get supported locales for form/submission data
@@ -2888,7 +2888,7 @@ class PubReadyAPIHandler extends APIHandler
 
     /**
      * Add a note to a submission file
-     * POST /api/v1/pubReady/note/{submissionFileId}
+     * POST /api/v1/xmlEditor/note/{submissionFileId}
      *
      * @param \Slim\Http\Request $slimRequest
      * @param \APIResponse $response
