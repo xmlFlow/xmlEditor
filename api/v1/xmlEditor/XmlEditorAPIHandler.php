@@ -19,6 +19,10 @@ use PKP\facades\Locale;
 
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\LocaleFilterService;
+use APP\plugins\generic\xmlEditor\SystemInventory;
+use PKP\config\Config;
+use PKP\core\Core;
+use PKP\plugins\PluginGalleryDAO;
 
 class XmlEditorAPIHandler extends APIHandler
 {
@@ -77,6 +81,22 @@ class XmlEditorAPIHandler extends APIHandler
                     'pattern' => $this->getEndpointPattern() . '/submissions',
                     'handler' => [$this, 'listSubmissions'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
+                ],
+                // Read-only system inventory for the pubReady plugin dashboard.
+                [
+                    'pattern' => $this->getEndpointPattern() . '/system/info',
+                    'handler' => [$this, 'getSystemInfo'],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SITE_ADMIN],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/system/plugins',
+                    'handler' => [$this, 'listInstalledPlugins'],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SITE_ADMIN],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/system/plugins/gallery',
+                    'handler' => [$this, 'listGalleryVerdicts'],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SITE_ADMIN],
                 ],
             ],
             'PUT' => [
@@ -2389,6 +2409,114 @@ class XmlEditorAPIHandler extends APIHandler
     {
         return $request->getBaseUrl() . '/' . $context->getPath()
             . '/workflow/access/' . $submission->getId();
+    }
+
+    // ---------------------------------------------------------------------
+    // Read-only system inventory (pubReady plugin dashboard)
+    // ---------------------------------------------------------------------
+
+    /** GET system/info — application, core version, plugin API version, host capabilities. */
+    public function getSystemInfo($slimRequest, $response, $args)
+    {
+        $versionDao = DAORegistry::getDAO('VersionDAO'); /** @var \PKP\site\VersionDAO $versionDao */
+        $core = $versionDao->getCurrentVersion();
+        $self = $versionDao->getCurrentVersion('plugins.generic', 'xmlEditor');
+
+        $tar = Config::getVar('cli', 'tar');
+        $pluginDir = Core::getBaseDir() . '/plugins/generic/xmlEditor';
+
+        return $response->withJson([
+            'application' => Application::get()->getName(),
+            'version' => $core ? $core->getVersionString() : null,
+            'pluginApiVersion' => SystemInventory::API_VERSION,
+            'php' => PHP_VERSION,
+            // allow_plugin_install exists only from OJS 3.6; older releases have no switch.
+            'installMode' => 'n/a',
+            'execAvailable' => SystemInventory::isExecAvailable(),
+            'tarAvailable' => !empty($tar) && file_exists($tar),
+            // 3.4 has no plugin_gallery_urls setting; report the hard-coded default.
+            'galleryUrls' => [PluginGalleryDAO::PLUGIN_GALLERY_XML_URL],
+            'xmlEditor' => [
+                'version' => $self ? $self->getVersionString() : null,
+                'branch' => SystemInventory::readGitBranch($pluginDir),
+            ],
+        ], 200);
+    }
+
+    /** GET system/plugins — every current `versions` row for a plugin, with per-context enabled flags. */
+    public function listInstalledPlugins($slimRequest, $response, $args)
+    {
+        $versionDao = DAORegistry::getDAO('VersionDAO'); /** @var \PKP\site\VersionDAO $versionDao */
+        $baseDir = Core::getBaseDir();
+
+        // enabled flags: plugin_settings.plugin_name is the lower-cased class name; context_id 0 = site.
+        $enabledByPlugin = [];
+        $settings = $versionDao->retrieve(
+            "SELECT plugin_name, context_id, setting_value FROM plugin_settings WHERE setting_name = 'enabled'"
+        );
+        foreach ($settings as $s) {
+            $s = (array) $s;
+            $name = strtolower((string) $s['plugin_name']);
+            $ctx = (int) $s['context_id'];
+            $enabledByPlugin[$name][$ctx] = ((string) $s['setting_value']) === '1';
+        }
+
+        $plugins = [];
+        $rows = $versionDao->retrieve(
+            "SELECT * FROM versions WHERE current = 1 AND product_type LIKE 'plugins.%' ORDER BY product_type, product"
+        );
+        foreach ($rows as $row) {
+            $plugin = SystemInventory::versionRowToArray((array) $row, $baseDir);
+            $flags = $enabledByPlugin[strtolower((string) $plugin['className'])] ?? [];
+            $contexts = [];
+            foreach ($flags as $ctx => $on) {
+                if ($ctx !== 0) {
+                    $contexts[(string) $ctx] = $on;
+                }
+            }
+            $plugin['enabled'] = [
+                'site' => array_key_exists(0, $flags) ? $flags[0] : null,
+                'contexts' => (object) $contexts,
+            ];
+            $plugins[] = $plugin;
+        }
+
+        return $response->withJson(['success' => true, 'plugins' => $plugins], 200);
+    }
+
+    /** GET system/plugins/gallery — OJS's own newest-compatible verdict per gallery plugin. */
+    public function listGalleryVerdicts($slimRequest, $response, $args)
+    {
+        $galleryDao = DAORegistry::getDAO('PluginGalleryDAO'); /** @var PluginGalleryDAO $galleryDao */
+
+        try {
+            $galleryPlugins = $galleryDao->getNewestCompatible(Application::get());
+        } catch (\Throwable $e) {
+            // 3.4 has no timeout or cache: an unreachable gallery throws. Report it, do not 500.
+            return $response->withJson(['reachable' => false, 'error' => $e->getMessage(), 'plugins' => []], 200);
+        }
+
+        $out = [];
+        foreach ($galleryPlugins as $gp) {
+            $installed = $gp->getInstalledVersion();
+            $galleryVersion = $gp->getVersion();
+            $galleryVersion = $galleryVersion !== null && $galleryVersion !== '' ? (string) $galleryVersion : null;
+            $out[] = [
+                'category' => $gp->getCategory(),
+                'product' => $gp->getProduct(),
+                'name' => $gp->getLocalizedName(),
+                'galleryVersion' => $galleryVersion,
+                'installedVersion' => $installed ? $installed->getVersionString() : null,
+                'status' => SystemInventory::mapGalleryStatus((int) $gp->getCurrentStatus(), $galleryVersion),
+                'packageUrl' => $gp->getReleasePackage(),
+                'md5' => $gp->getReleaseMD5(),
+                'certifications' => array_values((array) $gp->getReleaseCertifications()),
+                'homepage' => $gp->getHomepage(),
+                'releaseDate' => $gp->getDate() ? date('Y-m-d', (int) $gp->getDate()) : null,
+            ];
+        }
+
+        return $response->withJson(['reachable' => true, 'plugins' => $out], 200);
     }
 }
 
