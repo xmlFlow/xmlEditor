@@ -14,9 +14,15 @@ use PKP\submissionFile\SubmissionFile;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use PKP\config\Config;
+use PKP\core\Core;
+use PKP\plugins\PluginGalleryDAO;
+use PKP\site\VersionDAO;
 
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
+use APP\plugins\generic\xmlEditor\SystemInventory;
 
 class XmlEditorController extends PKPBaseController
 {
@@ -30,6 +36,9 @@ class XmlEditorController extends PKPBaseController
         return [
             'has.user',
             self::roleAuthorizer([
+                // Site admin is admitted so the read-only system/* routes below
+                // work with a site-administrator key; those routes re-narrow.
+                Role::ROLE_ID_SITE_ADMIN,
                 Role::ROLE_ID_MANAGER,
                 Role::ROLE_ID_SUB_EDITOR,
                 Role::ROLE_ID_ASSISTANT,
@@ -65,6 +74,19 @@ class XmlEditorController extends PKPBaseController
         Route::post('dependentFile/{submissionId}', $this->uploadDependentFile(...))->name('xmlEditor.uploadDependentFile');
 
         Route::delete('media/{submissionFileId}/{fileId}', $this->deleteMedia(...))->name('xmlEditor.deleteMedia');
+
+        // Read-only system inventory for the pubReady plugin dashboard.
+        // Re-narrowed: the controller-wide authorizer admits authors/assistants.
+        Route::middleware([
+            self::roleAuthorizer([
+                Role::ROLE_ID_MANAGER,
+                Role::ROLE_ID_SITE_ADMIN,
+            ]),
+        ])->group(function () {
+            Route::get('system/info', $this->getSystemInfo(...))->name('xmlEditor.systemInfo');
+            Route::get('system/plugins', $this->listInstalledPlugins(...))->name('xmlEditor.systemPlugins');
+            Route::get('system/plugins/gallery', $this->listGalleryVerdicts(...))->name('xmlEditor.systemGallery');
+        });
     }
 
     public function getJournalMetadata(Request $illuminateRequest): JsonResponse
@@ -1570,5 +1592,99 @@ class XmlEditorController extends PKPBaseController
             Repo::submissionFile()->add($newDependentFile);
             unlink($tmpFile);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Read-only system inventory (pubReady plugin dashboard)
+    // ------------------------------------------------------------------
+
+    public function getSystemInfo(Request $illuminateRequest): JsonResponse
+    {
+        /** @var VersionDAO $versionDao */
+        $versionDao = DAORegistry::getDAO('VersionDAO');
+        $core = $versionDao->getCurrentVersion();
+        $self = $versionDao->getCurrentVersion('plugins.generic', 'xmlEditor');
+
+        $tar = Config::getVar('cli', 'tar');
+        $galleryUrls = json_decode((string) Config::getVar('security', 'plugin_gallery_urls', '["' . PluginGalleryDAO::PLUGIN_GALLERY_XML_URL . '"]'), true);
+
+        return response()->json([
+            'application' => Application::get()->getName(),
+            'version' => $core?->getVersionString(),
+            'pluginApiVersion' => SystemInventory::API_VERSION,
+            'php' => PHP_VERSION,
+            // allow_plugin_install arrives with OJS 3.6; PluginHelper::getInstallMode() does not exist on 3.5.
+            'installMode' => method_exists(\PKP\plugins\PluginHelper::class, 'getInstallMode') ? \PKP\plugins\PluginHelper::getInstallMode() : 'n/a',
+            'execAvailable' => SystemInventory::isExecAvailable(),
+            'tarAvailable' => !empty($tar) && file_exists($tar),
+            'galleryUrls' => is_array($galleryUrls) ? array_values($galleryUrls) : [PluginGalleryDAO::PLUGIN_GALLERY_XML_URL],
+            'xmlEditor' => [
+                'version' => $self?->getVersionString(),
+                'branch' => SystemInventory::readGitBranch(Core::getBaseDir() . '/plugins/generic/xmlEditor'),
+            ],
+        ], 200);
+    }
+
+    public function listInstalledPlugins(Request $illuminateRequest): JsonResponse
+    {
+        $baseDir = Core::getBaseDir();
+
+        // enabled flags: plugin_settings.plugin_name is the lower-cased class name; context_id 0 = site.
+        $enabledByPlugin = [];
+        foreach (DB::table('plugin_settings')->where('setting_name', 'enabled')->get() as $s) {
+            $name = strtolower((string) $s->plugin_name);
+            $enabledByPlugin[$name][(int) $s->context_id] = ((string) $s->setting_value) === '1';
+        }
+
+        $plugins = [];
+        $rows = DB::table('versions')->where('current', 1)->where('product_type', 'like', 'plugins.%')
+            ->orderBy('product_type')->orderBy('product')->get();
+        foreach ($rows as $row) {
+            $plugin = SystemInventory::versionRowToArray((array) $row, $baseDir);
+            $flags = $enabledByPlugin[strtolower((string) $plugin['className'])] ?? [];
+            $contexts = [];
+            foreach ($flags as $ctx => $on) {
+                if ($ctx !== 0) {
+                    $contexts[(string) $ctx] = $on;
+                }
+            }
+            $plugin['enabled'] = ['site' => $flags[0] ?? null, 'contexts' => (object) $contexts];
+            $plugins[] = $plugin;
+        }
+
+        return response()->json(['success' => true, 'plugins' => $plugins], 200);
+    }
+
+    public function listGalleryVerdicts(Request $illuminateRequest): JsonResponse
+    {
+        /** @var PluginGalleryDAO $galleryDao */
+        $galleryDao = DAORegistry::getDAO('PluginGalleryDAO');
+        try {
+            $galleryPlugins = $galleryDao->getNewestCompatible(Application::get());
+        } catch (\Throwable $e) {
+            return response()->json(['reachable' => false, 'error' => $e->getMessage(), 'plugins' => []], 200);
+        }
+
+        $out = [];
+        foreach ($galleryPlugins as $gp) {
+            $installed = $gp->getInstalledVersion();
+            $galleryVersion = $gp->getVersion();
+            $galleryVersion = $galleryVersion !== '' ? $galleryVersion : null;
+            $out[] = [
+                'category' => $gp->getCategory(),
+                'product' => $gp->getProduct(),
+                'name' => $gp->getLocalizedName(),
+                'galleryVersion' => $galleryVersion,
+                'installedVersion' => $installed?->getVersionString(),
+                'status' => SystemInventory::mapGalleryStatus((int) $gp->getCurrentStatus(), $galleryVersion),
+                'packageUrl' => $gp->getReleasePackage(),
+                'md5' => $gp->getReleaseMD5(),
+                'certifications' => array_values($gp->getReleaseCertifications()),
+                'homepage' => $gp->getHomepage(),
+                'releaseDate' => $gp->getDate() ? date('Y-m-d', (int) $gp->getDate()) : null,
+            ];
+        }
+
+        return response()->json(['reachable' => true, 'plugins' => $out], 200);
     }
 }
