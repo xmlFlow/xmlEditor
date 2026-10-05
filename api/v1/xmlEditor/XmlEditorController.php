@@ -21,6 +21,7 @@ use PKP\core\Core;
 use PKP\plugins\PluginGalleryDAO;
 use PKP\site\VersionDAO;
 
+use APP\plugins\generic\xmlEditor\DAR;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\SystemInventory;
 
@@ -467,12 +468,35 @@ class XmlEditorController extends PKPBaseController
             return response()->json(['error' => 'Submission not found'], 404);
         }
 
-        $dar = new \APP\plugins\generic\xmlEditor\DAR();
+        if (!in_array($submissionFile->getData('mimetype'), ['text/xml', 'application/xml'])) {
+            return response()->json(['error' => 'Not an XML file'], 415);
+        }
+
+        $manuscript = app()->get('file')->fs->read($submissionFile->getData('path'));
+
+        $dependentFiles = Repo::submissionFile()
+            ->getCollector()
+            ->filterByAssoc(ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
+            ->filterBySubmissionIds([$submission->getId()])
+            ->filterByFileStages([SubmissionFile::SUBMISSION_FILE_DEPENDENT])
+            ->getMany();
+
         $request = $this->getRequest();
+        $mediaUrls = [];
+        foreach ($dependentFiles as $dependentFile) {
+            $mediaUrls[$dependentFile->getLocalizedData('name')] = $request->getDispatcher()->url(
+                $request,
+                Application::ROUTE_API,
+                $request->getContext()->getPath(),
+                "xmlEditor/media/{$submissionFileId}/{$dependentFile->getData('fileId')}"
+            );
+        }
 
-        $documentData = $dar->build($request, $submissionFile);
-
-        return response()->json($documentData);
+        try {
+            return response()->json(DAR::build($manuscript, $mediaUrls));
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
     }
 
     public function saveDocument(Request $illuminateRequest): JsonResponse
@@ -506,11 +530,11 @@ class XmlEditorController extends PKPBaseController
         } else {
             $resources = $body['archive']['resources'] ?? $body['resources'] ?? [];
 
-            if (empty($resources) || !isset($resources[DAR_MANUSCRIPT_FILE])) {
+            if (empty($resources) || !isset($resources[DAR::MANUSCRIPT_FILE])) {
                 return response()->json(['error' => 'No content'], 400);
             }
 
-            $manuscriptData = $resources[DAR_MANUSCRIPT_FILE];
+            $manuscriptData = $resources[DAR::MANUSCRIPT_FILE];
             if (!is_array($manuscriptData) || !isset($manuscriptData['data'])) {
                 return response()->json(['error' => 'No content'], 400);
             }
