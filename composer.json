@@ -10,8 +10,5 @@
             "name": "withanage",
             "email": "dulip.withanage@gmail.com"
         }
-    ],
-    "require": {
-        "naneau/php-obfuscator": "^0.0.5"
-    }
+    ]
 }
