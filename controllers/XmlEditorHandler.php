@@ -10,7 +10,7 @@ use PKP\config\Config;
 use PKP\core\Core;
 use PKP\db\DAORegistry;
 use PKP\file\FileManager;
-use PKP\plugins\PluginRegistry;
+use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
 use PKP\security\authorization\ContextAccessPolicy;
 use PKP\security\authorization\WorkflowStageAccessPolicy;
 use PKP\security\Validation;
@@ -24,11 +24,11 @@ class XmlEditorHandler extends Handler
     public $submission;
     protected $plugin;
 
-    public function __construct()
+    public function __construct(XmlEditorPlugin $plugin)
     {
         parent::__construct();
 
-        $this->plugin = PluginRegistry::getPlugin('generic', XMLEDITOR_PLUGIN_NAME);
+        $this->plugin = $plugin;
         $this->addRoleAssignment(
             [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_REVIEWER, ROLE_ID_AUTHOR],
             ['diagnostic', 'createGalley']
@@ -40,9 +40,9 @@ class XmlEditorHandler extends Handler
         );
     }
 
-    public function initialize($request)
+    public function initialize($request, $args = null)
     {
-        parent::initialize($request);
+        parent::initialize($request, $args);
 
         if ($request->getUserVar('op') !== 'diagnostic') {
             $this->submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
