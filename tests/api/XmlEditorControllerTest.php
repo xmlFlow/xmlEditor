@@ -89,8 +89,6 @@ class XmlEditorControllerTest extends TestCase
             'getMedia',
             'uploadMedia',
             'deleteMedia',
-            'convertDocxToJats',
-            'convertJatsToJats',
             'createGalley',
         ];
 
@@ -182,5 +180,31 @@ class XmlEditorControllerTest extends TestCase
             $controllerFile,
             'Should use Role::ROLE_ID_SUB_EDITOR'
         );
+    }
+
+    public function testDocumentConversionIsNotBundled(): void
+    {
+        $root = dirname(__FILE__) . '/../..';
+        $controllerFile = file_get_contents($root . '/api/v1/xmlEditor/XmlEditorController.php');
+        $handlerFile = file_get_contents($root . '/controllers/XmlEditorHandler.php');
+        $pluginFile = file_get_contents($root . '/XmlEditorPlugin.php');
+
+        foreach (['convert/docx', 'convert/jats', 'convertDocxToJats', 'convertJatsToJats', 'docx2jats', 'JatsConverter'] as $needle) {
+            $this->assertStringNotContainsString($needle, $controllerFile, "Controller must not reference $needle");
+        }
+        foreach (['docxToJats', 'docx2jats', 'convertWordToXml'] as $needle) {
+            $this->assertStringNotContainsString($needle, $handlerFile, "Handler must not reference $needle");
+        }
+        $this->assertStringNotContainsString('convertWordToXml', $pluginFile);
+
+        $settingsSources = file_get_contents($root . '/SettingsForm.php')
+            . file_get_contents($root . '/templates/settingsForm.tpl')
+            . file_get_contents($root . '/locale/en_US/locale.po');
+        foreach (['reorderReferences', 'splitReferences', 'processBrackets', 'settings.conversion'] as $needle) {
+            $this->assertStringNotContainsString($needle, $settingsSources, "Settings must not expose $needle");
+        }
+        $this->assertDirectoryDoesNotExist($root . '/lib/docxToJats');
+        $this->assertDirectoryDoesNotExist($root . '/lib/jatsConverter');
+        $this->assertFileDoesNotExist($root . '/.gitmodules');
     }
 }

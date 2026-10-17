@@ -15,22 +15,10 @@ msgid "plugins.generic.xmlEditor.displayName"
 msgstr "XML Editor Plugin"
 
 msgid "plugins.generic.xmlEditor.description"
-msgstr "Lightweight plugin for converting Word documents to JATS XML."
+msgstr "Edit JATS XML files with integrated media management and OJS metadata injection."
 
 msgid "plugins.generic.xmlEditor.name"
 msgstr "XML Editor"
-
-msgid "plugins.generic.xmlEditor.links.convertWordToXml"
-msgstr "Convert Word to XML"
-
-msgid "plugins.generic.xmlEditor.conversion.success"
-msgstr "Word document converted successfully"
-
-msgid "plugins.generic.xmlEditor.conversion.error"
-msgstr "Error converting Word document"
-
-msgid "plugins.generic.xmlEditor.conversion.processing"
-msgstr "Converting document..."
 
 msgid "plugins.generic.xmlEditor.galley.created"
 msgstr "Galley created successfully"
@@ -52,18 +40,6 @@ msgstr "Sync Now"
 
 msgid "plugins.generic.xmlEditor.settings.syncedMetadata"
 msgstr "Synced Journal Metadata"
-
-msgid "plugins.generic.xmlEditor.settings.conversion"
-msgstr "JATS Conversion Options"
-
-msgid "plugins.generic.xmlEditor.settings.reorderReferences"
-msgstr "Reorder references by citation order"
-
-msgid "plugins.generic.xmlEditor.settings.splitReferences"
-msgstr "Split combined references into individual entries"
-
-msgid "plugins.generic.xmlEditor.settings.processBrackets"
-msgstr "Add brackets to inline reference citations"
 
 msgid "plugins.generic.xmlEditor.metadata.name"
 msgstr "Journal Name"
