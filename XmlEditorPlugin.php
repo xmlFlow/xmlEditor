@@ -3,6 +3,7 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
+use APP\plugins\generic\xmlEditor\controllers\XmlEditorHandler;
 use PKP\plugins\GenericPlugin;
 use PKP\plugins\Hook;
 use PKP\core\PKPBaseController;
@@ -115,6 +116,7 @@ class XmlEditorPlugin extends GenericPlugin
     {
         $page = $args[0];
         $op = $args[1];
+        $handler = &$args[3];
 
         switch ("$page/$op") {
             case 'xmlEditor/diagnostic':
@@ -124,10 +126,8 @@ class XmlEditorPlugin extends GenericPlugin
             case 'xmlEditor/getIssueGalley':
             case 'xmlEditor/deleteIssueGalley':
             case 'xmlEditor/listIssueGalleys':
-                define('HANDLER_CLASS', 'XmlEditorHandler');
-                define('XMLEDITOR_PLUGIN_NAME', $this->getName());
-                $args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.php';
-                break;
+                $handler = new XmlEditorHandler($this);
+                return true;
         }
 
         return Hook::CONTINUE;
