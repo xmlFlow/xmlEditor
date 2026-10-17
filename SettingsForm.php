@@ -23,24 +23,6 @@ class SettingsForm extends Form
         $this->addCheck(new FormValidatorCSRF($this));
     }
 
-    public function initData(): void
-    {
-        $this->_data = [
-            'reorderReferences' => (bool) $this->plugin->getSetting($this->contextId, 'reorderReferences'),
-            'splitReferences' => (bool) $this->plugin->getSetting($this->contextId, 'splitReferences'),
-            'processBrackets' => (bool) $this->plugin->getSetting($this->contextId, 'processBrackets'),
-        ];
-    }
-
-    public function readInputData(): void
-    {
-        $this->readUserVars([
-            'reorderReferences',
-            'splitReferences',
-            'processBrackets',
-        ]);
-    }
-
     public function fetch($request, $template = null, $display = false)
     {
         $templateMgr = TemplateManager::getManager($request);
@@ -57,27 +39,6 @@ class SettingsForm extends Form
         ]);
 
         return parent::fetch($request, $template, $display);
-    }
-
-    public function execute(...$functionArgs)
-    {
-        $this->plugin->updateSetting(
-            $this->contextId,
-            'reorderReferences',
-            (bool) $this->getData('reorderReferences')
-        );
-        $this->plugin->updateSetting(
-            $this->contextId,
-            'splitReferences',
-            (bool) $this->getData('splitReferences')
-        );
-        $this->plugin->updateSetting(
-            $this->contextId,
-            'processBrackets',
-            (bool) $this->getData('processBrackets')
-        );
-
-        parent::execute(...$functionArgs);
     }
 }
 

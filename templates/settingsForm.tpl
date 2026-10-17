@@ -216,14 +216,6 @@
 		{/if}
 	{/fbvFormArea}
 
-	{fbvFormArea id="xmlEditorConversionSettings" title="plugins.generic.xmlEditor.settings.conversion"}
-		{fbvFormSection list="true"}
-			{fbvElement type="checkbox" id="reorderReferences" value="1" checked=$reorderReferences label="plugins.generic.xmlEditor.settings.reorderReferences"}
-			{fbvElement type="checkbox" id="splitReferences" value="1" checked=$splitReferences label="plugins.generic.xmlEditor.settings.splitReferences"}
-			{fbvElement type="checkbox" id="processBrackets" value="1" checked=$processBrackets label="plugins.generic.xmlEditor.settings.processBrackets"}
-		{/fbvFormSection}
-	{/fbvFormArea}
-
 	{fbvFormButtons}
 </form>
 

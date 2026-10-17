@@ -1,5 +1,4 @@
 vendor/*
-lib/jatsConverter/vendor/*
 yakpro-po
 files/*
 .claude
