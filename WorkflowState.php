@@ -110,7 +110,7 @@ final class WorkflowState
     }
 
     /**
-     * @param array{stageId: int, round: int, status: ?int}|null $reviewRound The latest round.
+     * @param list<array{stageId: int, round: int, status: ?int}> $reviewRounds The latest round of each review stage that had one.
      * @param array{decision: int, stageId: ?int, dateDecided: ?string}|null $lastDecision The newest decision.
      */
     public static function row(
@@ -118,7 +118,7 @@ final class WorkflowState
         ?int $status,
         ?int $stageId,
         ?string $dateLastActivity,
-        ?array $reviewRound,
+        array $reviewRounds,
         ?array $lastDecision,
     ): array {
         return [
@@ -126,17 +126,28 @@ final class WorkflowState
             'status' => self::statusKey($status),
             'stageId' => self::stageOrNull($stageId),
             'dateLastActivity' => $dateLastActivity,
-            'reviewRound' => $reviewRound === null ? null : [
-                'stageId' => self::stageOrNull($reviewRound['stageId']),
-                'round' => (int) $reviewRound['round'],
-                'status' => self::reviewRoundStatusKey($reviewRound['status']),
-            ],
+            'reviewRounds' => self::reviewRounds($reviewRounds),
             'lastDecision' => $lastDecision === null ? null : [
                 'decision' => (int) $lastDecision['decision'],
                 'stageId' => self::stageOrNull($lastDecision['stageId']),
                 'dateDecided' => $lastDecision['dateDecided'],
             ],
         ];
+    }
+
+    /** One entry per review stage, ordered by stage; a round outside the workflow is dropped. */
+    private static function reviewRounds(array $rounds): array
+    {
+        $out = [];
+        foreach ($rounds as $r) {
+            $stage = self::stageOrNull($r['stageId']);
+            if ($stage === null) {
+                continue;
+            }
+            $out[$stage] = ['stageId' => $stage, 'round' => (int) $r['round'], 'status' => self::reviewRoundStatusKey($r['status'])];
+        }
+        ksort($out);
+        return array_values($out);
     }
 
     private static function stageOrNull(?int $stageId): ?int

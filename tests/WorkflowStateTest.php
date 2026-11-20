@@ -110,7 +110,7 @@ class WorkflowStateTest extends TestCase
             status: 1,
             stageId: 3,
             dateLastActivity: '2026-11-18 10:00:00',
-            reviewRound: ['stageId' => 3, 'round' => 2, 'status' => 7],
+            reviewRounds: [['stageId' => 3, 'round' => 2, 'status' => 7]],
             lastDecision: ['decision' => 8, 'stageId' => 3, 'dateDecided' => '2026-11-10 09:00:00'],
         );
 
@@ -119,7 +119,7 @@ class WorkflowStateTest extends TestCase
             'status' => 'queued',
             'stageId' => 3,
             'dateLastActivity' => '2026-11-18 10:00:00',
-            'reviewRound' => ['stageId' => 3, 'round' => 2, 'status' => 'pendingReviews'],
+            'reviewRounds' => [['stageId' => 3, 'round' => 2, 'status' => 'pendingReviews']],
             'lastDecision' => ['decision' => 8, 'stageId' => 3, 'dateDecided' => '2026-11-10 09:00:00'],
         ], $row);
     }
@@ -131,21 +131,27 @@ class WorkflowStateTest extends TestCase
             status: 3,
             stageId: 5,
             dateLastActivity: null,
-            reviewRound: null,
+            reviewRounds: [],
             lastDecision: null,
         );
 
         $this->assertSame('published', $row['status']);
         $this->assertNull($row['dateLastActivity']);
-        $this->assertNull($row['reviewRound']);
+        $this->assertSame([], $row['reviewRounds']);
         $this->assertNull($row['lastDecision']);
     }
 
     public function testAStageOutsideTheWorkflowIsNull(): void
     {
         foreach ([0, 6, -1, null] as $stage) {
-            $row = WorkflowState::row(1, 1, $stage, null, null, null);
+            $row = WorkflowState::row(1, 1, $stage, null, [], null);
             $this->assertNull($row['stageId'], var_export($stage, true));
         }
+    }
+
+    public function testDropsARoundOutsideTheWorkflow(): void
+    {
+        $row = WorkflowState::row(1, 1, 4, null, [['stageId' => 9, 'round' => 1, 'status' => 4]], null);
+        $this->assertSame([], $row['reviewRounds']);
     }
 }
