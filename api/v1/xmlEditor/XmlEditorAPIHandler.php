@@ -20,6 +20,7 @@ use PKP\facades\Locale;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\LocaleFilterService;
 use APP\plugins\generic\xmlEditor\SystemInventory;
+use APP\plugins\generic\xmlEditor\WorkflowState;
 use PKP\config\Config;
 use PKP\core\Core;
 use PKP\plugins\PluginGalleryDAO;
@@ -81,6 +82,12 @@ class XmlEditorAPIHandler extends APIHandler
                     'pattern' => $this->getEndpointPattern() . '/submissions',
                     'handler' => [$this, 'listSubmissions'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
+                ],
+                // Read-only workflow state of several submissions (pubReady Editorial Office).
+                [
+                    'pattern' => $this->getEndpointPattern() . '/submissions/workflow-state',
+                    'handler' => [$this, 'getWorkflowState'],
+                    'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
                 ],
                 // Read-only system inventory for the pubReady plugin dashboard.
                 [
@@ -2409,6 +2416,106 @@ class XmlEditorAPIHandler extends APIHandler
     {
         return $request->getBaseUrl() . '/' . $context->getPath()
             . '/workflow/access/' . $submission->getId();
+    }
+
+    /**
+     * GET submissions/workflow-state?ids=1,2,3 — status, stage, latest review
+     * round and newest decision of up to 100 submissions in one call.
+     *
+     * Every id passes canReadSubmission(). An id that does not exist, lies in
+     * another journal or is not visible to the caller lands in `notFound`, so
+     * the answer never tells those apart.
+     *
+     * @param \Slim\Http\Request $slimRequest
+     * @param \Slim\Http\Response $response
+     * @param array $args
+     *
+     * @return \Slim\Http\Response
+     */
+    public function getWorkflowState($slimRequest, $response, $args)
+    {
+        $queryParams = $slimRequest->getQueryParams();
+        $parsed = WorkflowState::parseIds($queryParams['ids'] ?? null);
+        if (!$parsed['ok']) {
+            return $response->withJson(['error' => $parsed['error'], 'errorMessage' => $parsed['errorMessage']], $parsed['status']);
+        }
+
+        /** @var \PKP\submission\reviewRound\ReviewRoundDAO $reviewRoundDao */
+        $reviewRoundDao = DAORegistry::getDAO('ReviewRoundDAO');
+        $rows = [];
+        $notFound = [];
+        foreach ($parsed['ids'] as $id) {
+            $submission = Repo::submission()->get($id);
+            if (!$submission || !$this->canReadSubmission($submission)) {
+                $notFound[] = $id;
+                continue;
+            }
+
+            // OJS has one review stage: External Review (3).
+            $reviewRounds = [];
+            foreach ([3] as $reviewStage) {
+                $round = $reviewRoundDao->getLastReviewRoundBySubmissionId($id, $reviewStage);
+                if ($round) {
+                    $reviewRounds[] = [
+                        'stageId' => (int) $round->getStageId(),
+                        'round' => (int) $round->getRound(),
+                        'status' => self::intOrNull($round->getStatus()),
+                    ];
+                }
+            }
+
+            $decisions = [];
+            foreach (Repo::decision()->getCollector()->filterBySubmissionIds([$id])->getMany() as $decision) {
+                $decisions[] = [
+                    'editDecisionId' => (int) $decision->getId(),
+                    'stageId' => $decision->getData('stageId'),
+                    'decision' => $decision->getData('decision'),
+                    'dateDecided' => $decision->getData('dateDecided'),
+                ];
+            }
+
+            $rows[] = WorkflowState::row(
+                $id,
+                self::intOrNull($submission->getData('status')),
+                self::intOrNull($submission->getData('stageId')),
+                $submission->getData('dateLastActivity') ?: null,
+                $reviewRounds,
+                WorkflowState::latestDecision($decisions)
+            );
+        }
+
+        return $response->withJson(['submissions' => $rows, 'notFound' => $notFound], 200);
+    }
+
+    /**
+     * Per-submission read check the role list cannot make. Mirrors core: the
+     * submission must be in this journal; a site admin or anyone who may edit
+     * the publication (managers without an assignment) may read it, everyone
+     * else needs a stage assignment on it.
+     */
+    private function canReadSubmission(\APP\submission\Submission $submission): bool
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        if (!$context || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            return false;
+        }
+        $user = $request->getUser();
+        if (!$user) {
+            return false;
+        }
+        if ($user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::CONTEXT_SITE)
+            || Repo::submission()->canEditPublication($submission->getId(), $user->getId())) {
+            return true;
+        }
+        /** @var \PKP\stageAssignment\StageAssignmentDAO $stageAssignmentDao */
+        $stageAssignmentDao = DAORegistry::getDAO('StageAssignmentDAO');
+        return (bool) $stageAssignmentDao->getBySubmissionAndUserIdAndStageId($submission->getId(), $user->getId())->next();
+    }
+
+    private static function intOrNull(mixed $value): ?int
+    {
+        return $value === null || $value === '' ? null : (int) $value;
     }
 
     // ---------------------------------------------------------------------
