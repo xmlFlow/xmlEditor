@@ -74,7 +74,7 @@ submission read (same journal, and an assignment unless the user may edit it).
       "status": "queued",
       "stageId": 3,
       "dateLastActivity": "2026-11-18 10:00:00",
-      "reviewRound": {"stageId": 3, "round": 2, "status": "pendingReviews"},
+      "reviewRounds": [{"stageId": 3, "round": 2, "status": "pendingReviews"}],
       "lastDecision": {"decision": 8, "stageId": 3, "dateDecided": "2026-11-10 09:00:00"}
     }
   ],
@@ -85,7 +85,8 @@ submission read (same journal, and an assignment unless the user may edit it).
 - `status`: `queued`, `scheduled`, `published`, `declined` or `unknown`.
 - `stageId`: 1 Submission, 3 Review, 4 Copyediting, 5 Production; `null`
   outside that range.
-- `reviewRound`: the latest round, `null` before any review. `status` is the
+- `reviewRounds`: the latest round of the review stage, `[]` when the
+  submission never had one (still before review, or review skipped). `status` is the
   core review-round status by name (`pendingReviewers`, `pendingReviews`,
   `reviewsReady`, `reviewsCompleted`, `reviewsOverdue`, `revisionsRequested`,
   `revisionsSubmitted`, `resubmitForReview`, `resubmitForReviewSubmitted`,

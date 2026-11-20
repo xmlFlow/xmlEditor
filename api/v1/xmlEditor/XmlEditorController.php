@@ -1905,7 +1905,19 @@ class XmlEditorController extends PKPBaseController
                 continue;
             }
 
-            $round = $reviewRoundDao->getLastReviewRoundBySubmissionId($id);
+            // The latest round PER review stage: a later stage's round must not hide
+            // whether an earlier review stage ran or was skipped. OJS has one review stage: External Review (3).
+            $reviewRounds = [];
+            foreach ([3] as $reviewStage) {
+                $round = $reviewRoundDao->getLastReviewRoundBySubmissionId($id, $reviewStage);
+                if ($round) {
+                    $reviewRounds[] = [
+                        'stageId' => (int) $round->getStageId(),
+                        'round' => (int) $round->getRound(),
+                        'status' => self::intOrNull($round->getStatus()),
+                    ];
+                }
+            }
             $decision = Repo::decision()->getCollector()
                 ->filterBySubmissionIds([$id])
                 ->orderBy(\PKP\decision\Collector::ORDERBY_DATE_DECIDED, \PKP\decision\Collector::ORDER_DIR_DESC)
@@ -1917,11 +1929,7 @@ class XmlEditorController extends PKPBaseController
                 status: self::intOrNull($submission->getData('status')),
                 stageId: self::intOrNull($submission->getData('stageId')),
                 dateLastActivity: $submission->getData('dateLastActivity') ?: null,
-                reviewRound: $round ? [
-                    'stageId' => (int) $round->getStageId(),
-                    'round' => (int) $round->getRound(),
-                    'status' => self::intOrNull($round->getStatus()),
-                ] : null,
+                reviewRounds: $reviewRounds,
                 lastDecision: $decision ? [
                     'decision' => (int) $decision->getData('decision'),
                     'stageId' => self::intOrNull($decision->getData('stageId')),

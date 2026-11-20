@@ -75,7 +75,7 @@ class WorkflowStateEndpointTest extends TestCase
     public function testReadsTheLatestReviewRoundAndDecision(): void
     {
         $body = $this->methodBody('getWorkflowState');
-        $this->assertStringContainsString('getLastReviewRoundBySubmissionId(', $body);
+        $this->assertStringContainsString('getLastReviewRoundBySubmissionId($id, $reviewStage)', $body);
         $this->assertStringContainsString('Repo::decision()->getCollector()', $body);
         $this->assertStringContainsString('ORDER_DIR_DESC', $body);
     }
