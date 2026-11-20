@@ -61,6 +61,12 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'listSubmissions'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
                 ],
+                // Read-only workflow state of several submissions (pubReady Editorial Office).
+                [
+                    'pattern' => $this->getEndpointPattern() . '/submissions/workflow-state',
+                    'handler' => [$this, 'getWorkflowState'],
+                    'roles' => [ROLE_ID_SITE_ADMIN, ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT],
+                ],
                 // Read-only system inventory for the pubReady plugin dashboard.
                 [
                     'pattern' => $this->getEndpointPattern() . '/system/info',
@@ -3025,6 +3031,83 @@ class XmlEditorAPIHandler extends APIHandler
         }
 
         return null;
+    }
+
+    /**
+     * GET submissions/workflow-state?ids=1,2,3 — status, stage, latest review
+     * round and newest decision of up to 100 submissions in one call.
+     *
+     * Every id passes the same guard as the single-submission routes. An id
+     * that does not exist, lies in another journal or is not visible to the
+     * caller lands in `notFound`, so the answer never tells those apart.
+     *
+     * @param \Slim\Http\Request $slimRequest
+     * @param \Slim\Http\Response $response
+     * @param array $args
+     * @return \Slim\Http\Response
+     */
+    public function getWorkflowState($slimRequest, $response, $args)
+    {
+        import('plugins.generic.xmlEditor.classes.WorkflowState');
+        $request = $this->getRequest();
+
+        $queryParams = $slimRequest->getQueryParams();
+        $parsed = WorkflowState::parseIds($queryParams['ids'] ?? null);
+        if (!$parsed['ok']) {
+            return $response->withJson(['error' => $parsed['error'], 'errorMessage' => $parsed['errorMessage']], $parsed['status']);
+        }
+
+        $userRoles = (array) $this->getAuthorizedContextObject(ASSOC_TYPE_USER_ROLES);
+        $isSiteAdmin = in_array(ROLE_ID_SITE_ADMIN, $userRoles);
+        $reviewRoundDao = DAORegistry::getDAO('ReviewRoundDAO'); /* @var $reviewRoundDao ReviewRoundDAO */
+        $editDecisionDao = DAORegistry::getDAO('EditDecisionDAO'); /* @var $editDecisionDao EditDecisionDAO */
+
+        $rows = [];
+        $notFound = [];
+        foreach ($parsed['ids'] as $id) {
+            $submission = Services::get('submission')->get($id);
+            if (!$submission) {
+                $notFound[] = $id;
+                continue;
+            }
+            $denied = $this->authorizeSubmissionAccess($request, $submission);
+            // A site admin holds no role in the journal but may read every
+            // submission of it, as in core; the context check has passed when
+            // the guard answers 403.
+            if ($denied !== null && !($denied['status'] === 403 && $isSiteAdmin)) {
+                $notFound[] = $id;
+                continue;
+            }
+
+            $reviewRounds = [];
+            foreach ([3] as $reviewStage) {
+                $round = $reviewRoundDao->getLastReviewRoundBySubmissionId($id, $reviewStage);
+                if ($round) {
+                    $reviewRounds[] = [
+                        'stageId' => (int) $round->getStageId(),
+                        'round' => (int) $round->getRound(),
+                        'status' => $this->intOrNull($round->getStatus()),
+                    ];
+                }
+            }
+
+            $rows[] = WorkflowState::row(
+                $id,
+                $this->intOrNull($submission->getData('status')),
+                $this->intOrNull($submission->getData('stageId')),
+                $submission->getData('dateLastActivity') ?: null,
+                $reviewRounds,
+                WorkflowState::latestDecision($editDecisionDao->getEditorDecisions($id))
+            );
+        }
+
+        return $response->withJson(['submissions' => $rows, 'notFound' => $notFound], 200);
+    }
+
+    /** @param mixed $value */
+    private function intOrNull($value)
+    {
+        return $value === null || $value === '' ? null : (int) $value;
     }
 
     // ---------------------------------------------------------------------
