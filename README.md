@@ -29,6 +29,9 @@ Plugin settings available under Settings > Website > Plugins > XML Editor Settin
 - Reorder references
 - Split references
 - Add brackets to references
+- Publishing agreement notice (off by default): tells authors on the last
+  step of the submission form that the publishing agreement follows by e-mail
+  for electronic signature
 
 ## Branch Compatibility
 
@@ -38,7 +41,24 @@ Plugin settings available under Settings > Website > Plugins > XML Editor Settin
 | stable-3_4_0 | OJS 3.4.x |
 | stable-3_5_0 | OJS 3.5.x |
 
-## System inventory API (read-only, plugin API version 2)
+## Signed publishing agreements (plugin API version 3, release 1.2.0.0)
+
+`POST {journal}/api/v1/xmlEditor/submissions/{submissionId}/contracts` files a
+signed publishing agreement from pubReady (DocuSeal: simple electronic
+signature with audit trail and tamper-evident PDF). It needs an API token of a
+site administrator, journal manager, section editor or assistant who may edit
+the submission. JSON body: `fileName`, `contentBase64` (a PDF, at most 20 MiB),
+`sha256`, `signedAt`, `signerName`, `signerEmail`, `provider` (`docuseal`),
+`providerSubmissionId`, `logMessage`.
+
+The PDF is stored as a submission library file of type Contract, named
+"Publishing agreement (signed)", and one entry is written to the submission's
+activity log. Answers `201 {libraryFileId, logged: true, alreadyFiled: false}`.
+The same file (same SHA-256) for the same submission answers
+`200 {libraryFileId, logged: false, alreadyFiled: true}` and writes nothing.
+Errors are `{error, errorMessage}` with 400, 403, 404 or 413.
+
+## System inventory API (read-only, plugin API version 3)
 
 Used by the pubReady plugin dashboard. All routes are `GET`, need an API token
 of a journal manager or site administrator, and are context-routed like the
