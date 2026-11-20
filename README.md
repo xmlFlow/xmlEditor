@@ -58,6 +58,46 @@ The same file (same SHA-256) for the same submission answers
 `200 {libraryFileId, logged: false, alreadyFiled: true}` and writes nothing.
 Errors are `{error, errorMessage}` with 400, 403, 404 or 413.
 
+## Workflow state (read-only)
+
+`GET {journal}/api/v1/xmlEditor/submissions/workflow-state?ids=12,15,40` answers
+the workflow position of up to 100 submissions in one call, for the pubReady
+Editorial Office. It needs an API token of a site administrator, journal
+manager, section editor or assistant; every id is still checked like a single
+submission read (same journal, and an assignment unless the user may edit it).
+
+```json
+{
+  "submissions": [
+    {
+      "submissionId": 12,
+      "status": "queued",
+      "stageId": 3,
+      "dateLastActivity": "2026-11-18 10:00:00",
+      "reviewRound": {"stageId": 3, "round": 2, "status": "pendingReviews"},
+      "lastDecision": {"decision": 8, "stageId": 3, "dateDecided": "2026-11-10 09:00:00"}
+    }
+  ],
+  "notFound": [15, 40]
+}
+```
+
+- `status`: `queued`, `scheduled`, `published`, `declined` or `unknown`.
+- `stageId`: 1 Submission, 3 Review, 4 Copyediting, 5 Production; `null`
+  outside that range.
+- `reviewRound`: the latest round, `null` before any review. `status` is the
+  core review-round status by name (`pendingReviewers`, `pendingReviews`,
+  `reviewsReady`, `reviewsCompleted`, `reviewsOverdue`, `revisionsRequested`,
+  `revisionsSubmitted`, `resubmitForReview`, `resubmitForReviewSubmitted`,
+  `sentToExternal`, `accepted`, `declined`, `pendingRecommendations`,
+  `recommendationsReady`, `recommendationsCompleted`, `returnedToReview`,
+  else `unknown`).
+- `lastDecision`: the newest editorial decision, `decision` being core's
+  decision type number; `null` when none was taken.
+- `notFound`: ids that do not exist, belong to another journal or the user may
+  not read. The three cases are not told apart.
+- A missing, malformed or too long `ids` answers `400 {error: "invalid_ids", errorMessage}`.
+
 ## System inventory API (read-only, plugin API version 3)
 
 Used by the pubReady plugin dashboard. All routes are `GET`, need an API token
