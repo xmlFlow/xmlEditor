@@ -52,6 +52,48 @@ rest of the plugin API:
 
 Nothing here installs, upgrades or changes plugin state.
 
+## Workflow state (read-only)
+
+`GET {journal}/api/v1/xmlEditor/submissions/workflow-state?ids=12,15,40` answers
+the workflow position of up to 100 submissions in one call, for the pubReady
+Editorial Office. It needs an API token of a site administrator, journal
+manager, section editor or assistant; every id is still checked like a single
+submission read (same journal, and for an assistant an assignment to that
+submission).
+
+```json
+{
+  "submissions": [
+    {
+      "submissionId": 12,
+      "status": "queued",
+      "stageId": 3,
+      "dateLastActivity": "2026-11-18 10:00:00",
+      "reviewRounds": [{"stageId": 3, "round": 2, "status": "pendingReviews"}],
+      "lastDecision": {"decision": 8, "stageId": 3, "dateDecided": "2026-11-10 09:00:00"}
+    }
+  ],
+  "notFound": [15, 40]
+}
+```
+
+- `status`: `queued`, `scheduled`, `published`, `declined` or `unknown`.
+- `stageId`: 1 Submission, 3 Review, 4 Copyediting, 5 Production; `null`
+  outside that range.
+- `reviewRounds`: the latest round of the review stage, `[]` when the
+  submission never had one (still before review, or review skipped). `status` is the
+  core review-round status by name (`pendingReviewers`, `pendingReviews`,
+  `reviewsReady`, `reviewsCompleted`, `reviewsOverdue`, `revisionsRequested`,
+  `revisionsSubmitted`, `resubmitForReview`, `resubmitForReviewSubmitted`,
+  `sentToExternal`, `accepted`, `declined`, `pendingRecommendations`,
+  `recommendationsReady`, `recommendationsCompleted`, else `unknown`).
+  `returnedToReview` exists only from OJS 3.4.
+- `lastDecision`: the newest editorial decision, `decision` being core's
+  decision constant (`SUBMISSION_EDITOR_DECISION_*`); `null` when none was taken.
+- `notFound`: ids that do not exist, belong to another journal or the user may
+  not read. The three cases are not told apart.
+- A missing, malformed or too long `ids` answers `400 {error: "invalid_ids", errorMessage}`.
+
 ## License
 
 This work is licensed under the [Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
