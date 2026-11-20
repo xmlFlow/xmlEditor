@@ -1,0 +1,21 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-11-17T00:00:00-00:00\n"
+"PO-Revision-Date: 2026-11-17T00:00:00-00:00\n"
+"Language: en\n"
+
+msgid "plugins.generic.xmlEditor.settings.signing"
+msgstr "Publishing agreement"
+
+msgid "plugins.generic.xmlEditor.settings.signingNoticeEnabled"
+msgstr "On the last step of the submission form, tell authors that the publishing agreement follows by e-mail for electronic signature."
+
+msgid "plugins.generic.xmlEditor.signingNotice.review"
+msgstr "After you submit, the publisher will send you the publishing agreement for electronic signature by e-mail."

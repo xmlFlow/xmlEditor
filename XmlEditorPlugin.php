@@ -33,6 +33,14 @@ class XmlEditorPlugin extends GenericPlugin
             if ($this->getEnabled()) {
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
                 Hook::add('APIHandler::endpoints::plugin', [$this, 'addApiRoutes']);
+                Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
+
+                // OJS lists no CONTRACT library category; the submission
+                // library grid builds its categories from these maps, so a
+                // filed agreement would be stored but never shown without them.
+                Hook::add('PublisherLibrary::types::suffixes', [$this, 'addContractLibraryType']);
+                Hook::add('PublisherLibrary::types::titles', [$this, 'addContractLibraryType']);
+                Hook::add('PublisherLibrary::types::names', [$this, 'addContractLibraryType']);
 
                 $this->_registerTemplateResource();
 
@@ -53,6 +61,47 @@ class XmlEditorPlugin extends GenericPlugin
         $controller = new api\v1\xmlEditor\XmlEditorController();
         $apiRouter->registerPluginApiControllers([$controller]);
 
+        return Hook::CONTINUE;
+    }
+
+    /**
+     * Tell the author, on the last review step, that the publishing agreement
+     * follows by e-mail. Off unless the journal turns signingNoticeEnabled on.
+     *
+     * @hook Template::SubmissionWizard::Section::Review
+     */
+    public function addSigningNotice(string $hookName, array $params): bool
+    {
+        $step = (string) ($params[0]['step'] ?? '');
+        if ($step !== SigningNotice::REVIEW_STEP) {
+            return Hook::CONTINUE;
+        }
+        $context = Application::get()->getRequest()->getContext();
+        if (!$context) {
+            return Hook::CONTINUE;
+        }
+        $output = &$params[2];
+        $output .= SigningNotice::reviewSectionHtml(
+            (bool) $this->getSetting($context->getId(), SigningNotice::SETTING),
+            $step,
+            SigningNotice::text(__(SigningNotice::LOCALE_KEY))
+        );
+        return Hook::CONTINUE;
+    }
+
+    /**
+     * @hook PublisherLibrary::types::suffixes
+     * @hook PublisherLibrary::types::titles
+     * @hook PublisherLibrary::types::names
+     */
+    public function addContractLibraryType(string $hookName, array $args): bool
+    {
+        $map = &$args[0];
+        $map[\PKP\context\LibraryFile::LIBRARY_FILE_TYPE_CONTRACT] = match ($hookName) {
+            'PublisherLibrary::types::suffixes' => 'CON',
+            'PublisherLibrary::types::titles' => 'settings.libraryFiles.category.contracts',
+            default => 'contracts',
+        };
         return Hook::CONTINUE;
     }
 

@@ -23,6 +23,24 @@ class SettingsForm extends Form
         $this->addCheck(new FormValidatorCSRF($this));
     }
 
+    public function initData()
+    {
+        $this->setData('signingNoticeEnabled', (bool) $this->plugin->getSetting($this->contextId, SigningNotice::SETTING));
+        parent::initData();
+    }
+
+    public function readInputData()
+    {
+        $this->readUserVars(['signingNoticeEnabled']);
+        parent::readInputData();
+    }
+
+    public function execute(...$functionArgs)
+    {
+        $this->plugin->updateSetting($this->contextId, SigningNotice::SETTING, (bool) $this->getData('signingNoticeEnabled'), 'bool');
+        return parent::execute(...$functionArgs);
+    }
+
     public function fetch($request, $template = null, $display = false)
     {
         $templateMgr = TemplateManager::getManager($request);
@@ -36,6 +54,7 @@ class SettingsForm extends Form
             'syncStatus' => $syncStatus,
             'journalMetadata' => $metadata,
             'baseUrl' => $request->getBaseUrl(),
+            'signingNoticeEnabled' => (bool) $this->getData('signingNoticeEnabled'),
         ]);
 
         return parent::fetch($request, $template, $display);

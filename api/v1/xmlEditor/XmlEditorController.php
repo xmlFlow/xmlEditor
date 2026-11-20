@@ -4,8 +4,14 @@ namespace APP\plugins\generic\xmlEditor\api\v1\xmlEditor;
 
 use APP\core\Application;
 use APP\facades\Repo;
+use APP\file\IssueFileManager;
+use APP\issue\Issue;
+use APP\issue\IssueFile;
+use APP\publication\Publication;
+use APP\submission\Submission;
 use PKP\core\PKPBaseController;
 use PKP\security\Role;
+use PKP\stageAssignment\StageAssignment;
 use PKP\plugins\PluginRegistry;
 use PKP\db\DAORegistry;
 use PKP\file\FileManager;
@@ -15,17 +21,45 @@ use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use PKP\config\Config;
 use PKP\core\Core;
 use PKP\plugins\PluginGalleryDAO;
 use PKP\site\VersionDAO;
 
+use APP\file\LibraryFileManager;
+use APP\plugins\generic\xmlEditor\ContractFilingRequest;
 use APP\plugins\generic\xmlEditor\DAR;
+use PKP\context\LibraryFile;
+use PKP\log\event\PKPSubmissionEventLogEntry;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\SystemInventory;
 
 class XmlEditorController extends PKPBaseController
 {
+    /** Raster types accepted as dependent images, by sniffed MIME type. */
+    private const ALLOWED_IMAGE_TYPES = [
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+        'image/tiff' => 'tif',
+    ];
+
+    // Issue files are served publicly by OJS; the editor only builds these.
+    private const ISSUE_GALLEY_TYPES = [
+        'application/pdf' => 'pdf',
+        'text/xml' => 'xml',
+        'application/xml' => 'xml',
+        'text/html' => 'html',
+    ];
+
+    /** Display name of a filed, signed publishing agreement in the submission library. */
+    private const CONTRACT_LIBRARY_NAME = 'Publishing agreement (signed)';
+
+    /** library_file_settings row that keeps the SHA-256 of a filed agreement. */
+    private const CONTRACT_SHA256_SETTING = 'xmlEditorContractSha256';
+
     public function getHandlerPath(): string
     {
         return 'xmlEditor';
@@ -60,18 +94,47 @@ class XmlEditorController extends PKPBaseController
         Route::get('workflow-files/{submissionId}/{submissionFileId}/download', $this->downloadWorkflowFile(...))->name('xmlEditor.downloadWorkflowFile');
 
         Route::put('document/{submissionFileId}', $this->saveDocument(...))->name('xmlEditor.saveDocument');
-        Route::put('galleyFile/{submissionId}/{submissionFileId}', $this->updateGalleyFile(...))->name('xmlEditor.updateGalleyFile');
 
         Route::post('sync-metadata', $this->syncMetadata(...))->name('xmlEditor.syncMetadata');
         Route::post('journals/{journalId}/sync', $this->syncJournalById(...))->name('xmlEditor.syncJournal');
         Route::post('media/{submissionFileId}', $this->uploadMedia(...))->name('xmlEditor.uploadMedia');
-        Route::post('galley/{submissionId}', $this->createGalley(...))->name('xmlEditor.createGalley');
-        Route::post('production-file/{submissionId}', $this->createProductionFile(...))->name('xmlEditor.createProductionFile');
-        Route::post('galleys/{submissionId}', $this->createMultipleGalleys(...))->name('xmlEditor.createGalleys');
-        Route::post('htmlGalley/{submissionId}', $this->createHtmlGalley(...))->name('xmlEditor.createHtmlGalley');
-        Route::post('dependentFile/{submissionId}', $this->uploadDependentFile(...))->name('xmlEditor.uploadDependentFile');
 
         Route::delete('media/{submissionFileId}/{fileId}', $this->deleteMedia(...))->name('xmlEditor.deleteMedia');
+
+        // Galley writes publish files on the article; authors are admitted by
+        // the controller-wide authorizer, so narrow to editorial roles here.
+        Route::middleware([
+            self::roleAuthorizer([
+                Role::ROLE_ID_SITE_ADMIN,
+                Role::ROLE_ID_MANAGER,
+                Role::ROLE_ID_SUB_EDITOR,
+                Role::ROLE_ID_ASSISTANT,
+            ]),
+        ])->group(function () {
+            Route::post('galley/{submissionId}', $this->createGalley(...))->name('xmlEditor.createGalley');
+            Route::post('production-file/{submissionId}', $this->createProductionFile(...))->name('xmlEditor.createProductionFile');
+            Route::post('galleys/{submissionId}', $this->createMultipleGalleys(...))->name('xmlEditor.createGalleys');
+            Route::post('htmlGalley/{submissionId}', $this->createHtmlGalley(...))->name('xmlEditor.createHtmlGalley');
+            Route::post('dependentFile/{submissionId}', $this->uploadDependentFile(...))->name('xmlEditor.uploadDependentFile');
+            Route::put('galleyFile/{submissionId}/{submissionFileId}', $this->updateGalleyFile(...))->name('xmlEditor.updateGalleyFile');
+            Route::post('contributors/{submissionId}/{publicationId}', $this->updateContributors(...))->name('xmlEditor.updateContributors');
+            Route::post('submissions/{submissionId}/contracts', $this->fileContract(...))->name('xmlEditor.fileContract');
+        });
+
+        // Issue galleys and issue metadata: the roles IssueGalleyGridHandler
+        // admits, no wider.
+        Route::middleware([
+            self::roleAuthorizer([
+                Role::ROLE_ID_SITE_ADMIN,
+                Role::ROLE_ID_MANAGER,
+            ]),
+        ])->group(function () {
+            Route::get('issues/{issueId}/galleys', $this->listIssueGalleys(...))->name('xmlEditor.listIssueGalleys');
+            Route::post('issues/{issueId}/galleys', $this->createIssueGalley(...))->name('xmlEditor.createIssueGalley');
+            Route::get('issues/{issueId}/galleys/{galleyId}', $this->getIssueGalley(...))->name('xmlEditor.getIssueGalley');
+            Route::delete('issues/{issueId}/galleys/{galleyId}', $this->deleteIssueGalley(...))->name('xmlEditor.deleteIssueGalley');
+            Route::put('issues/{issueId}', $this->updateIssueMetadata(...))->name('xmlEditor.updateIssueMetadata');
+        });
 
         // Read-only system inventory for the pubReady plugin dashboard.
         // Re-narrowed: the controller-wide authorizer admits authors/assistants.
@@ -465,6 +528,10 @@ class XmlEditorController extends PKPBaseController
             return response()->json(['error' => 'Submission not found'], 404);
         }
 
+        if ($denied = $this->denySubmissionAccess($submission, write: false)) {
+            return $denied;
+        }
+
         if (!in_array($submissionFile->getData('mimetype'), ['text/xml', 'application/xml'])) {
             return response()->json(['error' => 'Not an XML file'], 415);
         }
@@ -511,6 +578,10 @@ class XmlEditorController extends PKPBaseController
 
         if (!$submission) {
             return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        if ($denied = $this->denySubmissionAccess($submission, write: true)) {
+            return $denied;
         }
 
         $body = $illuminateRequest->all();
@@ -655,7 +726,7 @@ class XmlEditorController extends PKPBaseController
         ]);
     }
 
-    public function getMedia(Request $illuminateRequest): Response
+    public function getMedia(Request $illuminateRequest): SymfonyResponse
     {
         $submissionFileId = (int) $illuminateRequest->route('submissionFileId');
         $fileId = (int) $illuminateRequest->route('fileId');
@@ -664,6 +735,14 @@ class XmlEditorController extends PKPBaseController
 
         if (!$submissionFile) {
             return response()->json(['error' => 'File not found'], 404);
+        }
+
+        $submission = Repo::submission()->get((int) $submissionFile->getData('submissionId'));
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+        if ($denied = $this->denySubmissionAccess($submission, write: false)) {
+            return $denied;
         }
 
         if (!in_array($submissionFile->getData('mimetype'), ['text/xml', 'application/xml'])) {
@@ -711,6 +790,10 @@ class XmlEditorController extends PKPBaseController
 
         if (!$submission) {
             return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        if ($denied = $this->denySubmissionAccess($submission, write: true)) {
+            return $denied;
         }
 
         $body = $illuminateRequest->all();
@@ -775,6 +858,14 @@ class XmlEditorController extends PKPBaseController
             return response()->json(['error' => 'File not found'], 404);
         }
 
+        $submission = Repo::submission()->get((int) $submissionFile->getData('submissionId'));
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+        if ($denied = $this->denySubmissionAccess($submission, write: true)) {
+            return $denied;
+        }
+
         $dependentFiles = Repo::submissionFile()
             ->getCollector()
             ->filterByAssoc(ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
@@ -799,6 +890,10 @@ class XmlEditorController extends PKPBaseController
 
         if (!$submission) {
             return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        if ($denied = $this->denySubmissionAccess($submission, write: true)) {
+            return $denied;
         }
 
         $request = $this->getRequest();
@@ -970,6 +1065,10 @@ class XmlEditorController extends PKPBaseController
             return response()->json(['error' => 'Submission not found'], 404);
         }
 
+        if ($denied = $this->denySubmissionAccess($submission, write: true)) {
+            return $denied;
+        }
+
         $request = $this->getRequest();
         $context = $request->getContext();
         $body = $illuminateRequest->all();
@@ -1081,24 +1180,902 @@ class XmlEditorController extends PKPBaseController
         }
     }
 
+    /**
+     * Create one galley per requested format (xml, html, pdf) on a draft
+     * publication, each backed by a new submission file; XML/HTML galleys get
+     * the images as dependent files.
+     *
+     * POST /api/v1/xmlEditor/galleys/{submissionId}
+     * Body: { jatsXml, formats?: [{format, label}], images?, htmlContent?,
+     *         pdfContent? (base64), locale?, publicationId?, createProductionFiles? }
+     */
     public function createMultipleGalleys(Request $illuminateRequest): JsonResponse
     {
-        return response()->json(['error' => 'Not implemented'], 501);
+        $submission = $this->findSubmissionInContext($illuminateRequest);
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $body = $illuminateRequest->all();
+        if (empty($body['jatsXml'])) {
+            return response()->json(['error' => 'No content'], 400);
+        }
+
+        $publication = $this->resolveDraftPublication($submission, $body['publicationId'] ?? null);
+        if ($publication instanceof JsonResponse) {
+            return $publication;
+        }
+
+        $request = $this->getRequest();
+        $images = $body['images'] ?? [];
+        $locale = $body['locale'] ?? $submission->getData('locale');
+        $formats = $body['formats'] ?? [['format' => 'xml', 'label' => 'XML']];
+        $fileStage = ($body['createProductionFiles'] ?? true)
+            ? SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY
+            : SubmissionFile::SUBMISSION_FILE_PROOF;
+        $seq = $this->lastGalleySequence($publication);
+
+        $results = [];
+        foreach ($formats as $formatConfig) {
+            $format = $formatConfig['format'] ?? 'xml';
+            $label = $formatConfig['label'] ?? strtoupper($format);
+
+            try {
+                if ($format === 'xml') {
+                    $result = $this->createProductionGalley(
+                        $request, $submission, $publication, $body['jatsXml'], 'text/xml', 'xml',
+                        $fileStage, $label, $locale, ++$seq, $images
+                    );
+                } elseif ($format === 'html') {
+                    $result = $this->createProductionGalley(
+                        $request, $submission, $publication, $body['htmlContent'] ?? $body['jatsXml'], 'text/html', 'html',
+                        $fileStage, $label, $locale, ++$seq, $images
+                    );
+                } elseif ($format === 'pdf') {
+                    $pdf = base64_decode(preg_replace('#^data:[^;]+;base64,#i', '', (string) ($body['pdfContent'] ?? '')), true);
+                    $result = ($pdf === false || !str_starts_with($pdf, '%PDF-'))
+                        ? ['success' => false, 'error' => 'PDF content missing or not a PDF']
+                        : $this->createProductionGalley(
+                            $request, $submission, $publication, $pdf, 'application/pdf', 'pdf',
+                            $fileStage, $label, $locale, ++$seq, []
+                        );
+                } else {
+                    $result = ['success' => false, 'error' => 'Unsupported format'];
+                }
+            } catch (\Throwable $e) {
+                error_log('XML Editor createMultipleGalleys error for ' . $format . ': ' . $e->getMessage()
+                    . ' in ' . $e->getFile() . ':' . $e->getLine());
+                $result = ['success' => false, 'error' => $e->getMessage()];
+            }
+
+            $results[] = ['format' => $format, 'label' => $label] + $result;
+        }
+
+        $anySuccess = in_array(true, array_column($results, 'success'), true);
+
+        return response()->json([
+            'success' => $anySuccess,
+            'results' => $results,
+        ], $anySuccess ? 201 : 500);
     }
 
+    /**
+     * POST /api/v1/xmlEditor/htmlGalley/{submissionId}
+     * Body: { htmlContent, images?, label?, locale?, publicationId? }
+     */
     public function createHtmlGalley(Request $illuminateRequest): JsonResponse
     {
-        return response()->json(['error' => 'Not implemented'], 501);
+        $submission = $this->findSubmissionInContext($illuminateRequest);
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $body = $illuminateRequest->all();
+        if (empty($body['htmlContent'])) {
+            return response()->json(['error' => 'No content'], 400);
+        }
+
+        $publication = $this->resolveDraftPublication($submission, $body['publicationId'] ?? null);
+        if ($publication instanceof JsonResponse) {
+            return $publication;
+        }
+
+        try {
+            $result = $this->createProductionGalley(
+                $this->getRequest(), $submission, $publication, $body['htmlContent'], 'text/html', 'html',
+                SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
+                $body['label'] ?? 'HTML',
+                $body['locale'] ?? $submission->getData('locale'),
+                $this->lastGalleySequence($publication) + 1,
+                $body['images'] ?? []
+            );
+        } catch (\Throwable $e) {
+            error_log('XML Editor createHtmlGalley error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return response()->json(['success' => false, 'error' => 'createHtmlGalley failed: ' . $e->getMessage()], 500);
+        }
+
+        return response()->json($result + [
+            'message' => 'HTML galley created with ' . count($result['dependentFiles']) . ' dependent images',
+        ], 201);
     }
 
+    /**
+     * Attach one image to an existing submission file of the submission.
+     *
+     * POST /api/v1/xmlEditor/dependentFile/{submissionId}
+     * Body: { parentFileId, filename, data (base64) }
+     */
     public function uploadDependentFile(Request $illuminateRequest): JsonResponse
     {
-        return response()->json(['error' => 'Not implemented'], 501);
+        $submission = $this->findSubmissionInContext($illuminateRequest);
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $body = $illuminateRequest->all();
+        $parentFileId = (int) ($body['parentFileId'] ?? 0);
+        if (!$parentFileId || empty($body['filename']) || empty($body['data'])) {
+            return response()->json(['error' => 'No content'], 400);
+        }
+
+        $parentFile = Repo::submissionFile()->get($parentFileId);
+        if (!$parentFile || (int) $parentFile->getData('submissionId') !== $submission->getId()) {
+            return response()->json(['error' => 'File not found'], 404);
+        }
+
+        $request = $this->getRequest();
+        try {
+            $attached = $this->attachDependentImages(
+                $request, $submission, $parentFileId,
+                [['filename' => $body['filename'], 'data' => $body['data']]],
+                ($request->getContext()->getSupportedFormLocales() ?? [])
+            );
+        } catch (\Throwable $e) {
+            error_log('XML Editor uploadDependentFile error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return response()->json(['success' => false, 'error' => 'uploadDependentFile failed: ' . $e->getMessage()], 500);
+        }
+
+        if (!$attached) {
+            return response()->json(['error' => 'Not an accepted image, or the journal has no image file type'], 400);
+        }
+
+        return response()->json([
+            'success' => true,
+            'submissionFileId' => $attached[0]['submissionFileId'],
+            'fileId' => $attached[0]['fileId'],
+            'fileUrl' => $attached[0]['filename'],
+        ], 201);
     }
 
+    /**
+     * Replace the content of a galley file (production-ready or proof stage).
+     *
+     * PUT /api/v1/xmlEditor/galleyFile/{submissionId}/{submissionFileId}
+     * Body: { content }
+     */
     public function updateGalleyFile(Request $illuminateRequest): JsonResponse
     {
-        return response()->json(['error' => 'Not implemented'], 501);
+        $submission = $this->findSubmissionInContext($illuminateRequest);
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $submissionFileId = (int) $illuminateRequest->route('submissionFileId');
+        $submissionFile = Repo::submissionFile()->get($submissionFileId);
+        $galleyStages = [SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY, SubmissionFile::SUBMISSION_FILE_PROOF];
+        if (!$submissionFile
+            || (int) $submissionFile->getData('submissionId') !== $submission->getId()
+            || !in_array((int) $submissionFile->getData('fileStage'), $galleyStages, true)) {
+            return response()->json(['error' => 'File not found'], 404);
+        }
+
+        $content = $illuminateRequest->input('content', '');
+        if (!is_string($content) || $content === '') {
+            return response()->json(['error' => 'No content'], 400);
+        }
+
+        $request = $this->getRequest();
+        try {
+            $extension = (new FileManager())->parseFileExtension($submissionFile->getData('path'));
+            $newFileId = $this->storeSubmissionContent($content, $submission, $extension);
+            Repo::submissionFile()->edit(
+                $submissionFile,
+                ['fileId' => $newFileId, 'uploaderUserId' => $request->getUser()->getId()]
+            );
+        } catch (\Throwable $e) {
+            error_log('XML Editor updateGalleyFile error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return response()->json(['success' => false, 'error' => 'updateGalleyFile failed: ' . $e->getMessage()], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'fileId' => $newFileId,
+            'submissionFileId' => $submissionFileId,
+        ]);
+    }
+
+    /**
+     * The route's submission, but only when it belongs to the journal in the
+     * URL: role checks are per context, so a key for journal A must not reach
+     * journal B's submissions through A's API path.
+     */
+    /**
+     * GET /api/v1/xmlEditor/issues/{issueId}/galleys
+     */
+    public function listIssueGalleys(Request $illuminateRequest): JsonResponse
+    {
+        $issue = $this->findIssueInContext($illuminateRequest);
+        if (!$issue) {
+            return response()->json(['success' => false, 'error' => 'Issue not found'], 404);
+        }
+
+        $galleys = array_map(fn ($galley) => [
+            'id' => $galley->getId(),
+            'issueId' => $galley->getIssueId(),
+            'fileId' => $galley->getFileId(),
+            'label' => $galley->getLabel(),
+            'locale' => $galley->getLocale(),
+            'sequence' => $galley->getSequence(),
+            'urlPath' => $galley->getData('urlPath'),
+        ], array_values(DAORegistry::getDAO('IssueGalleyDAO')->getByIssueId($issue->getId())));
+
+        return response()->json(['success' => true, 'galleys' => $galleys], 200);
+    }
+
+    /**
+     * POST /api/v1/xmlEditor/issues/{issueId}/galleys
+     * Body: { label?, locale?, jatsXml? | file: { content (base64), filename?, mimeType? } }
+     *
+     * The type of a `file` is sniffed from its bytes; an unsupported locale
+     * falls back to the journal's primary one (pre-3.5 clients send en_US).
+     */
+    public function createIssueGalley(Request $illuminateRequest): JsonResponse
+    {
+        $issue = $this->findIssueInContext($illuminateRequest);
+        if (!$issue) {
+            return response()->json(['success' => false, 'error' => 'Issue not found'], 404);
+        }
+        $context = $this->getRequest()->getContext();
+        $body = $illuminateRequest->all();
+
+        if (!empty($body['jatsXml']) && is_string($body['jatsXml'])) {
+            [$content, $mimeType, $extension] = [$body['jatsXml'], 'text/xml', 'xml'];
+            $displayName = 'issue-galley.xml';
+        } elseif (is_array($body['file'] ?? null) && !empty($body['file']['content'])) {
+            $content = base64_decode((string) $body['file']['content'], true);
+            if ($content === false || $content === '') {
+                return response()->json(['success' => false, 'error' => 'File content is not valid base64'], 400);
+            }
+            $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer($content);
+            $extension = self::ISSUE_GALLEY_TYPES[$mimeType] ?? null;
+            if (!$extension) {
+                return response()->json(['success' => false, 'error' => "Unsupported issue galley type: $mimeType"], 415);
+            }
+            $displayName = basename((string) ($body['file']['filename'] ?? '')) ?: "issue-galley.$extension";
+        } else {
+            return response()->json(['success' => false, 'error' => 'No file content provided (jatsXml or file required)'], 400);
+        }
+
+        $locale = in_array($body['locale'] ?? null, $context->getSupportedFormLocales() ?? [], true)
+            ? $body['locale']
+            : $context->getPrimaryLocale();
+        $label = trim((string) ($body['label'] ?? '')) ?: strtoupper($extension);
+
+        $issueFileDao = DAORegistry::getDAO('IssueFileDAO');
+        $issueFile = $issueFileDao->newDataObject();
+        $issueFile->setIssueId($issue->getId());
+        $issueFile->setServerFileName('pending.' . $extension);
+        $issueFile->setFileType($mimeType);
+        $issueFile->setFileSize(strlen($content));
+        $issueFile->setContentType(IssueFile::ISSUE_FILE_PUBLIC);
+        $issueFile->setOriginalFileName($displayName);
+        $issueFile->setDateUploaded(Core::getCurrentDate());
+        $issueFile->setDateModified(Core::getCurrentDate());
+
+        try {
+            $issueFileId = $issueFileDao->insertObject($issueFile);
+            $issueFile->setServerFileName($issueFileId . '.' . $extension);
+            $issueFileDao->updateObject($issueFile);
+
+            $fileManager = new IssueFileManager($issue->getId());
+            $dir = $fileManager->getFilesDir() . $fileManager->contentTypeToPath(IssueFile::ISSUE_FILE_PUBLIC);
+            if (!$fileManager->writeFile($dir . '/' . $issueFile->getServerFileName(), $content)) {
+                throw new \RuntimeException('Cannot write the issue file');
+            }
+
+            $issueGalleyDao = DAORegistry::getDAO('IssueGalleyDAO');
+            $galley = $issueGalleyDao->newDataObject();
+            $galley->setIssueId($issue->getId());
+            $galley->setFileId($issueFileId);
+            $galley->setLabel($label);
+            $galley->setLocale($locale);
+            $galley->setSequence($issueGalleyDao->getNextGalleySequence($issue->getId()));
+            $galleyId = $issueGalleyDao->insertObject($galley);
+        } catch (\Throwable $e) {
+            if (isset($issueFileId)) {
+                $issueFileDao->deleteById($issueFileId);
+            }
+            error_log('XML Editor createIssueGalley error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return response()->json(['success' => false, 'error' => 'createIssueGalley failed: ' . $e->getMessage()], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'galleyId' => $galleyId,
+            'fileId' => $issueFileId,
+            'label' => $label,
+            'locale' => $locale,
+        ], 201);
+    }
+
+    /**
+     * GET /api/v1/xmlEditor/issues/{issueId}/galleys/{galleyId}
+     */
+    public function getIssueGalley(Request $illuminateRequest): JsonResponse
+    {
+        $issue = $this->findIssueInContext($illuminateRequest);
+        if (!$issue) {
+            return response()->json(['success' => false, 'error' => 'Issue not found'], 404);
+        }
+        $galley = DAORegistry::getDAO('IssueGalleyDAO')->getById(
+            (int) $illuminateRequest->route('galleyId'),
+            $issue->getId()
+        );
+        if (!$galley) {
+            return response()->json(['success' => false, 'error' => 'Galley not found'], 404);
+        }
+
+        $issueFile = DAORegistry::getDAO('IssueFileDAO')->getById((int) $galley->getFileId(), $issue->getId());
+        $fileManager = new IssueFileManager($issue->getId());
+        $path = $issueFile
+            ? $fileManager->getFilesDir() . $fileManager->contentTypeToPath($issueFile->getContentType()) . '/' . $issueFile->getServerFileName()
+            : null;
+        if (!$path || !is_file($path)) {
+            return response()->json(['success' => false, 'error' => 'File not found'], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'galleyId' => $galley->getId(),
+            'fileId' => $issueFile->getId(),
+            'label' => $galley->getLabel(),
+            'locale' => $galley->getLocale(),
+            'mimeType' => $issueFile->getFileType(),
+            'content' => file_get_contents($path),
+        ], 200);
+    }
+
+    /**
+     * DELETE /api/v1/xmlEditor/issues/{issueId}/galleys/{galleyId}
+     */
+    public function deleteIssueGalley(Request $illuminateRequest): JsonResponse
+    {
+        $issue = $this->findIssueInContext($illuminateRequest);
+        if (!$issue) {
+            return response()->json(['success' => false, 'error' => 'Issue not found'], 404);
+        }
+        $issueGalleyDao = DAORegistry::getDAO('IssueGalleyDAO');
+        $galley = $issueGalleyDao->getById(
+            (int) $illuminateRequest->route('galleyId'),
+            $issue->getId()
+        );
+        if (!$galley) {
+            return response()->json(['success' => false, 'error' => 'Galley not found'], 404);
+        }
+
+        $issueGalleyDao->deleteObject($galley);
+
+        return response()->json(['success' => true, 'deleted' => true], 200);
+    }
+
+    /**
+     * PUT /api/v1/xmlEditor/issues/{issueId}
+     * Body: { volume?, number?, title?: { locale: string } }
+     *
+     * Core 3.5 exposes issues read-only; this covers the three fields the
+     * editor's Issue tab round-trips, validated by core's issue schema.
+     */
+    public function updateIssueMetadata(Request $illuminateRequest): JsonResponse
+    {
+        $issue = $this->findIssueInContext($illuminateRequest);
+        if (!$issue) {
+            return response()->json(['success' => false, 'error' => 'Issue not found'], 404);
+        }
+        $context = $this->getRequest()->getContext();
+
+        $params = array_intersect_key($illuminateRequest->all(), ['volume' => true, 'number' => true, 'title' => true]);
+        if (!$params) {
+            return response()->json(['success' => false, 'error' => 'Nothing to update (volume, number or title)'], 400);
+        }
+        if (isset($params['volume']) && !preg_match('/^[0-9]+$/', (string) $params['volume'])) {
+            return response()->json(['success' => false, 'error' => 'Invalid issue metadata', 'errors' => ['volume' => ['Volume must be a whole number']]], 400);
+        }
+        if (isset($params['title']) && is_array($params['title'])) {
+            $params['title'] = array_map(fn ($value) => $value ?? '', $params['title']);
+        }
+
+        $errors = Repo::issue()->validate($issue, $params, $context->getSupportedFormLocales() ?? [], $context->getPrimaryLocale());
+        if ($errors) {
+            return response()->json(['success' => false, 'error' => 'Invalid issue metadata', 'errors' => $errors], 400);
+        }
+
+        Repo::issue()->edit($issue, $params);
+        $issue = Repo::issue()->get($issue->getId(), (int) $context->getId());
+
+        return response()->json([
+            'success' => true,
+            'id' => $issue->getId(),
+            'volume' => $issue->getVolume(),
+            'number' => $issue->getNumber(),
+            'year' => $issue->getYear(),
+            'title' => $issue->getTitle(null),
+        ], 200);
+    }
+
+    /**
+     * Upserts the publication's contributors from the editor's JATS authors,
+     * matched by email, then by name. Per-author failures are reported, not
+     * fatal. ORCID iDs are left alone: 3.5 only sets them through verification.
+     */
+    public function updateContributors(Request $illuminateRequest): JsonResponse
+    {
+        $submission = $this->findSubmissionInContext($illuminateRequest);
+        if (!$submission) {
+            return response()->json(['success' => false, 'error' => 'Submission not found'], 404);
+        }
+        $publication = $this->resolveDraftPublication($submission, $illuminateRequest->route('publicationId'));
+        if ($publication instanceof JsonResponse) {
+            return $publication;
+        }
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $user = $request->getUser();
+        $isSiteAdmin = $user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::SITE_CONTEXT_ID);
+        if (!$isSiteAdmin && !Repo::submission()->canEditPublication($submission->getId(), $user->getId())) {
+            return response()->json(['success' => false, 'error' => 'You are not allowed to edit this publication'], 403);
+        }
+
+        $authors = $illuminateRequest->input('authors');
+        if (!is_array($authors) || !$authors) {
+            return response()->json(['success' => false, 'error' => 'authors array is required'], 400);
+        }
+
+        $authorUserGroup = Repo::userGroup()->getByRoleIds([Role::ROLE_ID_AUTHOR], (int) $context->getId(), true)->first()
+            ?? Repo::userGroup()->getByRoleIds([Role::ROLE_ID_AUTHOR], (int) $context->getId())->first();
+        if (!$authorUserGroup) {
+            return response()->json(['success' => false, 'error' => 'Could not find Author user group'], 500);
+        }
+
+        // Core wants author and affiliation names in the submission locale.
+        $locale = $submission->getData('locale');
+
+        $affiliationNames = [];
+        foreach ((array) $illuminateRequest->input('affiliations', []) as $aff) {
+            if (is_array($aff) && isset($aff['id'])) {
+                $parts = array_filter(array_map(
+                    fn ($key) => is_string($aff[$key] ?? null) ? trim($aff[$key]) : '',
+                    ['institution', 'department', 'city', 'country']
+                ));
+                $affiliationNames[(string) $aff['id']] = implode(', ', $parts);
+            }
+        }
+
+        $existingByEmail = [];
+        $existingByName = [];
+        foreach (Repo::author()->getCollector()->filterByPublicationIds([$publication->getId()])->getMany() as $existing) {
+            if ($existing->getData('email')) {
+                $existingByEmail[strtolower($existing->getData('email'))] = $existing;
+            }
+            $existingByName[strtolower($existing->getGivenName($locale) . ' ' . $existing->getFamilyName($locale))] = $existing;
+        }
+
+        $results = [];
+        foreach (array_values($authors) as $index => $authorData) {
+            $givenName = is_string($authorData['givenNames'] ?? null) ? trim($authorData['givenNames']) : '';
+            $familyName = is_string($authorData['surname'] ?? null) ? trim($authorData['surname']) : '';
+            $email = is_string($authorData['email'] ?? null) ? trim($authorData['email']) : '';
+            $authorName = trim($givenName . ' ' . $familyName);
+
+            $existing = ($email !== '' ? ($existingByEmail[strtolower($email)] ?? null) : null)
+                ?? ($existingByName[strtolower($authorName)] ?? null);
+
+            $params = [
+                'publicationId' => $publication->getId(),
+                'givenName' => [$locale => $givenName],
+                'familyName' => [$locale => $familyName],
+                'seq' => $index + 1,
+            ];
+            if ($email !== '') {
+                $params['email'] = $email;
+            } elseif (!$existing) {
+                // Email is required by core; JATS often has none.
+                $params['email'] = 'author' . ($index + 1) . '@placeholder.local';
+            }
+            if (!$existing) {
+                $params['userGroupId'] = $authorUserGroup->id;
+                $params['includeInBrowse'] = true;
+            }
+
+            $affiliations = [];
+            foreach ((array) ($authorData['affiliations'] ?? []) as $affId) {
+                $name = $affiliationNames[(string) $affId] ?? '';
+                if ($name !== '') {
+                    $affiliations[] = Repo::affiliation()->newDataObject(['name' => [$locale => $name]]);
+                }
+            }
+
+            $errors = Repo::author()->validate($existing, $params, $submission, $context);
+            if ($errors) {
+                $results[] = ['action' => 'error', 'authorName' => $authorName, 'success' => false, 'error' => json_encode($errors)];
+                continue;
+            }
+
+            try {
+                if ($existing) {
+                    if ($affiliations) {
+                        $existing->setAffiliations($affiliations);
+                    }
+                    Repo::author()->edit($existing, $params);
+                    $authorId = $existing->getId();
+                    $results[] = ['action' => 'updated', 'authorName' => $authorName, 'success' => true, 'authorId' => $authorId];
+                } else {
+                    $author = Repo::author()->newDataObject($params);
+                    $author->setAffiliations($affiliations);
+                    $authorId = Repo::author()->add($author);
+                    $results[] = ['action' => 'created', 'authorName' => $authorName, 'success' => true, 'authorId' => $authorId];
+                }
+                if (!empty($authorData['corresp'])) {
+                    Repo::publication()->edit($publication, ['primaryContactId' => $authorId]);
+                }
+            } catch (\Throwable $e) {
+                error_log('xmlEditor updateContributors: ' . $e->getMessage());
+                $results[] = ['action' => 'error', 'authorName' => $authorName, 'success' => false, 'error' => 'Could not save contributor'];
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'contributorResults' => $results,
+            'authorUserGroupId' => $authorUserGroup->id,
+        ], 200);
+    }
+
+    /**
+     * File a signed publishing agreement in the submission library (type
+     * CONTRACT) and write one activity-log entry.
+     *
+     * POST /api/v1/xmlEditor/submissions/{submissionId}/contracts
+     * Body: { fileName, contentBase64, sha256, signedAt, signerName,
+     *         signerEmail, provider: "docuseal", providerSubmissionId, logMessage }
+     *
+     * Idempotent on the SHA-256: the same file for the same submission
+     * answers 200 with alreadyFiled and writes nothing.
+     */
+    public function fileContract(Request $illuminateRequest): JsonResponse
+    {
+        $submissionId = (int) $illuminateRequest->route('submissionId');
+        $submission = Repo::submission()->get($submissionId);
+        if (!$submission) {
+            return $this->contractError(404, 'submission_not_found', 'Submission not found.');
+        }
+
+        if ($denied = $this->denySubmissionAccess($submission, write: true)) {
+            return $denied->getStatusCode() === 404
+                ? $this->contractError(404, 'submission_not_found', 'Submission not found.')
+                : $this->contractError(403, 'forbidden', 'You are not allowed to file a contract for this submission.');
+        }
+
+        // Refuse an oversized body before json_decode builds it in memory again.
+        $raw = (string) $illuminateRequest->getContent();
+        if (strlen($raw) > ContractFilingRequest::maxEncodedLength() + 65536) {
+            return $this->contractError(413, 'file_too_large', 'The file is larger than ' . ContractFilingRequest::MAX_BYTES . ' bytes.');
+        }
+
+        $parsed = ContractFilingRequest::parse(json_decode($raw, true));
+        if (!$parsed['ok']) {
+            return $this->contractError($parsed['status'], $parsed['error'], $parsed['errorMessage']);
+        }
+        $filing = $parsed['value'];
+
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $contextId = (int) $context->getId();
+        $libraryFileDao = DAORegistry::getDAO('LibraryFileDAO'); /** @var \PKP\context\LibraryFileDAO $libraryFileDao */
+        $libraryFileManager = new LibraryFileManager($contextId);
+
+        $filedIds = DB::table('library_files as lf')
+            ->join('library_file_settings as lfs', 'lfs.file_id', '=', 'lf.file_id')
+            ->where('lf.submission_id', $submissionId)
+            ->where('lf.context_id', $contextId)
+            ->where('lf.type', LibraryFile::LIBRARY_FILE_TYPE_CONTRACT)
+            ->where('lfs.setting_name', self::CONTRACT_SHA256_SETTING)
+            ->where('lfs.setting_value', $filing->sha256)
+            ->orderBy('lf.file_id')
+            ->pluck('lf.file_id');
+        foreach ($filedIds as $filedId) {
+            $filed = $libraryFileDao->getById((int) $filedId, $contextId);
+            // A library file can be replaced in the OJS grid: only bytes that
+            // still hash to the recorded value count as already filed.
+            if ($filed && is_file($filed->getFilePath()) && hash_equals($filing->sha256, (string) hash_file('sha256', $filed->getFilePath()))) {
+                return response()->json(['libraryFileId' => (int) $filed->getId(), 'logged' => false, 'alreadyFiled' => true], 200);
+            }
+        }
+
+        // The server name is built here, never from the client's file name.
+        // (generateFileName() cannot be used: OJS has no suffix for CONTRACT.)
+        $baseName = 'publishing-agreement-' . $submissionId . '-' . substr($filing->sha256, 0, 12);
+        $serverFileName = $baseName . '-CON.pdf';
+        while ($libraryFileDao->filenameExists($contextId, $serverFileName)) {
+            $serverFileName = $baseName . '-' . bin2hex(random_bytes(4)) . '-CON.pdf';
+        }
+        $path = $libraryFileManager->getBasePath() . $serverFileName;
+        if (!$libraryFileManager->writeFile($path, $filing->content)) {
+            error_log('xmlEditor fileContract: could not write the library file for submission ' . $submissionId);
+            return $this->contractError(500, 'storage_failed', 'The file could not be stored.');
+        }
+
+        try {
+            $libraryFileId = DB::transaction(function () use ($libraryFileDao, $filing, $serverFileName, $submissionId, $contextId, $context, $request) {
+                $now = Core::getCurrentDate();
+                $libraryFile = $libraryFileDao->newDataObject();
+                $libraryFile->setContextId($contextId);
+                $libraryFile->setSubmissionId($submissionId);
+                $libraryFile->setServerFileName($serverFileName);
+                $libraryFile->setOriginalFileName($filing->fileName);
+                $libraryFile->setFileType('application/pdf');
+                $libraryFile->setFileSize(strlen($filing->content));
+                $libraryFile->setType(LibraryFile::LIBRARY_FILE_TYPE_CONTRACT);
+                $libraryFile->setPublicAccess(false);
+                $libraryFile->setDateUploaded($now);
+                $libraryFile->setDateModified($now);
+                $libraryFile->setName(self::CONTRACT_LIBRARY_NAME, $context->getPrimaryLocale());
+                $libraryFileId = (int) $libraryFileDao->insertObject($libraryFile);
+
+                DB::table('library_file_settings')->insert([
+                    'file_id' => $libraryFileId,
+                    'locale' => '',
+                    'setting_name' => self::CONTRACT_SHA256_SETTING,
+                    'setting_value' => $filing->sha256,
+                    'setting_type' => 'string',
+                ]);
+
+                // The entry belongs to the API key's user; the signer is named
+                // in the message, which is why it is stored as final text.
+                $eventLog = Repo::eventLog()->newDataObject([
+                    'assocType' => Application::ASSOC_TYPE_SUBMISSION,
+                    'assocId' => $submissionId,
+                    'eventType' => PKPSubmissionEventLogEntry::SUBMISSION_LOG_COPYRIGHT_AGREED,
+                    'userId' => $request->getUser()->getId(),
+                    'message' => $filing->logMessage,
+                    'isTranslated' => true,
+                    'dateLogged' => $now,
+                ]);
+                Repo::eventLog()->add($eventLog);
+
+                return $libraryFileId;
+            });
+        } catch (\Throwable $e) {
+            @unlink($path);
+            error_log('xmlEditor fileContract: ' . $e->getMessage());
+            return $this->contractError(500, 'storage_failed', 'The file could not be stored.');
+        }
+
+        return response()->json(['libraryFileId' => $libraryFileId, 'logged' => true, 'alreadyFiled' => false], 201);
+    }
+
+    private function contractError(int $status, string $error, string $errorMessage): JsonResponse
+    {
+        return response()->json(['error' => $error, 'errorMessage' => $errorMessage], $status);
+    }
+
+    /**
+     * Per-submission check the role middleware cannot make. Mirrors core:
+     * the submission must be in this journal; writes need canEditPublication
+     * (managers pass without an assignment), reads any stage assignment.
+     */
+    private function denySubmissionAccess(Submission $submission, bool $write): ?JsonResponse
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        if (!$context || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $user = $request->getUser();
+        if ($user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::SITE_CONTEXT_ID)
+            || Repo::submission()->canEditPublication($submission->getId(), $user->getId())) {
+            return null;
+        }
+        if (!$write && StageAssignment::withSubmissionIds([$submission->getId()])->withUserId($user->getId())->exists()) {
+            return null;
+        }
+        return response()->json(['error' => 'You are not allowed to access this submission'], 403);
+    }
+
+    private function findIssueInContext(Request $illuminateRequest): ?Issue
+    {
+        $context = $this->getRequest()->getContext();
+        if (!$context) {
+            return null;
+        }
+        return Repo::issue()->get(
+            (int) $illuminateRequest->route('issueId'),
+            (int) $context->getId()
+        );
+    }
+
+    private function findSubmissionInContext(Request $illuminateRequest): ?Submission
+    {
+        $context = $this->getRequest()->getContext();
+        $submission = Repo::submission()->get((int) $illuminateRequest->route('submissionId'));
+
+        if (!$submission || !$context || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            return null;
+        }
+        return $submission;
+    }
+
+    private function resolveDraftPublication(Submission $submission, mixed $publicationId): Publication|JsonResponse
+    {
+        if ($publicationId) {
+            $publication = Repo::publication()->get((int) $publicationId);
+            if (!$publication || (int) $publication->getData('submissionId') !== $submission->getId()) {
+                return response()->json(['error' => 'Invalid publication'], 400);
+            }
+        } else {
+            $publication = $submission->getCurrentPublication();
+        }
+
+        if (!$publication) {
+            return response()->json(['error' => 'Publication not found'], 404);
+        }
+        if ($publication->getData('status') == Submission::STATUS_PUBLISHED) {
+            return response()->json(['error' => 'Cannot modify published publication'], 400);
+        }
+        return $publication;
+    }
+
+    private function lastGalleySequence(Publication $publication): int
+    {
+        $seq = 0;
+        foreach (Repo::galley()->getCollector()->filterByPublicationIds([$publication->getId()])->getMany() as $galley) {
+            $seq = max($seq, (int) $galley->getSequence());
+        }
+        return $seq;
+    }
+
+    /** Writes $content into the submission's file directory; returns the new file id. */
+    private function storeSubmissionContent(string $content, Submission $submission, string $extension): int
+    {
+        $submissionDir = Repo::submissionFile()->getSubmissionDir((int) $submission->getData('contextId'), $submission->getId());
+        $tmpFile = tempnam(sys_get_temp_dir(), 'xmleditor_');
+        try {
+            file_put_contents($tmpFile, $content);
+            return app()->get('file')->add($tmpFile, $submissionDir . '/' . uniqid() . '.' . $extension);
+        } finally {
+            if (is_file($tmpFile)) {
+                unlink($tmpFile);
+            }
+        }
+    }
+
+    /** @return array{success: true, galleyId: int, submissionFileId: int, dependentFiles: array} */
+    private function createProductionGalley(
+        $request,
+        Submission $submission,
+        Publication $publication,
+        string $content,
+        string $mimeType,
+        string $extension,
+        int $fileStage,
+        string $label,
+        string $locale,
+        int $seq,
+        array $images
+    ): array {
+        $formLocales = ($request->getContext()->getSupportedFormLocales() ?? []);
+
+        $submissionFileId = Repo::submissionFile()->add(Repo::submissionFile()->newDataObject([
+            'fileId' => $this->storeSubmissionContent($content, $submission, $extension),
+            'submissionId' => $submission->getId(),
+            'fileStage' => $fileStage,
+            'genreId' => $this->getXmlGenreId($request),
+            'name' => array_fill_keys($formLocales, 'article_' . $submission->getId() . '.' . $extension),
+            'mimetype' => $mimeType,
+            'uploaderUserId' => $request->getUser()->getId(),
+        ]));
+
+        $dependentFiles = $images
+            ? $this->attachDependentImages($request, $submission, $submissionFileId, $images, $formLocales)
+            : [];
+
+        $galley = Repo::galley()->newDataObject([
+            'publicationId' => $publication->getId(),
+            'submissionFileId' => $submissionFileId,
+            'label' => $label,
+            'locale' => $locale,
+        ]);
+        $galley->setSequence($seq);
+
+        return [
+            'success' => true,
+            'galleyId' => Repo::galley()->add($galley),
+            'submissionFileId' => $submissionFileId,
+            'dependentFiles' => $dependentFiles,
+        ];
+    }
+
+    /**
+     * Stores each accepted image as a dependent file of $parentSubmissionFileId.
+     * Images that are not an allowed type are skipped.
+     *
+     * @return list<array{filename: string, submissionFileId: int, fileId: int}>
+     */
+    private function attachDependentImages($request, Submission $submission, int $parentSubmissionFileId, array $images, array $formLocales): array
+    {
+        $genreId = $this->getImageGenreId($request, '') ?? $this->firstDependentGenreId($request);
+        if (!$genreId) {
+            return [];
+        }
+
+        $attached = [];
+        foreach ($images as $image) {
+            $decoded = $this->decodeImage($image);
+            if (!$decoded) {
+                continue;
+            }
+            [$binary, $mimeType, $extension] = $decoded;
+
+            $fileId = $this->storeSubmissionContent($binary, $submission, $extension);
+            $attached[] = [
+                'filename' => $image['filename'],
+                'submissionFileId' => Repo::submissionFile()->add(Repo::submissionFile()->newDataObject([
+                    'fileId' => $fileId,
+                    'submissionId' => $submission->getId(),
+                    'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
+                    'assocType' => Application::ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocId' => $parentSubmissionFileId,
+                    'genreId' => $genreId,
+                    'name' => array_fill_keys($formLocales, basename($image['filename'])),
+                    'mimetype' => $mimeType,
+                    'uploaderUserId' => $request->getUser()->getId(),
+                ])),
+                'fileId' => $fileId,
+            ];
+        }
+        return $attached;
+    }
+
+    /**
+     * Image bytes, sniffed type and extension; null when the payload is not an
+     * allowed raster image. The client's mimeType is ignored on purpose: the
+     * file is later served with the stored type.
+     *
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    private function decodeImage(mixed $image): ?array
+    {
+        if (!is_array($image) || empty($image['filename']) || !is_string($image['filename']) || empty($image['data'])) {
+            return null;
+        }
+
+        $binary = base64_decode(preg_replace('#^data:[^;]+;base64,#i', '', (string) $image['data']), true);
+        if ($binary === false || $binary === '') {
+            return null;
+        }
+
+        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer($binary);
+        $extension = self::ALLOWED_IMAGE_TYPES[$mimeType] ?? null;
+        return $extension ? [$binary, $mimeType, $extension] : null;
+    }
+
+    private function firstDependentGenreId($request): ?int
+    {
+        $genre = DAORegistry::getDAO('GenreDAO')
+            ->getByDependenceAndContextId(true, $request->getContext()->getId())
+            ->next();
+        return $genre ? (int) $genre->getId() : null;
     }
 
     public function listWorkflowFiles(Request $illuminateRequest): JsonResponse
@@ -1108,6 +2085,10 @@ class XmlEditorController extends PKPBaseController
 
         if (!$submission) {
             return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        if ($denied = $this->denySubmissionAccess($submission, write: false)) {
+            return $denied;
         }
 
         $requestedStages = $illuminateRequest->query('stages')
@@ -1208,7 +2189,7 @@ class XmlEditorController extends PKPBaseController
         ]);
     }
 
-    public function downloadWorkflowFile(Request $illuminateRequest): Response
+    public function downloadWorkflowFile(Request $illuminateRequest): SymfonyResponse
     {
         $submissionId = (int) $illuminateRequest->route('submissionId');
         $submissionFileId = (int) $illuminateRequest->route('submissionFileId');
@@ -1221,6 +2202,14 @@ class XmlEditorController extends PKPBaseController
 
         if ($submissionFile->getData('submissionId') != $submissionId) {
             return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $submission = Repo::submission()->get($submissionId);
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+        if ($denied = $this->denySubmissionAccess($submission, write: false)) {
+            return $denied;
         }
 
         $allowedStages = [

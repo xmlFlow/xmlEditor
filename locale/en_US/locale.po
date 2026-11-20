@@ -64,3 +64,12 @@ msgstr "Publisher"
 
 msgid "plugins.generic.xmlEditor.metadata.contactEmail"
 msgstr "Contact Email"
+
+msgid "plugins.generic.xmlEditor.settings.signing"
+msgstr "Publishing agreement"
+
+msgid "plugins.generic.xmlEditor.settings.signingNoticeEnabled"
+msgstr "On the last step of the submission form, tell authors that the publishing agreement follows by e-mail for electronic signature."
+
+msgid "plugins.generic.xmlEditor.signingNotice.review"
+msgstr "After you submit, the publisher will send you the publishing agreement for electronic signature by e-mail."
