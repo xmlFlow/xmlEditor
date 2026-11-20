@@ -34,6 +34,7 @@ use PKP\context\LibraryFile;
 use PKP\log\event\PKPSubmissionEventLogEntry;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\SystemInventory;
+use APP\plugins\generic\xmlEditor\WorkflowState;
 
 class XmlEditorController extends PKPBaseController
 {
@@ -119,6 +120,19 @@ class XmlEditorController extends PKPBaseController
             Route::put('galleyFile/{submissionId}/{submissionFileId}', $this->updateGalleyFile(...))->name('xmlEditor.updateGalleyFile');
             Route::post('contributors/{submissionId}/{publicationId}', $this->updateContributors(...))->name('xmlEditor.updateContributors');
             Route::post('submissions/{submissionId}/contracts', $this->fileContract(...))->name('xmlEditor.fileContract');
+        });
+
+        // Workflow state for the pubReady Editorial Office: editorial roles
+        // only; each id is still checked by denySubmissionAccess.
+        Route::middleware([
+            self::roleAuthorizer([
+                Role::ROLE_ID_SITE_ADMIN,
+                Role::ROLE_ID_MANAGER,
+                Role::ROLE_ID_SUB_EDITOR,
+                Role::ROLE_ID_ASSISTANT,
+            ]),
+        ])->group(function () {
+            Route::get('submissions/workflow-state', $this->getWorkflowState(...))->name('xmlEditor.workflowState');
         });
 
         // Issue galleys and issue metadata: the roles IssueGalleyGridHandler
@@ -1862,6 +1876,66 @@ class XmlEditorController extends PKPBaseController
         }
 
         return response()->json(['libraryFileId' => $libraryFileId, 'logged' => true, 'alreadyFiled' => false], 201);
+    }
+
+    /**
+     * GET submissions/workflow-state?ids=1,2,3 — stage, status, latest review
+     * round and newest decision for up to WorkflowState::MAX_IDS submissions.
+     * An id outside this journal and an id the user may not read both land in
+     * `notFound`, so a key cannot tell them apart.
+     */
+    public function getWorkflowState(Request $illuminateRequest): JsonResponse
+    {
+        $parsed = WorkflowState::parseIds($illuminateRequest->query('ids'));
+        if (!$parsed['ok']) {
+            return response()->json(
+                ['error' => $parsed['error'], 'errorMessage' => $parsed['errorMessage']],
+                $parsed['status']
+            );
+        }
+
+        /** @var \PKP\submission\reviewRound\ReviewRoundDAO $reviewRoundDao */
+        $reviewRoundDao = DAORegistry::getDAO('ReviewRoundDAO');
+        $rows = [];
+        $notFound = [];
+        foreach ($parsed['ids'] as $id) {
+            $submission = Repo::submission()->get($id);
+            if (!$submission || $this->denySubmissionAccess($submission, false) !== null) {
+                $notFound[] = $id;
+                continue;
+            }
+
+            $round = $reviewRoundDao->getLastReviewRoundBySubmissionId($id);
+            $decision = Repo::decision()->getCollector()
+                ->filterBySubmissionIds([$id])
+                ->orderBy(\PKP\decision\Collector::ORDERBY_DATE_DECIDED, \PKP\decision\Collector::ORDER_DIR_DESC)
+                ->getMany()
+                ->first();
+
+            $rows[] = WorkflowState::row(
+                submissionId: $id,
+                status: self::intOrNull($submission->getData('status')),
+                stageId: self::intOrNull($submission->getData('stageId')),
+                dateLastActivity: $submission->getData('dateLastActivity') ?: null,
+                reviewRound: $round ? [
+                    'stageId' => (int) $round->getStageId(),
+                    'round' => (int) $round->getRound(),
+                    'status' => self::intOrNull($round->getStatus()),
+                ] : null,
+                lastDecision: $decision ? [
+                    'decision' => (int) $decision->getData('decision'),
+                    'stageId' => self::intOrNull($decision->getData('stageId')),
+                    'dateDecided' => $decision->getData('dateDecided') ?: null,
+                ] : null,
+            );
+        }
+
+        return response()->json(['submissions' => $rows, 'notFound' => $notFound], 200);
+    }
+
+    private static function intOrNull(mixed $value): ?int
+    {
+        return $value === null || $value === '' ? null : (int) $value;
     }
 
     private function contractError(int $status, string $error, string $errorMessage): JsonResponse
