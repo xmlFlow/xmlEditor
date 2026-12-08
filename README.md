@@ -4,8 +4,8 @@ A generic plugin for Open Journal Systems (OJS) that enables editing of XML file
 
 ## Requirements
 
-- OJS 3.5.x
-- PHP 8.1+
+- OJS main (the unreleased 3.6 line) on this branch; see Branch Compatibility
+- PHP 8.2+ (pkp-lib main requires it)
 
 ## Features
 
@@ -40,6 +40,14 @@ Plugin settings available under Settings > Website > Plugins > XML Editor Settin
 | stable-3_3_0 | OJS 3.3.x |
 | stable-3_4_0 | OJS 3.4.x |
 | stable-3_5_0 | OJS 3.5.x |
+| main | OJS main (3.6, unreleased) |
+
+`main` follows `stable-3_5_0` and differs only where pkp-lib main changed an
+API: no `PKP_STRICT_MODE` class aliases and no global `STATUS_*`/`ROLE_ID_*`/
+`CONTEXT_SITE` constants, `canEditPublication(Publication, User)`, and new
+contributors get the `PERSON` contributor type and the journal's `AUTHOR`
+contributor role instead of an author user group (the contributors response
+reports `authorContributorRoleId` in place of `authorUserGroupId`).
 
 ## Signed publishing agreements (plugin API version 3, release 1.2.0.0)
 
