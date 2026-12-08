@@ -194,7 +194,3 @@ class JournalMetadataService
         return date('M j, Y \a\t g:i A', $timestamp);
     }
 }
-
-if (!PKP_STRICT_MODE) {
-    class_alias('\APP\plugins\generic\xmlEditor\JournalMetadataService', '\JournalMetadataService');
-}

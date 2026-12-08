@@ -2,9 +2,11 @@
 
 namespace APP\plugins\generic\xmlEditor\controllers;
 
+use APP\core\Application;
 use APP\facades\Repo;
 use APP\handler\Handler;
 use APP\notification\NotificationManager;
+use APP\publication\Publication;
 use PKP\core\JSONMessage;
 use PKP\config\Config;
 use PKP\core\Core;
@@ -13,6 +15,7 @@ use PKP\file\FileManager;
 use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
 use PKP\security\authorization\ContextAccessPolicy;
 use PKP\security\authorization\WorkflowStageAccessPolicy;
+use PKP\security\Role;
 use PKP\security\Validation;
 use PKP\submissionFile\SubmissionFile;
 use APP\file\IssueFileManager;
@@ -30,12 +33,12 @@ class XmlEditorHandler extends Handler
 
         $this->plugin = $plugin;
         $this->addRoleAssignment(
-            [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_REVIEWER, ROLE_ID_AUTHOR],
+            [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_REVIEWER, Role::ROLE_ID_AUTHOR],
             ['diagnostic', 'createGalley']
         );
         // Issue galley operations - only for managers and editors
         $this->addRoleAssignment(
-            [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+            [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
             ['createIssueGalley', 'getIssueGalley', 'deleteIssueGalley', 'listIssueGalleys']
         );
     }
@@ -45,7 +48,7 @@ class XmlEditorHandler extends Handler
         parent::initialize($request, $args);
 
         if ($request->getUserVar('op') !== 'diagnostic') {
-            $this->submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
+            $this->submission = $this->getAuthorizedContextObject(Application::ASSOC_TYPE_SUBMISSION);
         }
 
         $this->setupTemplate($request);
@@ -218,7 +221,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
         }
 
         $context = $request->getContext();
-        $submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
+        $submission = $this->getAuthorizedContextObject(Application::ASSOC_TYPE_SUBMISSION);
         $stageId = (int)$request->getUserVar('stageId');
 
         if ($stageId !== WORKFLOW_STAGE_ID_PRODUCTION) {
@@ -258,7 +261,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
             return new JSONMessage(false, 'No publication found for this submission');
         }
 
-        if ($publication->getData('status') == STATUS_PUBLISHED) {
+        if ($publication->getData('status') == Publication::STATUS_PUBLISHED) {
             return new JSONMessage(false, 'Cannot add galley to a published publication. Please create a new version first.');
         }
 
@@ -337,7 +340,7 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
                     'fileId' => $imageFileId,
                     'submissionId' => $submission->getId(),
                     'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
-                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocType' => Application::ASSOC_TYPE_SUBMISSION_FILE,
                     'assocId' => $xmlSubmissionFile->getId(),
                     'genreId' => $imageGenreId,
                     'name' => array_fill_keys($formLocales, $image['filename']),
@@ -722,8 +725,4 @@ MIME Type: ' . $submissionFile->getData('mimetype') . '</pre>';
             'galleys' => $galleys
         ]);
     }
-}
-
-if (!PKP_STRICT_MODE) {
-    class_alias('\APP\plugins\generic\xmlEditor\controllers\XmlEditorHandler', '\XmlEditorHandler');
 }

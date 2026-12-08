@@ -9,6 +9,9 @@ use APP\issue\Issue;
 use APP\issue\IssueFile;
 use APP\publication\Publication;
 use APP\submission\Submission;
+use PKP\author\contributorRole\ContributorRole;
+use PKP\author\contributorRole\ContributorRoleIdentifier;
+use PKP\author\contributorRole\ContributorType;
 use PKP\core\PKPBaseController;
 use PKP\security\Role;
 use PKP\stageAssignment\StageAssignment;
@@ -591,7 +594,7 @@ class XmlEditorController extends PKPBaseController
 
         $dependentFiles = Repo::submissionFile()
             ->getCollector()
-            ->filterByAssoc(ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
+            ->filterByAssoc(Application::ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
             ->filterBySubmissionIds([$submission->getId()])
             ->filterByFileStages([SubmissionFile::SUBMISSION_FILE_DEPENDENT])
             ->getMany();
@@ -697,7 +700,7 @@ class XmlEditorController extends PKPBaseController
 
                 $existingDependentFiles = Repo::submissionFile()
                     ->getCollector()
-                    ->filterByAssoc(ASSOC_TYPE_SUBMISSION_FILE, [$submissionFile->getId()])
+                    ->filterByAssoc(Application::ASSOC_TYPE_SUBMISSION_FILE, [$submissionFile->getId()])
                     ->filterBySubmissionIds([$submission->getId()])
                     ->filterByFileStages([SubmissionFile::SUBMISSION_FILE_DEPENDENT])
                     ->getMany();
@@ -751,7 +754,7 @@ class XmlEditorController extends PKPBaseController
                         'fileId' => $imageFileId,
                         'submissionId' => $submission->getId(),
                         'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
-                        'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                        'assocType' => Application::ASSOC_TYPE_SUBMISSION_FILE,
                         'assocId' => $submissionFile->getId(),
                         'genreId' => $imageGenreId,
                         'name' => array_fill_keys($formLocales, $image['filename']),
@@ -802,7 +805,7 @@ class XmlEditorController extends PKPBaseController
 
         $dependentFiles = Repo::submissionFile()
             ->getCollector()
-            ->filterByAssoc(ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
+            ->filterByAssoc(Application::ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
             ->filterBySubmissionIds([$submissionFile->getData('submissionId')])
             ->filterByFileStages([SubmissionFile::SUBMISSION_FILE_DEPENDENT])
             ->getMany();
@@ -883,7 +886,7 @@ class XmlEditorController extends PKPBaseController
             'name' => array_fill_keys($formLocales, $mediaFileName),
             'submissionId' => $submission->getData('id'),
             'uploaderUserId' => $request->getUser()->getId(),
-            'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+            'assocType' => Application::ASSOC_TYPE_SUBMISSION_FILE,
             'assocId' => $submissionFile->getData('id'),
             'genreId' => $genreId,
             'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
@@ -919,7 +922,7 @@ class XmlEditorController extends PKPBaseController
 
         $dependentFiles = Repo::submissionFile()
             ->getCollector()
-            ->filterByAssoc(ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
+            ->filterByAssoc(Application::ASSOC_TYPE_SUBMISSION_FILE, [$submissionFileId])
             ->filterBySubmissionIds([$submissionFile->getData('submissionId')])
             ->filterByFileStages([SubmissionFile::SUBMISSION_FILE_DEPENDENT])
             ->getMany();
@@ -974,7 +977,7 @@ class XmlEditorController extends PKPBaseController
             return response()->json(['error' => 'Publication not found'], 404);
         }
 
-        if ($publication->getData('status') == STATUS_PUBLISHED) {
+        if ($publication->getData('status') == Publication::STATUS_PUBLISHED) {
             return response()->json(['error' => 'Cannot modify published publication'], 400);
         }
 
@@ -1047,7 +1050,7 @@ class XmlEditorController extends PKPBaseController
                     'fileId' => $imageFileId,
                     'submissionId' => $submissionId,
                     'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
-                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocType' => Application::ASSOC_TYPE_SUBMISSION_FILE,
                     'assocId' => $xmlSubmissionFile->getId(),
                     'genreId' => $imageGenreId,
                     'name' => array_fill_keys($formLocales, $image['filename']),
@@ -1198,7 +1201,7 @@ class XmlEditorController extends PKPBaseController
                     'fileId' => $imageFileId,
                     'submissionId' => $submissionId,
                     'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
-                    'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
+                    'assocType' => Application::ASSOC_TYPE_SUBMISSION_FILE,
                     'assocId' => $xmlSubmissionFileId,
                     'genreId' => $imageGenreId,
                     'name' => array_fill_keys($formLocales, $image['filename']),
@@ -1666,7 +1669,9 @@ class XmlEditorController extends PKPBaseController
     /**
      * Upserts the publication's contributors from the editor's JATS authors,
      * matched by email, then by name. Per-author failures are reported, not
-     * fatal. ORCID iDs are left alone: 3.5 only sets them through verification.
+     * fatal. ORCID iDs are left alone: OJS only sets them through verification.
+     * OJS main has no author user group: a new contributor is a PERSON with
+     * the journal's AUTHOR contributor role, as core's submission wizard does.
      */
     public function updateContributors(Request $illuminateRequest): JsonResponse
     {
@@ -1683,7 +1688,7 @@ class XmlEditorController extends PKPBaseController
         $context = $request->getContext();
         $user = $request->getUser();
         $isSiteAdmin = $user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::SITE_CONTEXT_ID);
-        if (!$isSiteAdmin && !Repo::submission()->canEditPublication($submission->getId(), $user->getId())) {
+        if (!$isSiteAdmin && !Repo::submission()->canEditPublication($publication, $user)) {
             return response()->json(['success' => false, 'error' => 'You are not allowed to edit this publication'], 403);
         }
 
@@ -1692,10 +1697,12 @@ class XmlEditorController extends PKPBaseController
             return response()->json(['success' => false, 'error' => 'authors array is required'], 400);
         }
 
-        $authorUserGroup = Repo::userGroup()->getByRoleIds([Role::ROLE_ID_AUTHOR], (int) $context->getId(), true)->first()
-            ?? Repo::userGroup()->getByRoleIds([Role::ROLE_ID_AUTHOR], (int) $context->getId())->first();
-        if (!$authorUserGroup) {
-            return response()->json(['success' => false, 'error' => 'Could not find Author user group'], 500);
+        $authorRole = ContributorRole::query()
+            ->withContextId((int) $context->getId())
+            ->withIdentifier(ContributorRoleIdentifier::AUTHOR->getName())
+            ->first();
+        if (!$authorRole) {
+            return response()->json(['success' => false, 'error' => 'Could not find Author contributor role'], 500);
         }
 
         // Core wants author and affiliation names in the submission locale.
@@ -1744,7 +1751,8 @@ class XmlEditorController extends PKPBaseController
                 $params['email'] = 'author' . ($index + 1) . '@placeholder.local';
             }
             if (!$existing) {
-                $params['userGroupId'] = $authorUserGroup->id;
+                $params['contributorType'] = ContributorType::PERSON->getName();
+                $params['contributorRoles'] = [$authorRole];
                 $params['includeInBrowse'] = true;
             }
 
@@ -1788,7 +1796,7 @@ class XmlEditorController extends PKPBaseController
         return response()->json([
             'success' => true,
             'contributorResults' => $results,
-            'authorUserGroupId' => $authorUserGroup->id,
+            'authorContributorRoleId' => $authorRole->getKey(),
         ], 200);
     }
 
@@ -2002,8 +2010,10 @@ class XmlEditorController extends PKPBaseController
         }
 
         $user = $request->getUser();
+        // OJS main judges edit rights per publication (published/scheduled ones lock authors out).
+        $publication = $submission->getCurrentPublication();
         if ($user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::SITE_CONTEXT_ID)
-            || Repo::submission()->canEditPublication($submission->getId(), $user->getId())) {
+            || ($publication && Repo::submission()->canEditPublication($publication, $user))) {
             return null;
         }
         if (!$write && StageAssignment::withSubmissionIds([$submission->getId()])->withUserId($user->getId())->exists()) {
@@ -2049,7 +2059,7 @@ class XmlEditorController extends PKPBaseController
         if (!$publication) {
             return response()->json(['error' => 'Publication not found'], 404);
         }
-        if ($publication->getData('status') == Submission::STATUS_PUBLISHED) {
+        if ($publication->getData('status') == Publication::STATUS_PUBLISHED) {
             return response()->json(['error' => 'Cannot modify published publication'], 400);
         }
         return $publication;
@@ -2268,7 +2278,7 @@ class XmlEditorController extends PKPBaseController
         foreach ($mainFileIds as $mainFileId) {
             $dependentFilesIterator = Repo::submissionFile()
                 ->getCollector()
-                ->filterByAssoc(ASSOC_TYPE_SUBMISSION_FILE, [$mainFileId])
+                ->filterByAssoc(Application::ASSOC_TYPE_SUBMISSION_FILE, [$mainFileId])
                 ->filterBySubmissionIds([$submissionId])
                 ->filterByFileStages([SubmissionFile::SUBMISSION_FILE_DEPENDENT])
                 ->getMany();
