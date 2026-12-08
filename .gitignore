@@ -1,3 +1,8 @@
 vendor/*
-lib/jatsConverter/vendor/*
 yakpro-po
+files/*
+.claude
+.idea
+test_metadata_standalone.php
+test_ojs_metadata.php
+marmdown

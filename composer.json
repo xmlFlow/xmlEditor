@@ -2,7 +2,7 @@
     "name": "withanage/xml-editor",
     "autoload": {
         "psr-4": {
-            "Withanage\\XmlEditor\\": "src/"
+            "APP\\plugins\\generic\\xmlEditor\\": ["", "classes/"]
         }
     },
     "authors": [
@@ -10,8 +10,5 @@
             "name": "withanage",
             "email": "dulip.withanage@gmail.com"
         }
-    ],
-    "require": {
-        "naneau/php-obfuscator": "^0.0.5"
-    }
+    ]
 }
