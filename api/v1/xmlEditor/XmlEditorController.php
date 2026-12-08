@@ -33,6 +33,7 @@ use APP\plugins\generic\xmlEditor\DAR;
 use PKP\context\LibraryFile;
 use PKP\log\event\PKPSubmissionEventLogEntry;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
+use APP\plugins\generic\xmlEditor\SectionList;
 use APP\plugins\generic\xmlEditor\SystemInventory;
 use APP\plugins\generic\xmlEditor\WorkflowState;
 
@@ -87,6 +88,7 @@ class XmlEditorController extends PKPBaseController
         Route::get('journals', $this->listJournals(...))->name('xmlEditor.journals');
         Route::get('journals/{journalId}', $this->getJournalById(...))->name('xmlEditor.journal');
         Route::get('journal-metadata', $this->getJournalMetadata(...))->name('xmlEditor.journalMetadata');
+        Route::get('sections', $this->listSections(...))->name('xmlEditor.sections');
         Route::get('sync-status', $this->getSyncStatus(...))->name('xmlEditor.syncStatus');
         Route::get('stored-metadata', $this->getStoredMetadata(...))->name('xmlEditor.storedMetadata');
         Route::get('document/{submissionFileId}', $this->getDocument(...))->name('xmlEditor.document');
@@ -243,6 +245,41 @@ class XmlEditorController extends PKPBaseController
         ];
 
         return response()->json($metadata);
+    }
+
+    /**
+     * GET sections — id, titles, abbreviations, inactive flag and order of
+     * every section of the request journal. The journal is the routed context
+     * only; the caller cannot name another one.
+     */
+    public function listSections(Request $illuminateRequest): JsonResponse
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return response()->json(['error' => 'Context not found'], 404);
+        }
+
+        $sections = Repo::section()
+            ->getCollector()
+            ->filterByContextIds([$context->getId()])
+            ->getMany();
+
+        $rows = [];
+        foreach ($sections as $section) {
+            // getData, not getIsInactive()/getSequence(): their bool/float return
+            // types throw on a row that holds NULL.
+            $rows[] = SectionList::row(
+                $section->getId(),
+                $section->getData('title'),
+                $section->getData('abbrev'),
+                $section->getData('isInactive'),
+                $section->getData('sequence')
+            );
+        }
+
+        return response()->json(['sections' => SectionList::ordered($rows)], 200);
     }
 
     private function generateSlug(?string $name, string $fallback): string
