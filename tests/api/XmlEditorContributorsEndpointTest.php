@@ -63,10 +63,13 @@ class XmlEditorContributorsEndpointTest extends TestCase
         );
     }
 
-    public function testAuthorsAreValidatedByCoreAndGetAnAuthorGroup(): void
+    public function testAuthorsAreValidatedByCoreAndGetTheAuthorContributorRole(): void
     {
+        // OJS main replaced an author's user group with a contributor type and roles.
         $body = $this->methodBody('updateContributors');
         $this->assertStringContainsString('Repo::author()->validate(', $body);
-        $this->assertMatchesRegularExpression('/getByRoleIds\(\[Role::ROLE_ID_AUTHOR\]/', $body);
+        $this->assertStringContainsString('ContributorRole::query()', $body);
+        $this->assertStringContainsString('->withIdentifier(ContributorRoleIdentifier::AUTHOR->getName())', $body);
+        $this->assertStringNotContainsString('getByRoleIds(', $body);
     }
 }

@@ -60,7 +60,3 @@ class SettingsForm extends Form
         return parent::fetch($request, $template, $display);
     }
 }
-
-if (!PKP_STRICT_MODE) {
-    class_alias('\APP\plugins\generic\xmlEditor\SettingsForm', '\SettingsForm');
-}

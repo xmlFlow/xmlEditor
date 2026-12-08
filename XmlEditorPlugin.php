@@ -210,7 +210,7 @@ class XmlEditorPlugin extends GenericPlugin
         switch ($request->getUserVar('verb')) {
             case 'settings':
                 $context = $request->getContext();
-                $contextId = $context ? $context->getId() : CONTEXT_SITE;
+                $contextId = $context ? $context->getId() : Application::SITE_CONTEXT_ID;
 
                 $form = new SettingsForm($this, $contextId);
 
@@ -227,8 +227,4 @@ class XmlEditorPlugin extends GenericPlugin
         }
         return parent::manage($args, $request);
     }
-}
-
-if (!PKP_STRICT_MODE) {
-    class_alias('\APP\plugins\generic\xmlEditor\XmlEditorPlugin', '\XmlEditorPlugin');
 }
