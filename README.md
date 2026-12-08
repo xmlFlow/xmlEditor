@@ -94,6 +94,31 @@ submission).
   not read. The three cases are not told apart.
 - A missing, malformed or too long `ids` answers `400 {error: "invalid_ids", errorMessage}`.
 
+## Sections (read-only)
+
+`GET {journal}/api/v1/xmlEditor/sections` lists the sections of the journal
+the request is routed to, ordered by their position (`seq`, then `id`). It
+needs an API token of a journal manager, section editor, assistant or author
+of that journal (the same roles as `journal-metadata`); there is no parameter,
+so another journal's sections can never be read.
+
+```json
+{
+  "sections": [
+    {
+      "id": 1,
+      "title": {"en_US": "Articles", "de_DE": "Artikel"},
+      "abbrev": {"en_US": "ART"},
+      "inactive": false,
+      "seq": 1
+    }
+  ]
+}
+```
+
+- `title`, `abbrev`: every locale that has a value; `{}` when none has.
+- `inactive`: the section is switched off for new submissions.
+
 ## License
 
 This work is licensed under the [Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
