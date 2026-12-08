@@ -26,6 +26,12 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'getJournalMetadata'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
                 ],
+                // Read-only list of the request journal's sections (pubReady).
+                [
+                    'pattern' => $this->getEndpointPattern() . '/sections',
+                    'handler' => [$this, 'listSections'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
+                ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/sync-status',
                     'handler' => [$this, 'getSyncStatus'],
@@ -266,6 +272,43 @@ class XmlEditorAPIHandler extends APIHandler
         ];
 
         return $response->withJson($metadata, 200);
+    }
+
+    /**
+     * GET sections — id, titles, abbreviations, inactive flag and order of
+     * every section of the request journal. The journal is the routed context
+     * only; the caller cannot name another one.
+     *
+     * @param \Slim\Http\Request $slimRequest
+     * @param \Slim\Http\Response $response
+     * @param array $args
+     * @return \Slim\Http\Response
+     */
+    public function listSections($slimRequest, $response, $args)
+    {
+        import('plugins.generic.xmlEditor.classes.SectionList');
+        $request = $this->getRequest();
+        $context = $request->getContext();
+
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $sectionDao = DAORegistry::getDAO('SectionDAO'); /* @var $sectionDao SectionDAO */
+        $result = $sectionDao->getByContextId($context->getId());
+
+        $rows = [];
+        while ($section = $result->next()) {
+            $rows[] = SectionList::row(
+                $section->getId(),
+                $section->getData('title'),
+                $section->getData('abbrev'),
+                $section->getIsInactive(),
+                $section->getSequence()
+            );
+        }
+
+        return $response->withJson(['sections' => SectionList::ordered($rows)], 200);
     }
 
     private function generateSlug(?string $name, string $fallback): string
