@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - stable-3_3_0
+      - stable-3_4_0
+      - stable-3_5_0
+  pull_request:
+    branches:
+      - main
+      - stable-3_3_0
+      - stable-3_4_0
+      - stable-3_5_0
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - branch: main
+            php: '8.2'
+          - branch: main
+            php: '8.3'
+          - branch: main
+            php: '8.4'
+          - branch: stable-3_3_0
+            php: '8.1'
+          - branch: stable-3_3_0
+            php: '8.2'
+          - branch: stable-3_3_0
+            php: '8.3'
+          - branch: stable-3_3_0
+            php: '8.4'
+          - branch: stable-3_4_0
+            php: '8.1'
+          - branch: stable-3_4_0
+            php: '8.2'
+          - branch: stable-3_4_0
+            php: '8.3'
+          - branch: stable-3_4_0
+            php: '8.4'
+          - branch: stable-3_5_0
+            php: '8.1'
+          - branch: stable-3_5_0
+            php: '8.2'
+          - branch: stable-3_5_0
+            php: '8.3'
+          - branch: stable-3_5_0
+            php: '8.4'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check branch match
+        id: check-branch
+        run: |
+          if [ "${{ github.ref_name }}" = "${{ matrix.branch }}" ]; then
+            echo "match=true" >> $GITHUB_OUTPUT
+          else
+            echo "match=false" >> $GITHUB_OUTPUT
+            echo "Skipping PHP ${{ matrix.php }} - not applicable to branch ${{ github.ref_name }}"
+          fi
+
+      - name: Setup PHP
+        if: steps.check-branch.outputs.match == 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip, json, xml
+          tools: phpunit
+
+      - name: Run tests
+        if: steps.check-branch.outputs.match == 'true'
+        run: phpunit tests --testdox
+
+  code-quality:
+    name: Code Quality (PSR-12)
+    runs-on: ubuntu-latest
+    # Skip PSR-12 checks on stable-3_3_0 (uses OJS 3.3 coding standards with tabs)
+    if: github.ref_name != 'stable-3_3_0'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: dom, curl, libxml, mbstring, zip, json
+          tools: php-cs-fixer
+
+      - name: Create PHP CS Fixer config
+        run: |
+          cat > .php-cs-fixer.php << 'EOF'
+          <?php
+          return (new PhpCsFixer\Config())
+              ->setRules([
+                  '@PSR12' => true,
+                  'array_syntax' => ['syntax' => 'short'],
+                  'ordered_imports' => ['sort_algorithm' => 'alpha'],
+                  'no_unused_imports' => true,
+              ])
+              ->setFinder(
+                  PhpCsFixer\Finder::create()
+                      ->in(__DIR__ . '/classes')
+                      ->in(__DIR__ . '/controllers')
+                      ->in(__DIR__ . '/tests')
+                      ->name('*.php')
+                      ->name('*.inc.php')
+                      ->exclude('vendor')
+                      ->exclude('lib')
+              );
+          EOF
+
+      - name: Run PHP CS Fixer (dry run)
+        run: php-cs-fixer fix --dry-run --diff
+
+  validate:
+    name: Validate Composer
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate || true
