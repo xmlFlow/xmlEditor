@@ -119,6 +119,53 @@ so another journal's sections can never be read.
 - `title`, `abbrev`: every locale that has a value; `{}` when none has.
 - `inactive`: the section is switched off for new submissions.
 
+## Submission files (file API level 4, release 1.4.0.0)
+
+Used by the pubReady Editorial Office. Every route needs an API token of a
+site administrator, journal manager, section editor or assistant of the
+journal in the URL. A section editor or assistant must also hold an editorial
+stage assignment on the submission; an author never reaches these routes.
+`system/info` reports `"fileApi": 4`.
+
+| Route | Does |
+|---|---|
+| `GET {journal}/api/v1/xmlEditor/files/{submissionId}?stages=1,2,3,4,5` | lists the submission's files of the given workflow stages (default all five) |
+| `GET {journal}/api/v1/xmlEditor/files/{submissionId}/{submissionFileId}/download` | the file's bytes as an attachment |
+| `POST {journal}/api/v1/xmlEditor/files/{submissionId}` | new file; body `{"fileStage", "genreId", "name", "data": base64}` |
+| `POST {journal}/api/v1/xmlEditor/files/{submissionId}/{submissionFileId}/revision` | new revision of a file; body `{"name", "data": base64}` |
+| `GET {journal}/api/v1/xmlEditor/genres` | enabled genres: `[{"id", "name", "category"}]` (category 1 document, 2 artwork, 3 supplementary) |
+
+Workflow stage → file stages: 1 submission (2); 2 internal review file and
+revision (19, 20); 3 review file, review attachment, review revision (4, 5,
+15); 4 final, copyedited (6, 9); 5 production ready, proof (11, 10).
+Dependent (17), query (18) and note (3) files are never listed or served.
+
+```json
+{
+  "fileApi": 4,
+  "files": [
+    {
+      "id": 42, "name": "manuscript.docx", "fileStage": 2, "stageId": 1,
+      "genreId": 1, "genreName": "Article Text", "reviewRoundId": null,
+      "chapterId": null, "mimetype": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "updatedAt": "2026-12-13T10:15:00+01:00", "revisions": 2, "uploaderRole": "author"
+    }
+  ]
+}
+```
+
+- `uploaderRole`: `author`, `editor`, `reviewer`, `other` or `null`. Names,
+  e-mails and user ids of uploaders are never returned; a review file
+  (stages 4, 5, 15, 19, 20) a reviewer uploaded says only `reviewer`.
+- Uploads and revisions go only to file stages 2, 6, 9, 10, 11: else
+  `400 {"error": "stage_not_allowed"}`. The stored MIME type is detected
+  from the decoded bytes; a client-sent type is ignored.
+  Other errors: `400 invalid_genre | invalid_name | invalid_data`, `413
+  file_too_large` (decoded file over 50 MiB), `404` for a submission outside
+  the journal or a file of another submission. Both POSTs answer the file's
+  row in the list shape.
+- A proof (10) uploaded here is not attached to a galley.
+
 ## License
 
 This work is licensed under the [Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
