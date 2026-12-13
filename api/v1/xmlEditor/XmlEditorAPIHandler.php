@@ -16,7 +16,9 @@ use PKP\file\PrivateFileManager;
 use PKP\submission\PKPSubmission;
 use PKP\submissionFile\SubmissionFile;
 use PKP\facades\Locale;
+use Illuminate\Support\Facades\DB;
 
+use APP\plugins\generic\xmlEditor\FileApi;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\LocaleFilterService;
 use APP\plugins\generic\xmlEditor\SectionList;
@@ -24,6 +26,7 @@ use APP\plugins\generic\xmlEditor\SystemInventory;
 use APP\plugins\generic\xmlEditor\WorkflowState;
 use PKP\config\Config;
 use PKP\core\Core;
+use PKP\core\PKPString;
 use PKP\plugins\PluginGalleryDAO;
 
 class XmlEditorAPIHandler extends APIHandler
@@ -85,6 +88,23 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'downloadWorkflowFile'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
                 ],
+                // File API level 4 (pubReady): editorial roles only; each submission is
+                // re-checked by editorialFileSubmission.
+                [
+                    'pattern' => $this->getEndpointPattern() . '/files/{submissionId}',
+                    'handler' => [$this, 'listFiles'],
+                    'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/files/{submissionId}/{submissionFileId}/download',
+                    'handler' => [$this, 'downloadFile'],
+                    'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/genres',
+                    'handler' => [$this, 'listGenres'],
+                    'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
+                ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/submissions',
                     'handler' => [$this, 'listSubmissions'],
@@ -126,6 +146,17 @@ class XmlEditorAPIHandler extends APIHandler
                 ],
             ],
             'POST' => [
+                // File API level 4 (pubReady): editorial roles only.
+                [
+                    'pattern' => $this->getEndpointPattern() . '/files/{submissionId}',
+                    'handler' => [$this, 'uploadFile'],
+                    'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/files/{submissionId}/{submissionFileId}/revision',
+                    'handler' => [$this, 'reviseFile'],
+                    'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
+                ],
                 [
                     'pattern' => $this->getEndpointPattern() . '/sync-metadata',
                     'handler' => [$this, 'syncMetadata'],
@@ -1772,6 +1803,331 @@ class XmlEditorAPIHandler extends APIHandler
             ->write($fileContent);
     }
 
+    // ---------------------------------------------------------------------
+    // File API level 4 (pubReady Editorial Office)
+    // ---------------------------------------------------------------------
+
+    /** GET genres — enabled genres of this journal. */
+    public function listGenres($slimRequest, $response, $args)
+    {
+        $context = $this->getRequest()->getContext();
+        if (!$context) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+        $genres = DAORegistry::getDAO('GenreDAO')->getEnabledByContextId((int) $context->getId());
+        $rows = [];
+        while ($genre = $genres->next()) {
+            $rows[] = FileApi::genreRow($genre->getId(), $genre->getLocalizedName(), $genre->getCategory());
+        }
+        return $response->withJson($rows, 200);
+    }
+
+    /** GET files/{submissionId}?stages=1,2,3,4,5 */
+    public function listFiles($slimRequest, $response, $args)
+    {
+        $submission = $this->editorialFileSubmission($args, $denied);
+        if (!$submission) {
+            return $response->withJson(['error' => $denied['error']], $denied['status']);
+        }
+
+        $queryParams = $slimRequest->getQueryParams();
+        $fileStages = FileApi::fileStagesFor(FileApi::parseStages(isset($queryParams['stages']) && is_string($queryParams['stages']) ? $queryParams['stages'] : null));
+        $files = [];
+        if ($fileStages) {
+            $files = Repo::submissionFile()
+                ->getCollector()
+                ->filterBySubmissionIds([$submission->getId()])
+                ->filterByFileStages($fileStages)
+                ->getMany()
+                ->values()
+                ->all();
+        }
+
+        return $response->withJson([
+            'fileApi' => FileApi::LEVEL,
+            'files' => $this->fileRows($submission, $files),
+        ], 200);
+    }
+
+    /** GET files/{submissionId}/{submissionFileId}/download */
+    public function downloadFile($slimRequest, $response, $args)
+    {
+        $submission = $this->editorialFileSubmission($args, $denied);
+        if (!$submission) {
+            return $response->withJson(['error' => $denied['error']], $denied['status']);
+        }
+
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Repo::submissionFile()->get($submissionFileId, $submission->getId());
+        if (!$submissionFile || FileApi::stageIdFor((int) $submissionFile->getData('fileStage')) === null) {
+            return $response->withJson(['error' => 'File not found'], 404);
+        }
+
+        $content = Services::get('file')->fs->read($submissionFile->getData('path'));
+        if ($content === false) {
+            return $response->withJson(['error' => 'File not readable'], 500);
+        }
+
+        $name = FileApi::cleanName((string) $submissionFile->getLocalizedData('name')) ?? ('file-' . $submissionFileId);
+        return $response
+            ->withHeader('Content-Type', $submissionFile->getData('mimetype') ?: 'application/octet-stream')
+            ->withHeader('Content-Disposition', FileApi::contentDisposition($name))
+            ->withHeader('Content-Length', (string) strlen($content))
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->write($content);
+    }
+
+    /**
+     * POST files/{submissionId}
+     * Body: { fileStage: int, genreId: int, name: string, data: base64 }
+     */
+    public function uploadFile($slimRequest, $response, $args)
+    {
+        $submission = $this->editorialFileSubmission($args, $denied);
+        if (!$submission) {
+            return $response->withJson(['error' => $denied['error']], $denied['status']);
+        }
+
+        $body = (array) $slimRequest->getParsedBody();
+        $fileStage = filter_var($body['fileStage'] ?? null, FILTER_VALIDATE_INT);
+        if ($fileStage === false || !FileApi::canUploadTo($fileStage)) {
+            return $response->withJson(['error' => 'stage_not_allowed'], 400);
+        }
+        $name = FileApi::cleanName($body['name'] ?? null);
+        if ($name === null) {
+            return $response->withJson(['error' => 'invalid_name'], 400);
+        }
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        $genreId = filter_var($body['genreId'] ?? null, FILTER_VALIDATE_INT);
+        $genre = $genreId === false ? null : DAORegistry::getDAO('GenreDAO')->getById($genreId, (int) $context->getId());
+        if (!$genre || !$genre->getEnabled()) {
+            return $response->withJson(['error' => 'invalid_genre'], 400);
+        }
+        $bytes = $this->decodeUpload($body['data'] ?? null, $error);
+        if ($bytes === null) {
+            return $response->withJson(['error' => $error['error']], $error['status']);
+        }
+
+        try {
+            $fileId = $this->storeFileBytes($bytes, $submission, FileApi::extension($name));
+            $submissionFileId = Repo::submissionFile()->add(Repo::submissionFile()->newDataObject([
+                'fileId' => $fileId,
+                'submissionId' => $submission->getId(),
+                'fileStage' => $fileStage,
+                'genreId' => (int) $genre->getId(),
+                'name' => array_fill_keys($context->getSupportedFormLocales(), $name),
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]));
+        } catch (\Throwable $e) {
+            error_log('XML Editor uploadFile error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return $response->withJson(['error' => 'upload_failed'], 500);
+        }
+
+        $rows = $this->fileRows($submission, [Repo::submissionFile()->get($submissionFileId)]);
+        return $response->withJson($rows[0], 201);
+    }
+
+    /**
+     * POST files/{submissionId}/{submissionFileId}/revision
+     * Body: { name: string, data: base64 }
+     */
+    public function reviseFile($slimRequest, $response, $args)
+    {
+        $submission = $this->editorialFileSubmission($args, $denied);
+        if (!$submission) {
+            return $response->withJson(['error' => $denied['error']], $denied['status']);
+        }
+
+        $submissionFileId = (int) $args['submissionFileId'];
+        $submissionFile = Repo::submissionFile()->get($submissionFileId, $submission->getId());
+        $fileStage = $submissionFile ? (int) $submissionFile->getData('fileStage') : 0;
+        if (!$submissionFile || FileApi::stageIdFor($fileStage) === null) {
+            return $response->withJson(['error' => 'File not found'], 404);
+        }
+        if (!FileApi::canReviseIn($fileStage)) {
+            return $response->withJson(['error' => 'stage_not_allowed'], 400);
+        }
+        $body = (array) $slimRequest->getParsedBody();
+        $name = FileApi::cleanName($body['name'] ?? null);
+        if ($name === null) {
+            return $response->withJson(['error' => 'invalid_name'], 400);
+        }
+        $bytes = $this->decodeUpload($body['data'] ?? null, $error);
+        if ($bytes === null) {
+            return $response->withJson(['error' => $error['error']], $error['status']);
+        }
+
+        try {
+            $fileId = $this->storeFileBytes($bytes, $submission, FileApi::extension($name));
+            $names = array_map(fn () => $name, array_filter((array) $submissionFile->getData('name')));
+            // As in saveDocument: a new fileId on the row is what makes OJS
+            // keep the previous file as a revision.
+            Repo::submissionFile()->edit($submissionFile, [
+                'fileId' => $fileId,
+                'name' => $names ?: [$submission->getData('locale') => $name],
+                'uploaderUserId' => $this->getRequest()->getUser()->getId(),
+            ]);
+        } catch (\Throwable $e) {
+            error_log('XML Editor reviseFile error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return $response->withJson(['error' => 'revision_failed'], 500);
+        }
+
+        $rows = $this->fileRows($submission, [Repo::submissionFile()->get($submissionFileId)]);
+        return $response->withJson($rows[0], 200);
+    }
+
+    /** Decoded bytes, or null with $error = ['error' => code, 'status' => 400|413]. */
+    private function decodeUpload($data, ?array &$error): ?string
+    {
+        $code = null;
+        $bytes = FileApi::decodeData($data, $code);
+        $error = $bytes === null ? ['error' => $code, 'status' => $code === 'file_too_large' ? 413 : 400] : null;
+        return $bytes;
+    }
+
+    /** Writes $bytes into the submission's file directory with the MIME type read from the bytes; returns the new file id. */
+    private function storeFileBytes(string $bytes, $submission, string $extension): int
+    {
+        $submissionDir = Repo::submissionFile()->getSubmissionDir((int) $submission->getData('contextId'), $submission->getId());
+        $tmpFile = tempnam(sys_get_temp_dir(), 'xmleditor_');
+        try {
+            file_put_contents($tmpFile, $bytes);
+            $fileId = (int) Services::get('file')->add($tmpFile, $submissionDir . '/' . uniqid() . '.' . $extension);
+            // The file service may judge by the stored name, which comes from the client.
+            DB::table('files')->where('file_id', '=', $fileId)->update(['mimetype' => FileApi::detectMimetype($bytes, $extension, PKPString::getAmbiguousExtensionsMap())]);
+            return $fileId;
+        } finally {
+            if (is_file($tmpFile)) {
+                unlink($tmpFile);
+            }
+        }
+    }
+
+    /**
+     * The route's submission when the caller may use the file routes on it:
+     * it must be in this journal and readable (canReadSubmission), and the
+     * caller a site admin, a journal manager, or holding an editorial stage
+     * assignment on it. Review files and reviewer attachments are served
+     * here, so an author who is also an assistant in the journal (and thus
+     * passes the route's role list) is refused. Else null and $denied.
+     */
+    private function editorialFileSubmission(array $args, ?array &$denied): ?\APP\submission\Submission
+    {
+        $denied = ['error' => 'Submission not found', 'status' => 404];
+        $submission = Repo::submission()->get((int) ($args['submissionId'] ?? 0));
+        $context = $this->getRequest()->getContext();
+        if (!$submission || !$context || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            return null;
+        }
+        $denied = ['error' => 'You are not allowed to access this submission', 'status' => 403];
+        if (!$this->canReadSubmission($submission)) {
+            return null;
+        }
+        $user = $this->getRequest()->getUser();
+        if ($user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::CONTEXT_SITE)
+            || $user->hasRole([Role::ROLE_ID_MANAGER], (int) $context->getId())) {
+            return $submission;
+        }
+        $stageRoles = $this->stageRolesByUser($submission->getId())[(int) $user->getId()] ?? [];
+        return FileApi::hasEditorialRole($stageRoles) ? $submission : null;
+    }
+
+    /** @return array<int, int[]> user id => role ids of their stage assignments on the submission */
+    private function stageRolesByUser(int $submissionId): array
+    {
+        $rows = DB::table('stage_assignments as sa')
+            ->join('user_groups as ug', 'ug.user_group_id', '=', 'sa.user_group_id')
+            ->where('sa.submission_id', '=', $submissionId)
+            ->select(['sa.user_id', 'ug.role_id'])
+            ->get();
+        $roles = [];
+        foreach ($rows as $row) {
+            $roles[(int) $row->user_id][] = (int) $row->role_id;
+        }
+        return $roles;
+    }
+
+    /**
+     * List rows for $files. Uploaders are resolved to a role only; no name,
+     * e-mail or user id leaves this method.
+     */
+    private function fileRows($submission, array $files): array
+    {
+        if (!$files) {
+            return [];
+        }
+        $contextId = (int) $submission->getData('contextId');
+        $fileIds = array_map(fn ($file) => (int) $file->getId(), $files);
+        $uploaderIds = array_values(array_unique(array_filter(array_map(fn ($file) => (int) $file->getData('uploaderUserId'), $files))));
+
+        $revisions = DB::table('submission_file_revisions')
+            ->whereIn('submission_file_id', $fileIds)
+            ->groupBy('submission_file_id')
+            ->select(['submission_file_id', DB::raw('COUNT(*) as revision_count')])
+            ->pluck('revision_count', 'submission_file_id')
+            ->all();
+
+        $reviewers = [];
+        $reviewRoundByAssignment = [];
+        foreach (DB::table('review_assignments')->where('submission_id', '=', $submission->getId())->select(['review_id', 'reviewer_id', 'review_round_id'])->get() as $row) {
+            $reviewers[(int) $row->reviewer_id] = true;
+            $reviewRoundByAssignment[(int) $row->review_id] = (int) $row->review_round_id;
+        }
+
+        $stageRoles = $this->stageRolesByUser($submission->getId());
+        $contextRoles = [];
+        if ($uploaderIds) {
+            $rows = DB::table('user_user_groups as uug')
+                ->join('user_groups as ug', 'ug.user_group_id', '=', 'uug.user_group_id')
+                ->whereIn('uug.user_id', $uploaderIds)
+                ->where(fn ($q) => $q->where('ug.context_id', '=', $contextId)->orWhere('ug.role_id', '=', Role::ROLE_ID_SITE_ADMIN))
+                ->select(['uug.user_id', 'ug.role_id'])
+                ->get();
+            foreach ($rows as $row) {
+                $contextRoles[(int) $row->user_id][] = (int) $row->role_id;
+            }
+        }
+
+        $genreDao = DAORegistry::getDAO('GenreDAO');
+        $genreNames = [];
+        $out = [];
+        foreach ($files as $file) {
+            $genreId = (int) $file->getData('genreId');
+            if ($genreId && !array_key_exists($genreId, $genreNames)) {
+                $genre = $genreDao->getById($genreId, $contextId);
+                $genreNames[$genreId] = $genre ? $genre->getLocalizedName() : null;
+            }
+            $assocType = (int) $file->getData('assocType');
+            $assocId = (int) $file->getData('assocId');
+            $reviewRoundId = match ($assocType) {
+                Application::ASSOC_TYPE_REVIEW_ROUND => $assocId,
+                Application::ASSOC_TYPE_REVIEW_ASSIGNMENT => $reviewRoundByAssignment[$assocId] ?? null,
+                default => null,
+            };
+            $uploaderId = (int) $file->getData('uploaderUserId') ?: null;
+            $out[] = FileApi::listItem(
+                $file->getId(),
+                $file->getLocalizedData('name'),
+                $file->getData('fileStage'),
+                $genreId ?: null,
+                $genreId ? $genreNames[$genreId] : null,
+                $reviewRoundId,
+                $file->getData('mimetype'),
+                $file->getData('updatedAt'),
+                $revisions[$file->getId()] ?? 1,
+                FileApi::uploaderRole(
+                    $uploaderId,
+                    (int) $file->getData('fileStage'),
+                    $stageRoles[$uploaderId] ?? [],
+                    isset($reviewers[$uploaderId]),
+                    $contextRoles[$uploaderId] ?? []
+                )
+            );
+        }
+        return $out;
+    }
+
     private function getWorkflowStageFromFileStage($fileStage)
     {
         $copyeditingStages = [SubmissionFile::SUBMISSION_FILE_COPYEDIT, SubmissionFile::SUBMISSION_FILE_FINAL];
@@ -2578,6 +2934,7 @@ class XmlEditorAPIHandler extends APIHandler
             'application' => Application::get()->getName(),
             'version' => $core ? $core->getVersionString() : null,
             'pluginApiVersion' => SystemInventory::API_VERSION,
+            'fileApi' => FileApi::LEVEL,
             'php' => PHP_VERSION,
             // allow_plugin_install exists only from OJS 3.6; older releases have no switch.
             'installMode' => 'n/a',
