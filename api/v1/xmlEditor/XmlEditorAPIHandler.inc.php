@@ -198,6 +198,12 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'addNote'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
                 ],
+                [
+                    // No ROLE_ID_AUTHOR: an author must not file their own agreement.
+                    'pattern' => $this->getEndpointPattern() . '/submissions/{submissionId}/contracts',
+                    'handler' => [$this, 'fileContract'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT],
+                ],
             ],
             'DELETE' => [
                 [
@@ -3432,6 +3438,230 @@ class XmlEditorAPIHandler extends APIHandler
     }
 
     /**
+     * POST submissions/{submissionId}/contracts
+     *
+     * Files a signed publishing agreement in the submission library (type
+     * "contract") and writes one activity-log entry. Only the signed PDF is
+     * stored here; the audit trail stays with the sender.
+     *
+     * The stored file name carries the submission id and the SHA-256 of the
+     * PDF, so a repeated POST of the same file answers 200 and changes nothing.
+     */
+    public function fileContract($slimRequest, $response, $args)
+    {
+        $submissionId = isset($args['submissionId']) ? (int) $args['submissionId'] : 0;
+        $submission = $submissionId > 0 ? Services::get('submission')->get($submissionId) : null;
+
+        if (!$submission) {
+            return $this->contractError($response, 404, 'not_found', 'The submission was not found.');
+        }
+
+        $request = $this->getRequest();
+
+        $accessError = $this->authorizeSubmissionAccess($request, $submission);
+        if ($accessError !== null) {
+            $status = (int) $accessError['status'];
+            if ($status === 404) {
+                return $this->contractError($response, 404, 'not_found', 'The submission was not found.');
+            }
+            if ($status === 401) {
+                return $this->contractError($response, 401, 'unauthorized', 'Authentication is required.');
+            }
+            return $this->contractError($response, 403, 'forbidden', 'You may not file a contract for this submission.');
+        }
+
+        import('plugins.generic.xmlEditor.classes.ContractFilingRequest');
+        $checked = ContractFilingRequest::validate($slimRequest->getParsedBody());
+        if (!$checked['ok']) {
+            return $this->contractError($response, $checked['status'], $checked['error'], $checked['errorMessage']);
+        }
+        $filing = $checked['value'];
+
+        $context = $request->getContext();
+        $contextId = (int) $context->getId();
+        $submissionId = (int) $submission->getId();
+
+        import('lib.pkp.classes.context.LibraryFile');
+        import('classes.file.LibraryFileManager');
+        $libraryFileDao = DAORegistry::getDAO('LibraryFileDAO'); /* @var $libraryFileDao LibraryFileDAO */
+
+        $filed = $this->findFiledContract($libraryFileDao, $submissionId, $contextId, $filing['sha256']);
+        if ($filed) {
+            return $response->withJson($this->contractAlreadyFiled($filed), 200);
+        }
+
+        $libraryFileManager = new LibraryFileManager($contextId);
+        $serverFileName = ContractFilingRequest::serverFileName($submissionId, $filing['sha256']);
+        $path = $libraryFileManager->getBasePath() . $serverFileName;
+
+        $lock = null;
+        $libraryFileId = null;
+        try {
+            if (!is_dir(dirname($path))) {
+                $libraryFileManager->mkdirtree(dirname($path));
+            }
+
+            // 'c' creates the file without truncating it. The exclusive lock
+            // makes a second request for the same PDF wait here, then find
+            // the row the first one wrote.
+            $lock = fopen($path, 'cb');
+            if ($lock === false || !flock($lock, LOCK_EX)) {
+                throw new \RuntimeException('contract file could not be opened');
+            }
+
+            $filed = $this->findFiledContract($libraryFileDao, $submissionId, $contextId, $filing['sha256']);
+            if ($filed) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+                return $response->withJson($this->contractAlreadyFiled($filed), 200);
+            }
+
+            $this->storeContractFile($lock, $filing['content']);
+            $libraryFileManager->setMode($path, FILE_MODE_MASK);
+
+            $libraryFile = $libraryFileDao->newDataObject();
+            $libraryFile->setContextId($contextId);
+            $libraryFile->setSubmissionId($submissionId);
+            $libraryFile->setServerFileName($serverFileName);
+            $libraryFile->setOriginalFileName($filing['fileName']);
+            $libraryFile->setFileType('application/pdf');
+            $libraryFile->setFileSize(strlen($filing['content']));
+            $libraryFile->setType(LIBRARY_FILE_TYPE_CONTRACT);
+            $libraryFile->setDateUploaded(Core::getCurrentDate());
+            $libraryFile->setDateModified(Core::getCurrentDate());
+            $libraryFile->setPublicAccess(false);
+            $libraryFile->setName($this->contractLibraryName($context->getPrimaryLocale()), $context->getPrimaryLocale());
+            // Persisted through the plugin's LibraryFileDAO additional-field hook.
+            $libraryFile->setData('xmlEditorContractSignedAt', $filing['signedAt']);
+
+            $libraryFileId = (int) $libraryFileDao->insertObject($libraryFile);
+
+            flock($lock, LOCK_UN);
+            fclose($lock);
+            $lock = null;
+        } catch (\Throwable $e) {
+            error_log('XML Editor fileContract error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine());
+            if (is_resource($lock)) {
+                // No library row points at the file, so it must not stay behind.
+                if ($libraryFileId === null) {
+                    @unlink($path);
+                }
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+            return $this->contractError($response, 500, 'internal_error', 'The contract could not be filed.');
+        }
+
+        // The file is filed at this point. A failed log entry is reported, not rolled back.
+        $logged = false;
+        try {
+            import('lib.pkp.classes.log.SubmissionLog');
+            import('classes.log.SubmissionEventLogEntry');
+            SubmissionLog::logEvent(
+                $request,
+                $submission,
+                SUBMISSION_LOG_TYPE_DEFAULT,
+                'plugins.generic.xmlEditor.log.contractFiled',
+                ['message' => $filing['logMessage']]
+            );
+            $logged = true;
+        } catch (\Throwable $e) {
+            error_log('XML Editor fileContract log error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine());
+        }
+
+        return $response->withJson([
+            'libraryFileId' => $libraryFileId,
+            'logged' => $logged,
+            'alreadyFiled' => false,
+        ], 201);
+    }
+
+    /**
+     * @param \LibraryFileDAO $libraryFileDao
+     * @param int $submissionId
+     * @param int $contextId
+     * @param string $sha256
+     * @return \LibraryFile|null the contract already filed for this submission with this hash
+     */
+    private function findFiledContract($libraryFileDao, $submissionId, $contextId, $sha256)
+    {
+        $files = $libraryFileDao->getBySubmissionId($submissionId, LIBRARY_FILE_TYPE_CONTRACT, $contextId);
+        while ($file = $files->next()) {
+            $marker = ContractFilingRequest::sha256FromServerFileName($file->getServerFileName(), $submissionId);
+            if ($marker !== null && hash_equals($marker, $sha256)) {
+                return $file;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param \LibraryFile $libraryFile
+     * @return array
+     */
+    private function contractAlreadyFiled($libraryFile)
+    {
+        return [
+            'libraryFileId' => (int) $libraryFile->getId(),
+            'logged' => false,
+            'alreadyFiled' => true,
+        ];
+    }
+
+    /**
+     * Write the PDF through the locked handle.
+     *
+     * @param resource $handle
+     * @param string $bytes
+     */
+    private function storeContractFile($handle, $bytes)
+    {
+        if (!ftruncate($handle, 0) || !rewind($handle)) {
+            throw new \RuntimeException('contract file could not be reset');
+        }
+        $length = strlen($bytes);
+        $written = 0;
+        while ($written < $length) {
+            $chunk = fwrite($handle, substr($bytes, $written, 1048576));
+            if ($chunk === false || $chunk === 0) {
+                throw new \RuntimeException('contract file could not be written');
+            }
+            $written += $chunk;
+        }
+        if (!fflush($handle)) {
+            throw new \RuntimeException('contract file could not be flushed');
+        }
+    }
+
+    /**
+     * @param string $locale
+     * @return string name shown in the submission library
+     */
+    private function contractLibraryName($locale)
+    {
+        $name = __('plugins.generic.xmlEditor.contract.libraryName', [], $locale);
+        // "##key##" means the plugin locale is not loaded for this language.
+        if (!is_string($name) || $name === '' || strncmp($name, '##', 2) === 0) {
+            return 'Publishing agreement (signed)';
+        }
+        return $name;
+    }
+
+    /**
+     * Error body of the contracts route: a stable code and a plain sentence.
+     * Never carries request content.
+     */
+    private function contractError($response, $status, $error, $errorMessage)
+    {
+        return $response->withJson([
+            'error' => $error,
+            'errorMessage' => $errorMessage,
+        ], (int) $status);
+    }
+
+    /**
      * Verify the requesting user may act on the given submission.
      *
      * Role assignment alone is not enough: the routes only establish that the
@@ -3582,6 +3812,7 @@ class XmlEditorAPIHandler extends APIHandler
             'version' => $core ? $core->getVersionString() : null,
             'pluginApiVersion' => SystemInventory::API_VERSION,
             'fileApi' => FileApi::LEVEL,
+            'capabilities' => SystemInventory::capabilities(),
             'php' => PHP_VERSION,
             // allow_plugin_install exists only from OJS 3.6; older releases have no switch.
             'installMode' => 'n/a',

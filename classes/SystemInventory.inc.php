@@ -9,8 +9,22 @@
 
 class SystemInventory
 {
-	/** Bumped whenever the `system/*` route contract changes. pubReady checks it. */
-	const API_VERSION = 2;
+	/**
+	 * Bumped whenever the plugin API contract changes. pubReady checks it.
+	 * 3: POST submissions/{submissionId}/contracts.
+	 */
+	const API_VERSION = 3;
+
+	/**
+	 * Optional write routes this plugin version offers, by name.
+	 * `contracts` = POST submissions/{submissionId}/contracts.
+	 *
+	 * @return string[]
+	 */
+	public static function capabilities()
+	{
+		return ['contracts'];
+	}
 
 	/**
 	 * Map GalleryPlugin::getCurrentStatus() to a text state. PKP defines
