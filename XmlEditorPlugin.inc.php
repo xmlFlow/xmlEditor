@@ -22,6 +22,9 @@ class XmlEditorPlugin extends GenericPlugin
 			if ($this->getEnabled()) {
 				HookRegistry::register('LoadHandler', [$this, 'callbackLoadHandler']);
 				HookRegistry::register('TemplateManager::fetch', [$this, 'templateFetchCallback']);
+				HookRegistry::register('Mail::send', [$this, 'addSigningNotice']);
+				HookRegistry::register('libraryfiledao::getAdditionalFieldNames', [$this, 'addLibraryFileFields']);
+				HookRegistry::register('Template::Workflow', [$this, 'showAgreementStatus']);
 
 				$this->ensureApiSymlink();
 
@@ -208,6 +211,93 @@ class XmlEditorPlugin extends GenericPlugin
 			__('plugins.generic.xmlEditor.links.convertWordToXml'),
 			null
 		));
+	}
+
+	/**
+	 * Mail::send: add one line to the submission acknowledgement e-mail when
+	 * the journal has switched the signing notice on. Never stops the mail.
+	 */
+	public function addSigningNotice(string $hookName, array $args): bool
+	{
+		$mail = $args[0] ?? null;
+		if (!($mail instanceof MailTemplate)) {
+			return false;
+		}
+
+		import('plugins.generic.xmlEditor.classes.SigningNotice');
+		if (!SigningNotice::appliesTo($mail->emailKey)) {
+			return false;
+		}
+
+		$context = $mail->context ?: Application::get()->getRequest()->getContext();
+		if (!$context || !$this->getSetting((int) $context->getId(), 'signingNoticeEnabled')) {
+			return false;
+		}
+
+		$mail->setBody(SigningNotice::appendTo(
+			(string) $mail->getBody(),
+			__('plugins.generic.xmlEditor.signing.authorNotice')
+		));
+		return false;
+	}
+
+	/**
+	 * libraryfiledao::getAdditionalFieldNames: persist the signing date of a
+	 * filed agreement in library_file_settings.
+	 */
+	public function addLibraryFileFields(string $hookName, array $args): bool
+	{
+		$fields =& $args[1];
+		if (is_array($fields) && !in_array('xmlEditorContractSignedAt', $fields, true)) {
+			$fields[] = 'xmlEditorContractSignedAt';
+		}
+		return false;
+	}
+
+	/**
+	 * Template::Workflow: a read-only line when a signed agreement filed
+	 * through the contracts API sits in the submission library.
+	 */
+	public function showAgreementStatus(string $hookName, array $args): bool
+	{
+		$output =& $args[2];
+		try {
+			$request = Application::get()->getRequest();
+			if ($request->getRequestedPage() !== 'workflow') {
+				return false;
+			}
+			$context = $request->getContext();
+			import('plugins.generic.xmlEditor.classes.AgreementStatus');
+			$submissionId = AgreementStatus::submissionIdFromArgs($request->getRequestedArgs());
+			if (!$context || $submissionId === null) {
+				return false;
+			}
+
+			import('lib.pkp.classes.context.LibraryFile');
+			import('plugins.generic.xmlEditor.classes.ContractFilingRequest');
+			$libraryFileDao = DAORegistry::getDAO('LibraryFileDAO'); /* @var $libraryFileDao LibraryFileDAO */
+			$files = $libraryFileDao->getBySubmissionId($submissionId, LIBRARY_FILE_TYPE_CONTRACT, (int) $context->getId());
+
+			$filed = null;
+			while ($file = $files->next()) {
+				if (ContractFilingRequest::sha256FromServerFileName($file->getServerFileName(), $submissionId) !== null) {
+					$filed = $file;
+				}
+			}
+			if (!$filed) {
+				return false;
+			}
+
+			$date = ContractFilingRequest::displayDate($filed->getData('xmlEditorContractSignedAt'));
+			$output .= AgreementStatus::html(
+				$date,
+				__('plugins.generic.xmlEditor.agreement.signedOn'),
+				__('plugins.generic.xmlEditor.agreement.signed')
+			);
+		} catch (\Throwable $e) {
+			error_log('XML Editor agreement status error: ' . $e->getMessage());
+		}
+		return false;
 	}
 
 	public function getActions($request, $actionArgs): array

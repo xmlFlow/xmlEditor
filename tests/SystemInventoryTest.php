@@ -6,9 +6,14 @@ require_once dirname(__FILE__) . '/../classes/SystemInventory.inc.php';
 
 class SystemInventoryTest extends TestCase
 {
-    public function testApiVersionIsTwo(): void
+    public function testApiVersionIsThree(): void
     {
-        $this->assertSame(2, SystemInventory::API_VERSION);
+        $this->assertSame(3, SystemInventory::API_VERSION);
+    }
+
+    public function testCapabilitiesListTheContractsRoute(): void
+    {
+        $this->assertSame(['contracts'], SystemInventory::capabilities());
     }
 
     public function testMapGalleryStatusDistinguishesAvailableFromIncompatible(): void
