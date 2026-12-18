@@ -3,16 +3,13 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
-use APP\template\TemplateManager;
-use PKP\plugins\GenericPlugin;
-use PKP\plugins\Hook;
+use PKP\context\LibraryFile;
+use PKP\core\JSONMessage;
+use PKP\db\DAORegistry;
 use PKP\linkAction\LinkAction;
 use PKP\linkAction\request\AjaxModal;
-use PKP\core\JSONMessage;
-use PKP\core\PKPRequest;
-use APP\facades\Repo;
-use PKP\context\LibraryFile;
-use PKP\db\DAORegistry;
+use PKP\plugins\GenericPlugin;
+use PKP\plugins\Hook;
 
 class XmlEditorPlugin extends GenericPlugin
 {
@@ -151,7 +148,7 @@ class XmlEditorPlugin extends GenericPlugin
         switch ("$page/$op") {
             case 'xmlEditor/diagnostic':
             case 'xmlEditor/createGalley':
-            // Issue galley endpoints
+                // Issue galley endpoints
             case 'xmlEditor/createIssueGalley':
             case 'xmlEditor/getIssueGalley':
             case 'xmlEditor/deleteIssueGalley':
