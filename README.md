@@ -15,13 +15,8 @@ A generic plugin for Open Journal Systems (OJS) that enables editing of XML file
 
 ## Installation
 
-1. Download and extract to `plugins/generic/xmlEditor/`
-2. Install dependencies:
-   ```bash
-   cd plugins/generic/xmlEditor
-   composer install
-   ```
-3. Enable the plugin via Settings > Website > Plugins
+1. Download the release tarball and upload it under Settings > Website > Plugins > Upload a New Plugin, or extract it to `plugins/generic/xmlEditor/`
+2. Enable the plugin via Settings > Website > Plugins
 
 ## Configuration
 
