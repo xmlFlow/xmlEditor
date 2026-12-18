@@ -1,4 +1,5 @@
 <?php
+
 /**
  * SystemInventory.php — pure helpers behind the read-only `system/*` API routes.
  * No OJS bootstrap needed; unit-tested with plain PHPUnit. Everything that

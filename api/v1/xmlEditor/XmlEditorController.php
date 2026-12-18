@@ -5,39 +5,37 @@ namespace APP\plugins\generic\xmlEditor\api\v1\xmlEditor;
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\file\IssueFileManager;
+use APP\file\LibraryFileManager;
 use APP\issue\Issue;
 use APP\issue\IssueFile;
-use APP\publication\Publication;
-use APP\submission\Submission;
-use PKP\core\PKPBaseController;
-use PKP\core\PKPString;
-use PKP\security\Role;
-use PKP\stageAssignment\StageAssignment;
-use PKP\plugins\PluginRegistry;
-use PKP\db\DAORegistry;
-use PKP\file\FileManager;
-use PKP\submissionFile\SubmissionFile;
-use Illuminate\Http\Request;
-use Illuminate\Http\Response;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
-use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
-use PKP\config\Config;
-use PKP\core\Core;
-use PKP\plugins\PluginGalleryDAO;
-use PKP\site\VersionDAO;
-
-use APP\file\LibraryFileManager;
 use APP\plugins\generic\xmlEditor\ContractFilingRequest;
 use APP\plugins\generic\xmlEditor\DAR;
 use APP\plugins\generic\xmlEditor\FileApi;
-use PKP\context\LibraryFile;
-use PKP\log\event\PKPSubmissionEventLogEntry;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\SectionList;
 use APP\plugins\generic\xmlEditor\SystemInventory;
 use APP\plugins\generic\xmlEditor\WorkflowState;
+use APP\publication\Publication;
+use APP\submission\Submission;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use PKP\config\Config;
+use PKP\context\LibraryFile;
+use PKP\core\Core;
+use PKP\core\PKPBaseController;
+use PKP\core\PKPString;
+use PKP\db\DAORegistry;
+use PKP\file\FileManager;
+use PKP\log\event\PKPSubmissionEventLogEntry;
+use PKP\plugins\PluginGalleryDAO;
+use PKP\plugins\PluginRegistry;
+use PKP\security\Role;
+use PKP\site\VersionDAO;
+use PKP\stageAssignment\StageAssignment;
+use PKP\submissionFile\SubmissionFile;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class XmlEditorController extends PKPBaseController
 {
@@ -1294,21 +1292,48 @@ class XmlEditorController extends PKPBaseController
             try {
                 if ($format === 'xml') {
                     $result = $this->createProductionGalley(
-                        $request, $submission, $publication, $body['jatsXml'], 'text/xml', 'xml',
-                        $fileStage, $label, $locale, ++$seq, $images
+                        $request,
+                        $submission,
+                        $publication,
+                        $body['jatsXml'],
+                        'text/xml',
+                        'xml',
+                        $fileStage,
+                        $label,
+                        $locale,
+                        ++$seq,
+                        $images
                     );
                 } elseif ($format === 'html') {
                     $result = $this->createProductionGalley(
-                        $request, $submission, $publication, $body['htmlContent'] ?? $body['jatsXml'], 'text/html', 'html',
-                        $fileStage, $label, $locale, ++$seq, $images
+                        $request,
+                        $submission,
+                        $publication,
+                        $body['htmlContent'] ?? $body['jatsXml'],
+                        'text/html',
+                        'html',
+                        $fileStage,
+                        $label,
+                        $locale,
+                        ++$seq,
+                        $images
                     );
                 } elseif ($format === 'pdf') {
                     $pdf = base64_decode(preg_replace('#^data:[^;]+;base64,#i', '', (string) ($body['pdfContent'] ?? '')), true);
                     $result = ($pdf === false || !str_starts_with($pdf, '%PDF-'))
                         ? ['success' => false, 'error' => 'PDF content missing or not a PDF']
                         : $this->createProductionGalley(
-                            $request, $submission, $publication, $pdf, 'application/pdf', 'pdf',
-                            $fileStage, $label, $locale, ++$seq, []
+                            $request,
+                            $submission,
+                            $publication,
+                            $pdf,
+                            'application/pdf',
+                            'pdf',
+                            $fileStage,
+                            $label,
+                            $locale,
+                            ++$seq,
+                            []
                         );
                 } else {
                     $result = ['success' => false, 'error' => 'Unsupported format'];
@@ -1353,7 +1378,12 @@ class XmlEditorController extends PKPBaseController
 
         try {
             $result = $this->createProductionGalley(
-                $this->getRequest(), $submission, $publication, $body['htmlContent'], 'text/html', 'html',
+                $this->getRequest(),
+                $submission,
+                $publication,
+                $body['htmlContent'],
+                'text/html',
+                'html',
                 SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
                 $body['label'] ?? 'HTML',
                 $body['locale'] ?? $submission->getData('locale'),
@@ -1397,7 +1427,9 @@ class XmlEditorController extends PKPBaseController
         $request = $this->getRequest();
         try {
             $attached = $this->attachDependentImages(
-                $request, $submission, $parentFileId,
+                $request,
+                $submission,
+                $parentFileId,
                 [['filename' => $body['filename'], 'data' => $body['data']]],
                 ($request->getContext()->getSupportedFormLocales() ?? [])
             );
