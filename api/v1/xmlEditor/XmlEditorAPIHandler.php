@@ -19,6 +19,11 @@ use PKP\facades\Locale;
 use Illuminate\Support\Facades\DB;
 
 use APP\plugins\generic\xmlEditor\FileApi;
+use PKP\context\LibraryFile;
+use PKP\plugins\Hook;
+use APP\file\LibraryFileManager;
+
+use APP\plugins\generic\xmlEditor\ContractFilingRequest;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\LocaleFilterService;
 use APP\plugins\generic\xmlEditor\SectionList;
@@ -32,6 +37,9 @@ use PKP\plugins\PluginGalleryDAO;
 class XmlEditorAPIHandler extends APIHandler
 {
     protected $_handlerPath = 'xmlEditor';
+
+    /** Activity-log event type of a filed publishing agreement (plugin-owned, outside the core ranges). */
+    private const EVENT_TYPE_CONTRACT_FILED = 0x10000F01;
 
     public function __construct()
     {
@@ -215,6 +223,11 @@ class XmlEditorAPIHandler extends APIHandler
                 [
                     'pattern' => $this->getEndpointPattern() . '/publication-metadata/{submissionId}/{publicationId}',
                     'handler' => [$this, 'updatePublicationMetadata'],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/submissions/{submissionId}/contracts',
+                    'handler' => [$this, 'fileContract'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
             ],
@@ -2914,6 +2927,143 @@ class XmlEditorAPIHandler extends APIHandler
     private static function intOrNull(mixed $value): ?int
     {
         return $value === null || $value === '' ? null : (int) $value;
+    }
+
+    // ---------------------------------------------------------------------
+    // Signed publishing agreement (pubReady signing)
+    // ---------------------------------------------------------------------
+
+    /**
+     * POST submissions/{submissionId}/contracts
+     *
+     * Files a signed publishing agreement (PDF) in the submission library as
+     * type "contract" and writes one activity-log entry. The audit trail stays
+     * in pubReady; OJS keeps the signed PDF only.
+     *
+     * Idempotent per submission and sha256: a repeat answers 200 with the
+     * existing file and writes nothing.
+     */
+    public function fileContract($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        if (!$context) {
+            return $this->contractError($response, 404, 'context_not_found', 'Journal not found.');
+        }
+
+        $submissionId = (int) ($args['submissionId'] ?? 0);
+        $submission = $submissionId > 0 ? Repo::submission()->get($submissionId) : null;
+        // A submission of another journal is reported as missing, never as forbidden.
+        if (!$submission || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            return $this->contractError($response, 404, 'submission_not_found', 'Submission not found.');
+        }
+
+        $result = ContractFilingRequest::validate($slimRequest->getParsedBody());
+        if (!$result['ok']) {
+            return $this->contractError($response, $result['status'], $result['error'], $result['errorMessage']);
+        }
+        $filing = $result['value'];
+        $contextId = (int) $context->getId();
+
+        $libraryFileDao = DAORegistry::getDAO('LibraryFileDAO'); /** @var \PKP\context\LibraryFileDAO $libraryFileDao */
+        // Filtered here: with both a type and a context id, core 3.4 binds the
+        // two parameters in the wrong order (LibraryFileDAO::getBySubmissionId).
+        $existing = $libraryFileDao->getBySubmissionId($submissionId);
+        while ($candidate = $existing->next()) {
+            if (
+                (int) $candidate->getContextId() !== $contextId
+                || (int) $candidate->getType() !== LibraryFile::LIBRARY_FILE_TYPE_CONTRACT
+            ) {
+                continue;
+            }
+            if (hash_equals((string) $candidate->getData(ContractFilingRequest::SETTING_SHA256), $filing['sha256'])) {
+                return $response->withJson([
+                    'libraryFileId' => (int) $candidate->getId(),
+                    'logged' => false,
+                    'alreadyFiled' => true,
+                ], 200);
+            }
+        }
+
+        $fileManager = new LibraryFileManager($contextId);
+        $path = $fileManager->getBasePath() . ContractFilingRequest::serverFileName($submissionId, $filing['sha256']);
+        $written = false;
+        try {
+            if (!$fileManager->writeFile($path, $filing['content'])) {
+                throw new \RuntimeException('could not write the library file');
+            }
+            $written = true;
+
+            $primaryLocale = (string) $context->getPrimaryLocale();
+            $name = __('plugins.generic.xmlEditor.contract.libraryName', [], $primaryLocale);
+            if (!is_string($name) || $name === '' || strncmp($name, '##', 2) === 0) {
+                // No translation for the journal's primary locale.
+                $name = 'Publishing agreement (signed)';
+            }
+
+            $libraryFile = $libraryFileDao->newDataObject();
+            $libraryFile->setContextId($contextId);
+            $libraryFile->setSubmissionId($submissionId);
+            $libraryFile->setServerFileName(basename($path));
+            $libraryFile->setOriginalFileName($filing['fileName']);
+            $libraryFile->setFileType('application/pdf');
+            $libraryFile->setFileSize(strlen($filing['content']));
+            $libraryFile->setType(LibraryFile::LIBRARY_FILE_TYPE_CONTRACT);
+            $libraryFile->setName($name, $primaryLocale);
+            $libraryFile->setDateUploaded(Core::getCurrentDate());
+            $libraryFile->setDateModified(Core::getCurrentDate());
+            $libraryFile->setPublicAccess(false);
+            $libraryFile->setData(ContractFilingRequest::SETTING_SHA256, $filing['sha256']);
+            $libraryFile->setData(ContractFilingRequest::SETTING_SIGNED_DATE, $filing['signedDate']);
+
+            // The DAO stores only the setting names it is told about.
+            Hook::add('libraryfiledao::getAdditionalFieldNames', function ($hookName, $hookArgs) {
+                $fields = &$hookArgs[1];
+                $fields[] = ContractFilingRequest::SETTING_SHA256;
+                $fields[] = ContractFilingRequest::SETTING_SIGNED_DATE;
+                return Hook::CONTINUE;
+            });
+            $libraryFileDao->insertObject($libraryFile);
+            $libraryFileId = (int) $libraryFile->getId();
+        } catch (\Throwable $e) {
+            error_log('xmlEditor fileContract (submission ' . $submissionId . '): ' . $e->getMessage());
+            if ($written && file_exists($path)) {
+                @unlink($path);
+            }
+            return $this->contractError($response, 500, 'filing_failed', 'The signed agreement could not be filed.');
+        }
+
+        // The entry is attributed to the API user, so the signer is named in the message.
+        $logged = false;
+        try {
+            $user = $request->getUser();
+            Repo::eventLog()->add(Repo::eventLog()->newDataObject([
+                'assocType' => Application::ASSOC_TYPE_SUBMISSION,
+                'assocId' => $submissionId,
+                'eventType' => self::EVENT_TYPE_CONTRACT_FILED,
+                'userId' => $user ? (int) $user->getId() : null,
+                'message' => $filing['logMessage'],
+                'isTranslated' => true,
+                'dateLogged' => Core::getCurrentDate(),
+            ]));
+            $logged = true;
+        } catch (\Throwable $e) {
+            error_log('xmlEditor fileContract log (submission ' . $submissionId . '): ' . $e->getMessage());
+        }
+
+        return $response->withJson([
+            'libraryFileId' => $libraryFileId,
+            'logged' => $logged,
+            'alreadyFiled' => false,
+        ], 201);
+    }
+
+    private function contractError($response, int $status, string $error, string $errorMessage)
+    {
+        return $response->withStatus($status)->withJson([
+            'error' => $error,
+            'errorMessage' => $errorMessage,
+        ]);
     }
 
     // ---------------------------------------------------------------------
