@@ -83,7 +83,6 @@ class XmlEditorAPIHandlerTest extends TestCase
             'getMedia',
             'uploadMedia',
             'deleteMedia',
-            'convertDocxToJats',
             'convertJatsToJats',
             'createGalley',
         ];
@@ -163,7 +162,6 @@ class XmlEditorAPIHandlerTest extends TestCase
         $expectedPatterns = [
             '/document/{submissionFileId}',
             '/media/{submissionFileId}/{fileId}',
-            '/convert/docx/{submissionFileId}',
             '/convert/jats/{submissionFileId}',
             '/galley/{submissionId}',
         ];
@@ -186,7 +184,6 @@ class XmlEditorAPIHandlerTest extends TestCase
         $helperMethods = [
             'getImageGenreId',
             'getXmlGenreId',
-            'attachImagesFromDocx',
             'copyDependentFiles',
         ];
 

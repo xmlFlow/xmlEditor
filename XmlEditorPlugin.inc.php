@@ -21,7 +21,6 @@ class XmlEditorPlugin extends GenericPlugin
 		if (parent::register($category, $path, $mainContextId)) {
 			if ($this->getEnabled()) {
 				HookRegistry::register('LoadHandler', [$this, 'callbackLoadHandler']);
-				HookRegistry::register('TemplateManager::fetch', [$this, 'templateFetchCallback']);
 				HookRegistry::register('Mail::send', [$this, 'addSigningNotice']);
 				HookRegistry::register('libraryfiledao::getAdditionalFieldNames', [$this, 'addLibraryFileFields']);
 				HookRegistry::register('Template::Workflow', [$this, 'showAgreementStatus']);
@@ -143,7 +142,6 @@ class XmlEditorPlugin extends GenericPlugin
 		error_log("XmlEditor Plugin LoadHandler: page=$page, op=$op");
 
 		switch ("$page/$op") {
-			case 'xmlEditor/convertWordToXml':
 			case 'xmlEditor/diagnostic':
 			case 'xmlEditor/createGalley':
 			// Issue galley endpoints
@@ -159,58 +157,6 @@ class XmlEditorPlugin extends GenericPlugin
 		}
 
 		return false;
-	}
-
-	public function templateFetchCallback(string $hookName, array $params): void
-	{
-		$request = $this->getRequest();
-		$router = $request->getRouter();
-		$dispatcher = $router->getDispatcher();
-
-		$templateMgr = $params[0];
-		$resourceName = $params[1];
-
-		if ($resourceName == 'controllers/grid/gridRow.tpl') {
-			$row = $templateMgr->getTemplateVars('row');
-			$data = $row->getData();
-
-			if (is_array($data) && isset($data['submissionFile'])) {
-				$submissionFile = $data['submissionFile'];
-				$fileExtension = strtolower($submissionFile->getData('mimetype'));
-
-				$stageId = (int) $request->getUserVar('stageId');
-
-				if ($fileExtension == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-					import('lib.pkp.classes.linkAction.request.PostAndRedirectAction');
-					$this->addConvertWordToXmlAction($row, $dispatcher, $request, $submissionFile, $stageId);
-				}
-			}
-		}
-	}
-
-	private function addConvertWordToXmlAction(
-		$row,
-		Dispatcher $dispatcher,
-		PKPRequest $request,
-		$submissionFile,
-		int $stageId
-	): void {
-		$submissionId = $submissionFile->getData('submissionId');
-
-		$conversionUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'convertWordToXml', null, [
-			'submissionId' => $submissionId,
-			'submissionFileId' => $submissionFile->getData('id'),
-			'stageId' => $stageId
-		]);
-
-		$redirectUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'workflow', 'access', $submissionId);
-
-		$row->addAction(new LinkAction(
-			'xmleditor_convert',
-			new PostAndRedirectAction($conversionUrl, $redirectUrl),
-			__('plugins.generic.xmlEditor.links.convertWordToXml'),
-			null
-		));
 	}
 
 	/**
