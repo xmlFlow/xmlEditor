@@ -144,11 +144,6 @@ class XmlEditorAPIHandler extends APIHandler
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
                 ],
                 [
-                    'pattern' => $this->getEndpointPattern() . '/convert/docx/{submissionFileId}',
-                    'handler' => [$this, 'convertDocxToJats'],
-                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
-                ],
-                [
                     'pattern' => $this->getEndpointPattern() . '/convert/jats/{submissionFileId}',
                     'handler' => [$this, 'convertJatsToJats'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_AUTHOR],
@@ -1004,97 +999,6 @@ class XmlEditorAPIHandler extends APIHandler
         }
 
         return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
-    }
-
-    public function convertDocxToJats($slimRequest, $response, $args)
-    {
-        $submissionFileId = (int) $args['submissionFileId'];
-        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
-
-        if (!$submissionFile) {
-            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
-        }
-
-        $mimeType = $submissionFile->getData('mimetype');
-        if ($mimeType !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
-        }
-
-        $request = $this->getRequest();
-        $context = $request->getContext();
-        $submission = Services::get('submission')->get($submissionFile->getData('submissionId'));
-
-        if (!$submission) {
-            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
-        }
-
-        try {
-            require_once dirname(__FILE__) . '/../../../lib/docxToJats/vendor/autoload.php';
-
-            import('lib.pkp.classes.file.PrivateFileManager');
-            $fileManager = new PrivateFileManager();
-            $filePath = $fileManager->getBasePath() . '/' . $submissionFile->getData('path');
-
-            $docxArchive = new \docx2jats\DOCXArchive($filePath);
-            $jatsDocument = new \docx2jats\jats\Document($docxArchive);
-            $jatsXML = $jatsDocument->saveXML();
-
-            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
-            file_put_contents($tmpfname, $jatsXML);
-
-            $submissionDir = Services::get('submissionFile')->getSubmissionDir(
-                $context->getData('id'),
-                $submission->getData('id')
-            );
-            $newFileId = Services::get('file')->add(
-                $tmpfname,
-                $submissionDir . '/' . uniqid() . '.xml'
-            );
-
-            $newName = [];
-            $existingNames = $submissionFile->getData('name');
-            $formLocales = AppLocale::getSupportedFormLocales();
-
-            if (!empty($existingNames)) {
-                foreach ($existingNames as $localeKey => $name) {
-                    $newName[$localeKey] = pathinfo($name, PATHINFO_FILENAME) . '.xml';
-                }
-            } else {
-                $defaultName = 'manuscript_' . date('YmdHis') . '.xml';
-                $newName = array_fill_keys(array_keys($formLocales), $defaultName);
-            }
-
-            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
-            $newSubmissionFile = $submissionFileDao->newDataObject();
-            $newSubmissionFile->setAllData([
-                'fileId' => $newFileId,
-                'assocType' => $submissionFile->getData('assocType'),
-                'assocId' => $submissionFile->getData('assocId'),
-                'fileStage' => $submissionFile->getData('fileStage'),
-                'mimetype' => 'application/xml',
-                'locale' => $submissionFile->getData('locale'),
-                'genreId' => $submissionFile->getData('genreId'),
-                'name' => $newName,
-                'submissionId' => $submission->getData('id'),
-            ]);
-
-            $newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
-            unlink($tmpfname);
-
-            $mediaData = $docxArchive->getMediaFilesContent();
-            if (!empty($mediaData)) {
-                $this->attachImagesFromDocx($request, $submission, $newSubmissionFile, $mediaData);
-            }
-
-            return $response->withJson([
-                'success' => true,
-                'submissionFileId' => $newSubmissionFile->getId(),
-                'fileId' => $newFileId,
-            ], 201);
-        } catch (Exception $e) {
-            error_log('XML Editor DOCX conversion error: ' . $e->getMessage());
-            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
-        }
     }
 
     public function convertJatsToJats($slimRequest, $response, $args)
@@ -2144,60 +2048,6 @@ class XmlEditorAPIHandler extends APIHandler
         $genres = $genreDao->getByDependenceAndContextId(false, $journal->getId());
         $genre = $genres->next();
         return $genre ? $genre->getId() : null;
-    }
-
-    private function attachImagesFromDocx($request, $submission, $submissionFile, $mediaData)
-    {
-        $context = $request->getContext();
-        $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
-        $formLocales = AppLocale::getSupportedFormLocales();
-        $submissionDir = Services::get('submissionFile')->getSubmissionDir(
-            $context->getData('id'),
-            $submission->getData('id')
-        );
-
-        import('lib.pkp.classes.file.FileManager');
-        $fileManager = new FileManager();
-
-        foreach ($mediaData as $originalName => $singleData) {
-            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
-            file_put_contents($tmpfname, $singleData);
-            $mimeType = mime_content_type($tmpfname);
-
-            if (!in_array($mimeType, ['image/png', 'image/jpeg', 'image/gif'])) {
-                unlink($tmpfname);
-                continue;
-            }
-
-            $extension = $fileManager->parseFileExtension($originalName);
-            $genreId = $this->getImageGenreId($request, $extension);
-
-            if (!$genreId) {
-                unlink($tmpfname);
-                continue;
-            }
-
-            $newFileId = Services::get('file')->add(
-                $tmpfname,
-                $submissionDir . '/' . uniqid() . '.' . $extension
-            );
-
-            $imageName = basename($originalName);
-            $newDependentFile = $submissionFileDao->newDataObject();
-            $newDependentFile->setAllData([
-                'fileId' => $newFileId,
-                'assocId' => $submissionFile->getId(),
-                'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
-                'fileStage' => SUBMISSION_FILE_DEPENDENT,
-                'submissionId' => $submission->getId(),
-                'genreId' => $genreId,
-                'name' => array_fill_keys(array_keys($formLocales), $imageName),
-                'mimetype' => $mimeType,
-            ]);
-
-            Services::get('submissionFile')->add($newDependentFile, $request);
-            unlink($tmpfname);
-        }
     }
 
     private function copyDependentFiles($request, $submission, $sourceFile, $targetFile, $context)
