@@ -3,21 +3,21 @@
 namespace APP\plugins\generic\xmlEditor\controllers;
 
 use APP\facades\Repo;
+use APP\file\IssueFileManager;
 use APP\handler\Handler;
+use APP\issue\IssueFile;
+use APP\issue\IssueGalley;
 use APP\notification\NotificationManager;
-use PKP\core\JSONMessage;
+use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
 use PKP\config\Config;
 use PKP\core\Core;
+use PKP\core\JSONMessage;
 use PKP\db\DAORegistry;
 use PKP\file\FileManager;
-use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
 use PKP\security\authorization\ContextAccessPolicy;
 use PKP\security\authorization\WorkflowStageAccessPolicy;
 use PKP\security\Validation;
 use PKP\submissionFile\SubmissionFile;
-use APP\file\IssueFileManager;
-use APP\issue\IssueFile;
-use APP\issue\IssueGalley;
 
 class XmlEditorHandler extends Handler
 {

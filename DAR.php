@@ -1,4 +1,5 @@
 <?php
+
 /**
  * DAR.php — builds the Document Archive JSON served by `GET document/{id}`.
  * No OJS bootstrap needed; unit-tested with plain PHPUnit. Reading the file
