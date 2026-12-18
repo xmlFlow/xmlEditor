@@ -88,3 +88,24 @@ msgstr "Publisher"
 
 msgid "plugins.generic.xmlEditor.metadata.contactEmail"
 msgstr "Contact Email"
+
+msgid "plugins.generic.xmlEditor.settings.signing"
+msgstr "Publishing agreement"
+
+msgid "plugins.generic.xmlEditor.settings.signingNoticeEnabled"
+msgstr "Tell authors in the submission acknowledgement e-mail that the publishing agreement will be sent for electronic signature."
+
+msgid "plugins.generic.xmlEditor.signing.authorNotice"
+msgstr "The publisher will send you the publishing agreement for electronic signature by e-mail."
+
+msgid "plugins.generic.xmlEditor.contract.libraryName"
+msgstr "Publishing agreement (signed)"
+
+msgid "plugins.generic.xmlEditor.log.contractFiled"
+msgstr "{$message}"
+
+msgid "plugins.generic.xmlEditor.agreement.signedOn"
+msgstr "Publishing agreement: signed on {$date}, filed in the submission library."
+
+msgid "plugins.generic.xmlEditor.agreement.signed"
+msgstr "Publishing agreement: signed, filed in the submission library."

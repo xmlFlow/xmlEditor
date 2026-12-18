@@ -25,6 +25,8 @@ class SettingsForm extends Form
             'reorderReferences' => (bool) $this->plugin->getSetting($this->contextId, 'reorderReferences'),
             'splitReferences' => (bool) $this->plugin->getSetting($this->contextId, 'splitReferences'),
             'processBrackets' => (bool) $this->plugin->getSetting($this->contextId, 'processBrackets'),
+            // Off unless a manager switches it on.
+            'signingNoticeEnabled' => (bool) $this->plugin->getSetting($this->contextId, 'signingNoticeEnabled'),
         ];
     }
 
@@ -34,6 +36,7 @@ class SettingsForm extends Form
             'reorderReferences',
             'splitReferences',
             'processBrackets',
+            'signingNoticeEnabled',
         ]);
     }
 
@@ -72,6 +75,11 @@ class SettingsForm extends Form
             $this->contextId,
             'processBrackets',
             (bool) $this->getData('processBrackets')
+        );
+        $this->plugin->updateSetting(
+            $this->contextId,
+            'signingNoticeEnabled',
+            (bool) $this->getData('signingNoticeEnabled')
         );
 
         parent::execute(...$functionArgs);
