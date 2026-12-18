@@ -9,7 +9,7 @@
 class SigningNotice
 {
     /** Key of the e-mail the submitting author receives. */
-    const EMAIL_KEY = 'SUBMISSION_ACK';
+    public const EMAIL_KEY = 'SUBMISSION_ACK';
 
     /**
      * @param mixed $emailKey

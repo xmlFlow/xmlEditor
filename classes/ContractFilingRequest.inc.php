@@ -10,17 +10,17 @@
 class ContractFilingRequest
 {
     /** Largest accepted PDF: 20 MiB of decoded bytes. */
-    const MAX_BYTES = 20971520;
+    public const MAX_BYTES = 20971520;
 
-    const MAX_FILE_NAME_LENGTH = 120;
-    const MAX_SIGNER_NAME_LENGTH = 200;
-    const MAX_EMAIL_LENGTH = 254;
-    const MAX_LOG_MESSAGE_LENGTH = 500;
+    public const MAX_FILE_NAME_LENGTH = 120;
+    public const MAX_SIGNER_NAME_LENGTH = 200;
+    public const MAX_EMAIL_LENGTH = 254;
+    public const MAX_LOG_MESSAGE_LENGTH = 500;
 
-    const PROVIDER = 'docuseal';
+    public const PROVIDER = 'docuseal';
 
     /** Prefix of the stored file name. The name is the idempotency marker. */
-    const SERVER_FILE_PREFIX = 'signed-agreement-';
+    public const SERVER_FILE_PREFIX = 'signed-agreement-';
 
     /**
      * @param mixed $body the decoded JSON body
