@@ -8,7 +8,6 @@ use PKP\plugins\GenericPlugin;
 use PKP\plugins\Hook;
 use PKP\linkAction\LinkAction;
 use PKP\linkAction\request\AjaxModal;
-use PKP\linkAction\request\PostAndRedirectAction;
 use PKP\core\JSONMessage;
 use PKP\core\PKPRequest;
 use APP\facades\Repo;
@@ -34,7 +33,6 @@ class XmlEditorPlugin extends GenericPlugin
         if (parent::register($category, $path, $mainContextId)) {
             if ($this->getEnabled()) {
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
-                Hook::add('TemplateManager::fetch', [$this, 'templateFetchCallback']);
                 Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
                 Hook::add('Template::Workflow', [$this, 'addAgreementStatus']);
 
@@ -151,7 +149,6 @@ class XmlEditorPlugin extends GenericPlugin
         $op = $args[1];
 
         switch ("$page/$op") {
-            case 'xmlEditor/convertWordToXml':
             case 'xmlEditor/diagnostic':
             case 'xmlEditor/createGalley':
             // Issue galley endpoints
@@ -163,34 +160,6 @@ class XmlEditorPlugin extends GenericPlugin
                 define('XMLEDITOR_PLUGIN_NAME', $this->getName());
                 $args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.php';
                 break;
-        }
-
-        return Hook::CONTINUE;
-    }
-
-    public function templateFetchCallback(string $hookName, array $params): bool
-    {
-        $request = $this->getRequest();
-        $router = $request->getRouter();
-        $dispatcher = $router->getDispatcher();
-
-        $templateMgr = $params[0];
-        $resourceName = $params[1];
-
-        if ($resourceName == 'controllers/grid/gridRow.tpl') {
-            $row = $templateMgr->getTemplateVars('row');
-            $data = $row->getData();
-
-            if (is_array($data) && isset($data['submissionFile'])) {
-                $submissionFile = $data['submissionFile'];
-                $fileExtension = strtolower($submissionFile->getData('mimetype'));
-
-                $stageId = (int) $request->getUserVar('stageId');
-
-                if ($fileExtension == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-                    $this->addConvertWordToXmlAction($row, $dispatcher, $request, $submissionFile, $stageId);
-                }
-            }
         }
 
         return Hook::CONTINUE;
@@ -266,31 +235,6 @@ class XmlEditorPlugin extends GenericPlugin
             __('plugins.generic.xmlEditor.signing.agreementStatus', ['date' => $date])
         );
         return Hook::CONTINUE;
-    }
-
-    private function addConvertWordToXmlAction(
-        $row,
-        $dispatcher,
-        PKPRequest $request,
-        $submissionFile,
-        int $stageId
-    ): void {
-        $submissionId = $submissionFile->getData('submissionId');
-
-        $conversionUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'convertWordToXml', null, [
-            'submissionId' => $submissionId,
-            'submissionFileId' => $submissionFile->getData('id'),
-            'stageId' => $stageId
-        ]);
-
-        $redirectUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'workflow', 'access', $submissionId);
-
-        $row->addAction(new LinkAction(
-            'xmleditor_convert',
-            new PostAndRedirectAction($conversionUrl, $redirectUrl),
-            __('plugins.generic.xmlEditor.links.convertWordToXml'),
-            null
-        ));
     }
 
     public function getActions($request, $actionArgs): array
