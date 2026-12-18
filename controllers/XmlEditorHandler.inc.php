@@ -16,7 +16,7 @@ class XmlEditorHandler extends Handler
         $this->plugin = PluginRegistry::getPlugin('generic', XMLEDITOR_PLUGIN_NAME);
         $this->addRoleAssignment(
             [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT, ROLE_ID_REVIEWER, ROLE_ID_AUTHOR],
-            ['convertWordToXml', 'diagnostic', 'createGalley']
+            ['diagnostic', 'createGalley']
         );
         // Issue galley operations - only for managers and editors
         $this->addRoleAssignment(
@@ -129,138 +129,6 @@ class XmlEditorHandler extends Handler
             }
         }
         return $genreId;
-    }
-
-    public function convertWordToXml($args, $request)
-    {
-        // Load docxToJats library only when needed
-        require_once __DIR__ . "/../lib/docxToJats/vendor/autoload.php";
-
-        $submissionFileId = (int)$request->getUserVar('submissionFileId');
-        $submissionId = (int)$request->getUserVar('submissionId');
-        $stageId = (int)$request->getUserVar('stageId');
-
-        $submissionFile = Services::get('submissionFile')->get($submissionFileId);
-
-        if (!$submissionFile) {
-            return new JSONMessage(false, __('plugins.generic.xmlEditor.conversion.error'));
-        }
-
-        $submission = $this->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
-        $context = $request->getContext();
-
-        $mimeType = $submissionFile->getData('mimetype');
-        if ($mimeType !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-            return new JSONMessage(false, __('plugins.generic.xmlEditor.conversion.error'));
-        }
-
-        try {
-            import('lib.pkp.classes.file.PrivateFileManager');
-            $fileManager = new PrivateFileManager();
-            $filePath = $fileManager->getBasePath() . '/' . $submissionFile->getData('path');
-
-            $docxArchive = new DOCXArchive($filePath);
-            $jatsDocument = new Document($docxArchive);
-            $jatsXML = $jatsDocument->saveXML();
-
-            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
-            file_put_contents($tmpfname, $jatsXML);
-
-            $submissionDir = Services::get('submissionFile')->getSubmissionDir($context->getData('id'), $submissionId);
-            $newFileId = Services::get('file')->add(
-                $tmpfname,
-                $submissionDir . DIRECTORY_SEPARATOR . uniqid() . '.xml'
-            );
-
-            $newName = [];
-            $existingNames = $submissionFile->getData('name');
-            if (!empty($existingNames)) {
-                foreach ($existingNames as $localeKey => $name) {
-                    $newName[$localeKey] = pathinfo($name, PATHINFO_FILENAME) . '.xml';
-                }
-            } else {
-                $formLocales = PKPLocale::getSupportedFormLocales();
-                $defaultName = 'manuscript_' . date('YmdHis') . '.xml';
-                $newName = array_fill_keys(array_keys($formLocales), $defaultName);
-            }
-
-            $submissionFileDao = DAORegistry::getDAO('SubmissionFileDAO');
-            $newSubmissionFile = $submissionFileDao->newDataObject();
-            $newSubmissionFile->setAllData([
-                'fileId' => $newFileId,
-                'assocType' => $submissionFile->getData('assocType'),
-                'assocId' => $submissionFile->getData('assocId'),
-                'fileStage' => $submissionFile->getData('fileStage'),
-                'mimetype' => 'application/xml',
-                'locale' => $submissionFile->getData('locale'),
-                'genreId' => $submissionFile->getData('genreId'),
-                'name' => $newName,
-                'submissionId' => $submissionId,
-            ]);
-
-            $newSubmissionFile = Services::get('submissionFile')->add($newSubmissionFile, $request);
-            unlink($tmpfname);
-
-            $mediaData = $docxArchive->getMediaFilesContent();
-            if (!empty($mediaData)) {
-                foreach ($mediaData as $originalName => $singleData) {
-                    $this->attachImageFile($request, $submission, $submissionFileDao, $newSubmissionFile, $fileManager, $originalName, $singleData);
-                }
-            }
-
-            return new JSONMessage(true, [
-                'submissionId' => $submissionId,
-                'fileId' => $newSubmissionFile->getData('fileId'),
-                'fileStage' => $newSubmissionFile->getData('fileStage'),
-            ]);
-
-        } catch (Exception $e) {
-            error_log('XML Editor conversion error: ' . $e->getMessage());
-            return new JSONMessage(false, __('plugins.generic.xmlEditor.conversion.error'));
-        }
-    }
-
-    private function attachImageFile($request, $submission, $submissionFileDao, $newSubmissionFile, $fileManager, $originalName, $singleData)
-    {
-        $tmpfnameSuppl = tempnam(sys_get_temp_dir(), 'xmleditor');
-        file_put_contents($tmpfnameSuppl, $singleData);
-        $mimeType = mime_content_type($tmpfnameSuppl);
-
-        $genreDao = DAORegistry::getDAO('GenreDAO');
-        $genres = $genreDao->getByDependenceAndContextId(true, $request->getContext()->getId());
-        $supplGenreId = null;
-        while ($genre = $genres->next()) {
-            if (($mimeType == "image/png" || $mimeType == "image/jpeg") && $genre->getKey() == "IMAGE") {
-                $supplGenreId = $genre->getId();
-                break;
-            }
-        }
-
-        if (!$supplGenreId) {
-            unlink($tmpfnameSuppl);
-            return;
-        }
-
-        $submissionDir = Services::get('submissionFile')->getSubmissionDir($submission->getData('contextId'), $submission->getId());
-        $newFileId = Services::get('file')->add(
-            $tmpfnameSuppl,
-            $submissionDir . '/' . uniqid() . '.' . $fileManager->parseFileExtension($originalName)
-        );
-
-        $imageName = !empty($originalName) ? basename($originalName) : 'image_' . date('YmdHis') . '.' . $fileManager->parseFileExtension($originalName);
-        $newSupplementaryFile = $submissionFileDao->newDataObject();
-        $newSupplementaryFile->setAllData([
-            'fileId' => $newFileId,
-            'assocId' => $newSubmissionFile->getId(),
-            'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
-            'fileStage' => SUBMISSION_FILE_DEPENDENT,
-            'submissionId' => $submission->getId(),
-            'genreId' => $supplGenreId,
-            'name' => array_fill_keys(array_keys($newSubmissionFile->getData('name')), $imageName)
-        ]);
-
-        Services::get('submissionFile')->add($newSupplementaryFile, $request);
-        unlink($tmpfnameSuppl);
     }
 
     public function diagnostic($args, $request)
