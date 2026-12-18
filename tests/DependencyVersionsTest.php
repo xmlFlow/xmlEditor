@@ -15,18 +15,18 @@ class DependencyVersionsTest extends TestCase
         'symfony/config' => '5.4.56',
     ];
 
-    public function lockFiles(): array
+    // No data provider: CI spans PHPUnit 9 to 12, which disagree on them.
+    public function testRootLockHasNoUnpatchedPackages(): void
     {
-        return [
-            'root' => ['/composer.lock'],
-            'jatsConverter' => ['/lib/jatsConverter/composer.lock'],
-        ];
+        $this->assertLockIsPatched('/composer.lock');
     }
 
-    /**
-     * @dataProvider lockFiles
-     */
-    public function testLockedPackagesAreAtLeastThePatchedVersion(string $lockFile): void
+    public function testJatsConverterLockHasNoUnpatchedPackages(): void
+    {
+        $this->assertLockIsPatched('/lib/jatsConverter/composer.lock');
+    }
+
+    private function assertLockIsPatched(string $lockFile): void
     {
         $path = self::ROOT . $lockFile;
         if (!file_exists($path)) {
