@@ -83,7 +83,6 @@ class XmlEditorAPIHandlerTest extends TestCase
             'getMedia',
             'uploadMedia',
             'deleteMedia',
-            'convertDocxToJats',
             'convertJatsToJats',
             'createGalley',
         ];
@@ -163,7 +162,6 @@ class XmlEditorAPIHandlerTest extends TestCase
         $expectedPatterns = [
             '/document/{submissionFileId}',
             '/media/{submissionFileId}/{fileId}',
-            '/convert/docx/{submissionFileId}',
             '/convert/jats/{submissionFileId}',
             '/galley/{submissionId}',
         ];
@@ -186,7 +184,6 @@ class XmlEditorAPIHandlerTest extends TestCase
         $helperMethods = [
             'getImageGenreId',
             'getXmlGenreId',
-            'attachImagesFromDocx',
             'copyDependentFiles',
         ];
 
@@ -363,7 +360,8 @@ class XmlEditorAPIHandlerTest extends TestCase
             dirname(__FILE__) . '/../../api/v1/xmlEditor/XmlEditorAPIHandler.php'
         );
 
-        $pattern = "/\\/submissions'.*?'roles'\\s*=>\\s*\\[ROLE_ID_MANAGER,\\s*ROLE_ID_SUB_EDITOR\\]/s";
+        // OJS 3.4 names the roles Role::ROLE_ID_*; the 3.3 globals are gone.
+        $pattern = "/\\/submissions'.*?'roles'\\s*=>\\s*\\[(Role::)?ROLE_ID_MANAGER,\\s*(Role::)?ROLE_ID_SUB_EDITOR\\]/s";
         $this->assertMatchesRegularExpression(
             $pattern,
             $handlerFile,

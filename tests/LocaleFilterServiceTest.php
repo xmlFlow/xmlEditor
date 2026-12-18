@@ -2,8 +2,8 @@
 
 namespace APP\plugins\generic\xmlEditor\tests;
 
-use PHPUnit\Framework\TestCase;
 use APP\plugins\generic\xmlEditor\LocaleFilterService;
+use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__) . '/LocaleFilterService.php';
 

@@ -39,6 +39,6 @@ class SystemEndpointsTest extends TestCase
     public function testVersionXmlIsBumped(): void
     {
         $xml = file_get_contents(dirname(__FILE__) . '/../../version.xml');
-        $this->assertStringContainsString('<release>1.4.0.0</release>', $xml);
+        $this->assertStringContainsString('<release>1.7.0.0</release>', $xml);
     }
 }
