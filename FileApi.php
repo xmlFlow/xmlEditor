@@ -1,4 +1,5 @@
 <?php
+
 /**
  * FileApi.php — pure helpers behind the `files/*` and `genres` API routes
  * (file API level 4). No OJS bootstrap needed; unit-tested with plain PHPUnit.
