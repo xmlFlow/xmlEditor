@@ -167,7 +167,7 @@ Dependent (17), query (18) and note (3) files are never listed or served.
 - A proof (10) uploaded here is not attached to a galley.
 
 `system/info` also returns `capabilities`, the optional write routes this
-plugin version offers. Version 1.0.0.0 lists `contracts`.
+plugin version offers. Version 1.5.0.0 lists `contracts`.
 
 ## Signed publishing agreements (plugin API version 3)
 
