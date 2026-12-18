@@ -3,15 +3,13 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
-use APP\template\TemplateManager;
-use PKP\plugins\GenericPlugin;
-use PKP\plugins\Hook;
+use PKP\context\LibraryFile;
+use PKP\core\JSONMessage;
+use PKP\db\DAORegistry;
 use PKP\linkAction\LinkAction;
 use PKP\linkAction\request\AjaxModal;
-use PKP\linkAction\request\PostAndRedirectAction;
-use PKP\core\JSONMessage;
-use PKP\core\PKPRequest;
-use APP\facades\Repo;
+use PKP\plugins\GenericPlugin;
+use PKP\plugins\Hook;
 
 class XmlEditorPlugin extends GenericPlugin
 {
@@ -32,7 +30,8 @@ class XmlEditorPlugin extends GenericPlugin
         if (parent::register($category, $path, $mainContextId)) {
             if ($this->getEnabled()) {
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
-                Hook::add('TemplateManager::fetch', [$this, 'templateFetchCallback']);
+                Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
+                Hook::add('Template::Workflow', [$this, 'addAgreementStatus']);
 
                 $this->ensureApiSymlink();
 
@@ -147,10 +146,9 @@ class XmlEditorPlugin extends GenericPlugin
         $op = $args[1];
 
         switch ("$page/$op") {
-            case 'xmlEditor/convertWordToXml':
             case 'xmlEditor/diagnostic':
             case 'xmlEditor/createGalley':
-            // Issue galley endpoints
+                // Issue galley endpoints
             case 'xmlEditor/createIssueGalley':
             case 'xmlEditor/getIssueGalley':
             case 'xmlEditor/deleteIssueGalley':
@@ -164,57 +162,76 @@ class XmlEditorPlugin extends GenericPlugin
         return Hook::CONTINUE;
     }
 
-    public function templateFetchCallback(string $hookName, array $params): bool
+    /**
+     * Tells the author, on the review step of the submission wizard, that the
+     * publishing agreement follows by e-mail. Off unless the journal turned
+     * on signingNoticeEnabled. Informs only: it never blocks the submit.
+     */
+    public function addSigningNotice(string $hookName, array $args): bool
     {
-        $request = $this->getRequest();
-        $router = $request->getRouter();
-        $dispatcher = $router->getDispatcher();
+        $params = $args[0];
+        $output = &$args[2];
 
-        $templateMgr = $params[0];
-        $resourceName = $params[1];
-
-        if ($resourceName == 'controllers/grid/gridRow.tpl') {
-            $row = $templateMgr->getTemplateVars('row');
-            $data = $row->getData();
-
-            if (is_array($data) && isset($data['submissionFile'])) {
-                $submissionFile = $data['submissionFile'];
-                $fileExtension = strtolower($submissionFile->getData('mimetype'));
-
-                $stageId = (int) $request->getUserVar('stageId');
-
-                if ($fileExtension == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-                    $this->addConvertWordToXmlAction($row, $dispatcher, $request, $submissionFile, $stageId);
-                }
-            }
+        // The hook fires once per review section; show the notice once.
+        if (($params['step'] ?? null) !== 'details') {
+            return Hook::CONTINUE;
+        }
+        $context = $this->getRequest()->getContext();
+        if (!$context || !$this->getSetting((int) $context->getId(), 'signingNoticeEnabled')) {
+            return Hook::CONTINUE;
         }
 
+        $output .= SigningNotices::wizardNotice(__('plugins.generic.xmlEditor.signing.wizardNotice'));
         return Hook::CONTINUE;
     }
 
-    private function addConvertWordToXmlAction(
-        $row,
-        $dispatcher,
-        PKPRequest $request,
-        $submissionFile,
-        int $stageId
-    ): void {
-        $submissionId = $submissionFile->getData('submissionId');
+    /**
+     * Adds a read-only "Publishing agreement" tab to the editor workflow when a
+     * signed agreement was filed through the contracts route. Nothing otherwise.
+     */
+    public function addAgreementStatus(string $hookName, array $args): bool
+    {
+        $smarty = $args[1];
+        $output = &$args[2];
 
-        $conversionUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'xmlEditor', 'convertWordToXml', null, [
-            'submissionId' => $submissionId,
-            'submissionFileId' => $submissionFile->getData('id'),
-            'stageId' => $stageId
-        ]);
+        $request = $this->getRequest();
+        // The same hook fires on the author dashboard; the status is for editors.
+        if ($request->getRequestedPage() !== 'workflow') {
+            return Hook::CONTINUE;
+        }
+        $context = $request->getContext();
+        $submission = $smarty->getTemplateVars('submission');
+        if (!$context || !is_object($submission) || !method_exists($submission, 'getId')) {
+            return Hook::CONTINUE;
+        }
+        $contextId = (int) $context->getId();
+        if ((int) $submission->getData('contextId') !== $contextId) {
+            return Hook::CONTINUE;
+        }
 
-        $redirectUrl = $dispatcher->url($request, ROUTE_PAGE, null, 'workflow', 'access', $submissionId);
+        $libraryFileDao = DAORegistry::getDAO('LibraryFileDAO'); /** @var \PKP\context\LibraryFileDAO $libraryFileDao */
+        $files = $libraryFileDao->getBySubmissionId((int) $submission->getId());
+        $days = [];
+        while ($file = $files->next()) {
+            if (
+                (int) $file->getContextId() === $contextId
+                && (int) $file->getType() === LibraryFile::LIBRARY_FILE_TYPE_CONTRACT
+                && (string) $file->getData(ContractFilingRequest::SETTING_SHA256) !== ''
+            ) {
+                $days[] = $file->getData(ContractFilingRequest::SETTING_SIGNED_DATE);
+            }
+        }
+        $day = SigningNotices::latestSignedDay($days);
+        if ($day === null) {
+            return Hook::CONTINUE;
+        }
 
-        $row->addAction(new LinkAction(
-            'xmleditor_convert',
-            new PostAndRedirectAction($conversionUrl, $redirectUrl),
-            __('plugins.generic.xmlEditor.links.convertWordToXml'),
-            null
-        ));
+        $date = SigningNotices::formatDay($day, (string) $context->getLocalizedDateFormatShort());
+        $output .= SigningNotices::agreementTab(
+            __('plugins.generic.xmlEditor.signing.agreementTab'),
+            __('plugins.generic.xmlEditor.signing.agreementStatus', ['date' => $date])
+        );
+        return Hook::CONTINUE;
     }
 
     public function getActions($request, $actionArgs): array

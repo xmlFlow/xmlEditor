@@ -1,4 +1,5 @@
 <?php
+
 /**
  * SystemInventory.php — pure helpers behind the read-only `system/*` API routes.
  * No OJS bootstrap needed; unit-tested with plain PHPUnit. Everything that
@@ -9,8 +10,12 @@ namespace APP\plugins\generic\xmlEditor;
 
 class SystemInventory
 {
-    /** Bumped whenever the `system/*` route contract changes. pubReady checks it. */
-    public const API_VERSION = 2;
+    /**
+     * Bumped whenever the route contract changes. pubReady checks it.
+     * 2 = the read-only `system/*` routes.
+     * 3 = POST `submissions/{submissionId}/contracts` (signed publishing agreement).
+     */
+    public const API_VERSION = 3;
 
     /**
      * Map GalleryPlugin::getCurrentStatus() to a text state. PKP defines

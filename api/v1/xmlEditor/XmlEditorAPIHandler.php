@@ -5,33 +5,39 @@ namespace APP\plugins\generic\xmlEditor\api\v1\xmlEditor;
 use APP\core\Application;
 use APP\core\Services;
 use APP\facades\Repo;
-use PKP\handler\APIHandler;
-use PKP\security\authorization\ContextAccessPolicy;
-use PKP\security\authorization\UserRolesRequiredPolicy;
-use PKP\security\Role;
-use PKP\plugins\PluginRegistry;
-use PKP\db\DAORegistry;
-use PKP\file\FileManager;
-use PKP\file\PrivateFileManager;
-use PKP\submission\PKPSubmission;
-use PKP\submissionFile\SubmissionFile;
-use PKP\facades\Locale;
-use Illuminate\Support\Facades\DB;
-
+use APP\file\LibraryFileManager;
+use APP\plugins\generic\xmlEditor\ContractFilingRequest;
 use APP\plugins\generic\xmlEditor\FileApi;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
 use APP\plugins\generic\xmlEditor\LocaleFilterService;
 use APP\plugins\generic\xmlEditor\SectionList;
 use APP\plugins\generic\xmlEditor\SystemInventory;
 use APP\plugins\generic\xmlEditor\WorkflowState;
+use Illuminate\Support\Facades\DB;
 use PKP\config\Config;
+use PKP\context\LibraryFile;
 use PKP\core\Core;
 use PKP\core\PKPString;
+use PKP\db\DAORegistry;
+use PKP\facades\Locale;
+use PKP\file\FileManager;
+use PKP\file\PrivateFileManager;
+use PKP\handler\APIHandler;
+use PKP\plugins\Hook;
 use PKP\plugins\PluginGalleryDAO;
+use PKP\plugins\PluginRegistry;
+use PKP\security\authorization\ContextAccessPolicy;
+use PKP\security\authorization\UserRolesRequiredPolicy;
+use PKP\security\Role;
+use PKP\submission\PKPSubmission;
+use PKP\submissionFile\SubmissionFile;
 
 class XmlEditorAPIHandler extends APIHandler
 {
     protected $_handlerPath = 'xmlEditor';
+
+    /** Activity-log event type of a filed publishing agreement (plugin-owned, outside the core ranges). */
+    private const EVENT_TYPE_CONTRACT_FILED = 0x10000F01;
 
     public function __construct()
     {
@@ -168,11 +174,6 @@ class XmlEditorAPIHandler extends APIHandler
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
                 [
-                    'pattern' => $this->getEndpointPattern() . '/convert/docx/{submissionFileId}',
-                    'handler' => [$this, 'convertDocxToJats'],
-                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
-                ],
-                [
                     'pattern' => $this->getEndpointPattern() . '/convert/jats/{submissionFileId}',
                     'handler' => [$this, 'convertJatsToJats'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
@@ -215,6 +216,11 @@ class XmlEditorAPIHandler extends APIHandler
                 [
                     'pattern' => $this->getEndpointPattern() . '/publication-metadata/{submissionId}/{publicationId}',
                     'handler' => [$this, 'updatePublicationMetadata'],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
+                ],
+                [
+                    'pattern' => $this->getEndpointPattern() . '/submissions/{submissionId}/contracts',
+                    'handler' => [$this, 'fileContract'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
                 ],
             ],
@@ -961,95 +967,6 @@ class XmlEditorAPIHandler extends APIHandler
         return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
     }
 
-    public function convertDocxToJats($slimRequest, $response, $args)
-    {
-        $submissionFileId = (int) $args['submissionFileId'];
-        $submissionFile = Repo::submissionFile()->get($submissionFileId);
-
-        if (!$submissionFile) {
-            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
-        }
-
-        $mimeType = $submissionFile->getData('mimetype');
-        if ($mimeType !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
-        }
-
-        $request = $this->getRequest();
-        $context = $request->getContext();
-        $submission = Repo::submission()->get($submissionFile->getData('submissionId'));
-
-        if (!$submission) {
-            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
-        }
-
-        try {
-            require_once dirname(__FILE__) . '/../../../lib/docxToJats/vendor/autoload.php';
-
-            $fileManager = new PrivateFileManager();
-            $filePath = $fileManager->getBasePath() . '/' . $submissionFile->getData('path');
-
-            $docxArchive = new \docx2jats\DOCXArchive($filePath);
-            $jatsDocument = new \docx2jats\jats\Document($docxArchive);
-            $jatsXML = $jatsDocument->saveXML();
-
-            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
-            file_put_contents($tmpfname, $jatsXML);
-
-            $submissionDir = Repo::submissionFile()->getSubmissionDir(
-                $context->getData('id'),
-                $submission->getData('id')
-            );
-            $newFileId = Services::get('file')->add(
-                $tmpfname,
-                $submissionDir . '/' . uniqid() . '.xml'
-            );
-
-            $newName = [];
-            $existingNames = $submissionFile->getData('name');
-            $formLocales = $context->getSupportedFormLocales();
-
-            if (!empty($existingNames)) {
-                foreach ($existingNames as $localeKey => $name) {
-                    $newName[$localeKey] = pathinfo($name, PATHINFO_FILENAME) . '.xml';
-                }
-            } else {
-                $defaultName = 'manuscript_' . date('YmdHis') . '.xml';
-                $newName = array_fill_keys($formLocales, $defaultName);
-            }
-
-            $newSubmissionFile = Repo::submissionFile()->newDataObject([
-                'fileId' => $newFileId,
-                'assocType' => $submissionFile->getData('assocType'),
-                'assocId' => $submissionFile->getData('assocId'),
-                'fileStage' => $submissionFile->getData('fileStage'),
-                'mimetype' => 'application/xml',
-                'locale' => $submissionFile->getData('locale'),
-                'genreId' => $submissionFile->getData('genreId'),
-                'name' => $newName,
-                'submissionId' => $submission->getData('id'),
-            ]);
-
-            $newSubmissionFileId = Repo::submissionFile()->add($newSubmissionFile);
-            $newSubmissionFile = Repo::submissionFile()->get($newSubmissionFileId);
-            unlink($tmpfname);
-
-            $mediaData = $docxArchive->getMediaFilesContent();
-            if (!empty($mediaData)) {
-                $this->attachImagesFromDocx($request, $submission, $newSubmissionFile, $mediaData);
-            }
-
-            return $response->withJson([
-                'success' => true,
-                'submissionFileId' => $newSubmissionFileId,
-                'fileId' => $newFileId,
-            ], 201);
-        } catch (\Exception $e) {
-            error_log('XML Editor DOCX conversion error: ' . $e->getMessage());
-            return $response->withStatus(500)->withJsonError('api.500.internalServerError');
-        }
-    }
-
     public function convertJatsToJats($slimRequest, $response, $args)
     {
         $submissionFileId = (int) $args['submissionFileId'];
@@ -1170,32 +1087,32 @@ class XmlEditorAPIHandler extends APIHandler
 
     public function createGalley($slimRequest, $response, $args)
     {
-      try {
-        $submissionId = (int) $args['submissionId'];
-        $submission = Repo::submission()->get($submissionId);
+        try {
+            $submissionId = (int) $args['submissionId'];
+            $submission = Repo::submission()->get($submissionId);
 
-        if (!$submission) {
-            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
-        }
+            if (!$submission) {
+                return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+            }
 
-        $request = $this->getRequest();
-        $context = $request->getContext();
-        $body = $slimRequest->getParsedBody();
+            $request = $this->getRequest();
+            $context = $request->getContext();
+            $body = $slimRequest->getParsedBody();
 
-        if (empty($body['jatsXml'])) {
-            return $response->withStatus(400)->withJsonError('api.400.noContent');
-        }
+            if (empty($body['jatsXml'])) {
+                return $response->withStatus(400)->withJsonError('api.400.noContent');
+            }
 
-        $publication = $this->resolvePublication($submission, $body['publicationId'] ?? null);
-        if ($publication instanceof \Slim\Http\Response) {
-            return $publication;
-        }
-        if (!$publication) {
-            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
-        }
-        if ($publication->getData('status') == PKPSubmission::STATUS_PUBLISHED) {
-            return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
-        }
+            $publication = $this->resolvePublication($submission, $body['publicationId'] ?? null);
+            if ($publication instanceof \Slim\Http\Response) {
+                return $publication;
+            }
+            if (!$publication) {
+                return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+            }
+            if ($publication->getData('status') == PKPSubmission::STATUS_PUBLISHED) {
+                return $response->withStatus(400)->withJsonError('api.400.invalidRequest');
+            }
 
             $result = $this->createSingleGalley(
                 $request,
@@ -1270,14 +1187,32 @@ class XmlEditorAPIHandler extends APIHandler
             try {
                 if ($format === 'xml') {
                     $result = $this->createSingleGalley(
-                        $request, $context, $submission, $publication,
-                        $jatsXml, 'text/xml', '.xml', $label, $locale, $seq, $images
+                        $request,
+                        $context,
+                        $submission,
+                        $publication,
+                        $jatsXml,
+                        'text/xml',
+                        '.xml',
+                        $label,
+                        $locale,
+                        $seq,
+                        $images
                     );
                 } elseif ($format === 'html') {
                     $content = $htmlContent ?: $jatsXml;
                     $result = $this->createSingleGalley(
-                        $request, $context, $submission, $publication,
-                        $content, 'text/html', '.html', $label, $locale, $seq, $images
+                        $request,
+                        $context,
+                        $submission,
+                        $publication,
+                        $content,
+                        'text/html',
+                        '.html',
+                        $label,
+                        $locale,
+                        $seq,
+                        $images
                     );
                 } elseif ($format === 'pdf') {
                     if (!$pdfContent) {
@@ -1291,8 +1226,17 @@ class XmlEditorAPIHandler extends APIHandler
                     }
                     $pdfBinary = base64_decode($pdfContent);
                     $result = $this->createSingleGalley(
-                        $request, $context, $submission, $publication,
-                        $pdfBinary, 'application/pdf', '.pdf', $label, $locale, $seq, []
+                        $request,
+                        $context,
+                        $submission,
+                        $publication,
+                        $pdfBinary,
+                        'application/pdf',
+                        '.pdf',
+                        $label,
+                        $locale,
+                        $seq,
+                        []
                     );
                 } else {
                     $results[] = [
@@ -1415,75 +1359,75 @@ class XmlEditorAPIHandler extends APIHandler
      */
     public function createProductionFile($slimRequest, $response, $args)
     {
-      try {
-        $submissionId = (int) $args['submissionId'];
-        $submission = Repo::submission()->get($submissionId);
+        try {
+            $submissionId = (int) $args['submissionId'];
+            $submission = Repo::submission()->get($submissionId);
 
-        if (!$submission) {
-            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+            if (!$submission) {
+                return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+            }
+
+            $request = $this->getRequest();
+            $context = $request->getContext();
+            $body = $slimRequest->getParsedBody();
+
+            if (empty($body['jatsXml'])) {
+                return $response->withStatus(400)->withJsonError('api.400.noContent');
+            }
+
+            $formLocales = $context->getSupportedFormLocales();
+            $submissionDir = Repo::submissionFile()->getSubmissionDir(
+                $context->getData('id'),
+                $submissionId
+            );
+
+            $tmpFile = tempnam(sys_get_temp_dir(), 'prodfile_');
+            file_put_contents($tmpFile, $body['jatsXml']);
+            $fileId = Services::get('file')->add(
+                $tmpFile,
+                $submissionDir . '/' . uniqid() . '.xml'
+            );
+            unlink($tmpFile);
+
+            $genreId = $this->getGenreIdForMimeType($request, 'text/xml');
+            $fileName = 'article_' . $submissionId . '.xml';
+
+            $submissionFile = Repo::submissionFile()->newDataObject([
+                'fileId' => $fileId,
+                'submissionId' => $submissionId,
+                'fileStage' => SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
+                'genreId' => $genreId,
+                'name' => array_fill_keys($formLocales, $fileName),
+                'mimetype' => 'text/xml',
+                'uploaderUserId' => $request->getUser()->getId(),
+            ]);
+            $submissionFileId = Repo::submissionFile()->add($submissionFile);
+            $submissionFile = Repo::submissionFile()->get($submissionFileId);
+
+            $dependentFiles = $this->attachDependentImages(
+                $request,
+                $context,
+                $submissionFile,
+                $submissionDir,
+                $formLocales,
+                $body['images'] ?? []
+            );
+
+            return $response->withJson([
+                'success' => true,
+                'submissionFileId' => $submissionFileId,
+                'dependentFiles' => $dependentFiles,
+            ], 201);
+        } catch (\Throwable $e) {
+            error_log('XML Editor createProductionFile error: ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine()
+                . "\n" . $e->getTraceAsString());
+            return $response->withStatus(500)->withJson([
+                'success' => false,
+                'error' => 'createProductionFile failed: ' . $e->getMessage(),
+                'detail' => $e->getFile() . ':' . $e->getLine(),
+            ]);
         }
-
-        $request = $this->getRequest();
-        $context = $request->getContext();
-        $body = $slimRequest->getParsedBody();
-
-        if (empty($body['jatsXml'])) {
-            return $response->withStatus(400)->withJsonError('api.400.noContent');
-        }
-
-        $formLocales = $context->getSupportedFormLocales();
-        $submissionDir = Repo::submissionFile()->getSubmissionDir(
-            $context->getData('id'),
-            $submissionId
-        );
-
-        $tmpFile = tempnam(sys_get_temp_dir(), 'prodfile_');
-        file_put_contents($tmpFile, $body['jatsXml']);
-        $fileId = Services::get('file')->add(
-            $tmpFile,
-            $submissionDir . '/' . uniqid() . '.xml'
-        );
-        unlink($tmpFile);
-
-        $genreId = $this->getGenreIdForMimeType($request, 'text/xml');
-        $fileName = 'article_' . $submissionId . '.xml';
-
-        $submissionFile = Repo::submissionFile()->newDataObject([
-            'fileId' => $fileId,
-            'submissionId' => $submissionId,
-            'fileStage' => SubmissionFile::SUBMISSION_FILE_PRODUCTION_READY,
-            'genreId' => $genreId,
-            'name' => array_fill_keys($formLocales, $fileName),
-            'mimetype' => 'text/xml',
-            'uploaderUserId' => $request->getUser()->getId(),
-        ]);
-        $submissionFileId = Repo::submissionFile()->add($submissionFile);
-        $submissionFile = Repo::submissionFile()->get($submissionFileId);
-
-        $dependentFiles = $this->attachDependentImages(
-            $request,
-            $context,
-            $submissionFile,
-            $submissionDir,
-            $formLocales,
-            $body['images'] ?? []
-        );
-
-        return $response->withJson([
-            'success' => true,
-            'submissionFileId' => $submissionFileId,
-            'dependentFiles' => $dependentFiles,
-        ], 201);
-      } catch (\Throwable $e) {
-        error_log('XML Editor createProductionFile error: ' . $e->getMessage()
-            . ' in ' . $e->getFile() . ':' . $e->getLine()
-            . "\n" . $e->getTraceAsString());
-        return $response->withStatus(500)->withJson([
-            'success' => false,
-            'error' => 'createProductionFile failed: ' . $e->getMessage(),
-            'detail' => $e->getFile() . ':' . $e->getLine(),
-        ]);
-      }
     }
 
     private function createSingleGalley(
@@ -2194,57 +2138,6 @@ class XmlEditorAPIHandler extends APIHandler
         return $genre ? $genre->getId() : null;
     }
 
-    private function attachImagesFromDocx($request, $submission, $submissionFile, $mediaData)
-    {
-        $context = $request->getContext();
-        $formLocales = $context->getSupportedFormLocales();
-        $submissionDir = Repo::submissionFile()->getSubmissionDir(
-            $context->getData('id'),
-            $submission->getData('id')
-        );
-
-        $fileManager = new FileManager();
-
-        foreach ($mediaData as $originalName => $singleData) {
-            $tmpfname = tempnam(sys_get_temp_dir(), 'xmleditor');
-            file_put_contents($tmpfname, $singleData);
-            $mimeType = mime_content_type($tmpfname);
-
-            if (!in_array($mimeType, ['image/png', 'image/jpeg', 'image/gif'])) {
-                unlink($tmpfname);
-                continue;
-            }
-
-            $extension = $fileManager->parseFileExtension($originalName);
-            $genreId = $this->getImageGenreId($request, $extension);
-
-            if (!$genreId) {
-                unlink($tmpfname);
-                continue;
-            }
-
-            $newFileId = Services::get('file')->add(
-                $tmpfname,
-                $submissionDir . '/' . uniqid() . '.' . $extension
-            );
-
-            $imageName = basename($originalName);
-            $newDependentFile = Repo::submissionFile()->newDataObject([
-                'fileId' => $newFileId,
-                'assocId' => $submissionFile->getId(),
-                'assocType' => ASSOC_TYPE_SUBMISSION_FILE,
-                'fileStage' => SubmissionFile::SUBMISSION_FILE_DEPENDENT,
-                'submissionId' => $submission->getId(),
-                'genreId' => $genreId,
-                'name' => array_fill_keys($formLocales, $imageName),
-                'mimetype' => $mimeType,
-            ]);
-
-            Repo::submissionFile()->add($newDependentFile);
-            unlink($tmpfname);
-        }
-    }
-
     private function copyDependentFiles($request, $submission, $sourceFile, $targetFile, $context)
     {
         $dependentFilesIterator = Repo::submissionFile()
@@ -2914,6 +2807,143 @@ class XmlEditorAPIHandler extends APIHandler
     private static function intOrNull(mixed $value): ?int
     {
         return $value === null || $value === '' ? null : (int) $value;
+    }
+
+    // ---------------------------------------------------------------------
+    // Signed publishing agreement (pubReady signing)
+    // ---------------------------------------------------------------------
+
+    /**
+     * POST submissions/{submissionId}/contracts
+     *
+     * Files a signed publishing agreement (PDF) in the submission library as
+     * type "contract" and writes one activity-log entry. The audit trail stays
+     * in pubReady; OJS keeps the signed PDF only.
+     *
+     * Idempotent per submission and sha256: a repeat answers 200 with the
+     * existing file and writes nothing.
+     */
+    public function fileContract($slimRequest, $response, $args)
+    {
+        $request = $this->getRequest();
+        $context = $request->getContext();
+        if (!$context) {
+            return $this->contractError($response, 404, 'context_not_found', 'Journal not found.');
+        }
+
+        $submissionId = (int) ($args['submissionId'] ?? 0);
+        $submission = $submissionId > 0 ? Repo::submission()->get($submissionId) : null;
+        // A submission of another journal is reported as missing, never as forbidden.
+        if (!$submission || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            return $this->contractError($response, 404, 'submission_not_found', 'Submission not found.');
+        }
+
+        $result = ContractFilingRequest::validate($slimRequest->getParsedBody());
+        if (!$result['ok']) {
+            return $this->contractError($response, $result['status'], $result['error'], $result['errorMessage']);
+        }
+        $filing = $result['value'];
+        $contextId = (int) $context->getId();
+
+        $libraryFileDao = DAORegistry::getDAO('LibraryFileDAO'); /** @var \PKP\context\LibraryFileDAO $libraryFileDao */
+        // Filtered here: with both a type and a context id, core 3.4 binds the
+        // two parameters in the wrong order (LibraryFileDAO::getBySubmissionId).
+        $existing = $libraryFileDao->getBySubmissionId($submissionId);
+        while ($candidate = $existing->next()) {
+            if (
+                (int) $candidate->getContextId() !== $contextId
+                || (int) $candidate->getType() !== LibraryFile::LIBRARY_FILE_TYPE_CONTRACT
+            ) {
+                continue;
+            }
+            if (hash_equals((string) $candidate->getData(ContractFilingRequest::SETTING_SHA256), $filing['sha256'])) {
+                return $response->withJson([
+                    'libraryFileId' => (int) $candidate->getId(),
+                    'logged' => false,
+                    'alreadyFiled' => true,
+                ], 200);
+            }
+        }
+
+        $fileManager = new LibraryFileManager($contextId);
+        $path = $fileManager->getBasePath() . ContractFilingRequest::serverFileName($submissionId, $filing['sha256']);
+        $written = false;
+        try {
+            if (!$fileManager->writeFile($path, $filing['content'])) {
+                throw new \RuntimeException('could not write the library file');
+            }
+            $written = true;
+
+            $primaryLocale = (string) $context->getPrimaryLocale();
+            $name = __('plugins.generic.xmlEditor.contract.libraryName', [], $primaryLocale);
+            if (!is_string($name) || $name === '' || strncmp($name, '##', 2) === 0) {
+                // No translation for the journal's primary locale.
+                $name = 'Publishing agreement (signed)';
+            }
+
+            $libraryFile = $libraryFileDao->newDataObject();
+            $libraryFile->setContextId($contextId);
+            $libraryFile->setSubmissionId($submissionId);
+            $libraryFile->setServerFileName(basename($path));
+            $libraryFile->setOriginalFileName($filing['fileName']);
+            $libraryFile->setFileType('application/pdf');
+            $libraryFile->setFileSize(strlen($filing['content']));
+            $libraryFile->setType(LibraryFile::LIBRARY_FILE_TYPE_CONTRACT);
+            $libraryFile->setName($name, $primaryLocale);
+            $libraryFile->setDateUploaded(Core::getCurrentDate());
+            $libraryFile->setDateModified(Core::getCurrentDate());
+            $libraryFile->setPublicAccess(false);
+            $libraryFile->setData(ContractFilingRequest::SETTING_SHA256, $filing['sha256']);
+            $libraryFile->setData(ContractFilingRequest::SETTING_SIGNED_DATE, $filing['signedDate']);
+
+            // The DAO stores only the setting names it is told about.
+            Hook::add('libraryfiledao::getAdditionalFieldNames', function ($hookName, $hookArgs) {
+                $fields = &$hookArgs[1];
+                $fields[] = ContractFilingRequest::SETTING_SHA256;
+                $fields[] = ContractFilingRequest::SETTING_SIGNED_DATE;
+                return Hook::CONTINUE;
+            });
+            $libraryFileDao->insertObject($libraryFile);
+            $libraryFileId = (int) $libraryFile->getId();
+        } catch (\Throwable $e) {
+            error_log('xmlEditor fileContract (submission ' . $submissionId . '): ' . $e->getMessage());
+            if ($written && file_exists($path)) {
+                @unlink($path);
+            }
+            return $this->contractError($response, 500, 'filing_failed', 'The signed agreement could not be filed.');
+        }
+
+        // The entry is attributed to the API user, so the signer is named in the message.
+        $logged = false;
+        try {
+            $user = $request->getUser();
+            Repo::eventLog()->add(Repo::eventLog()->newDataObject([
+                'assocType' => Application::ASSOC_TYPE_SUBMISSION,
+                'assocId' => $submissionId,
+                'eventType' => self::EVENT_TYPE_CONTRACT_FILED,
+                'userId' => $user ? (int) $user->getId() : null,
+                'message' => $filing['logMessage'],
+                'isTranslated' => true,
+                'dateLogged' => Core::getCurrentDate(),
+            ]));
+            $logged = true;
+        } catch (\Throwable $e) {
+            error_log('xmlEditor fileContract log (submission ' . $submissionId . '): ' . $e->getMessage());
+        }
+
+        return $response->withJson([
+            'libraryFileId' => $libraryFileId,
+            'logged' => $logged,
+            'alreadyFiled' => false,
+        ], 201);
+    }
+
+    private function contractError($response, int $status, string $error, string $errorMessage)
+    {
+        return $response->withStatus($status)->withJson([
+            'error' => $error,
+            'errorMessage' => $errorMessage,
+        ]);
     }
 
     // ---------------------------------------------------------------------

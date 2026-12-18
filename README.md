@@ -15,13 +15,8 @@ A generic plugin for Open Journal Systems (OJS) that enables editing of XML file
 
 ## Installation
 
-1. Download and extract to `plugins/generic/xmlEditor/`
-2. Install dependencies:
-   ```bash
-   cd plugins/generic/xmlEditor
-   composer install
-   ```
-3. Enable the plugin via Settings > Website > Plugins
+1. Download the release tarball and upload it under Settings > Website > Plugins > Upload a New Plugin, or extract it to `plugins/generic/xmlEditor/`
+2. Enable the plugin via Settings > Website > Plugins
 
 ## Configuration
 
@@ -118,7 +113,7 @@ so another journal's sections can never be read.
 - `title`, `abbrev`: every locale that has a value; `{}` when none has.
 - `inactive`: the section is switched off for new submissions.
 
-## Submission files (file API level 4, release 1.4.0.0)
+## Submission files (file API level 4)
 
 Used by the pubReady Editorial Office. Every route needs an API token of a
 site administrator, journal manager, section editor or assistant of the
@@ -164,6 +159,30 @@ Dependent (17), query (18) and note (3) files are never listed or served.
   the journal or a file of another submission. Both POSTs answer the file's
   row in the list shape.
 - A proof (10) uploaded here is not attached to a galley.
+
+## Signed publishing agreement (plugin API version 3)
+
+pubReady files the signed agreement PDF in OJS when an author has signed it
+(simple electronic signature with audit trail and tamper-evident PDF). The
+audit trail stays in pubReady.
+
+`POST {journal}/api/v1/xmlEditor/submissions/{submissionId}/contracts`
+
+- Needs an API token of a journal manager or section editor of that journal.
+- JSON body: `fileName`, `contentBase64` (a PDF, at most 20 MiB), `sha256` of
+  the PDF bytes, `signedAt` (ISO 8601), `signerName`, `signerEmail`,
+  `provider` (`docuseal`), `providerSubmissionId`, `logMessage` (plain text, at
+  most 500 characters).
+- Stores the PDF in the submission library as type "Contract", named
+  "Publishing agreement (signed)", and writes one entry to the activity log.
+  Answers 201 `{libraryFileId, logged: true, alreadyFiled: false}`.
+- The same PDF again for the same submission answers 200
+  `{libraryFileId, logged: false, alreadyFiled: true}` and stores nothing.
+- Errors are JSON `{error, errorMessage}` with 400, 404 or 413.
+
+Editors then see a "Publishing agreement" tab in the workflow with the signing
+date. The plugin setting "Tell authors in the submission wizard..." adds a
+notice to the review step of the submission wizard. It is off by default.
 
 ## License
 

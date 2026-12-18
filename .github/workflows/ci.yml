@@ -53,12 +53,17 @@ jobs:
 
       - name: Check branch match
         id: check-branch
+        # On a pull request ref_name is "<n>/merge"; compare its target branch.
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+          MATRIX_BRANCH: ${{ matrix.branch }}
+          MATRIX_PHP: ${{ matrix.php }}
         run: |
-          if [ "${{ github.ref_name }}" = "${{ matrix.branch }}" ]; then
-            echo "match=true" >> $GITHUB_OUTPUT
+          if [ "$TARGET_BRANCH" = "$MATRIX_BRANCH" ]; then
+            echo "match=true" >> "$GITHUB_OUTPUT"
           else
-            echo "match=false" >> $GITHUB_OUTPUT
-            echo "Skipping PHP ${{ matrix.php }} - not applicable to branch ${{ github.ref_name }}"
+            echo "match=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping PHP $MATRIX_PHP - not applicable to branch $TARGET_BRANCH"
           fi
 
       - name: Setup PHP
@@ -102,14 +107,11 @@ jobs:
                   'no_unused_imports' => true,
               ])
               ->setFinder(
+                  // 3.4+ keeps its classes in the plugin root; there is no classes/.
                   PhpCsFixer\Finder::create()
-                      ->in(__DIR__ . '/classes')
-                      ->in(__DIR__ . '/controllers')
-                      ->in(__DIR__ . '/tests')
+                      ->in(__DIR__)
+                      ->exclude(['vendor', 'lib', 'locale', 'templates'])
                       ->name('*.php')
-                      ->name('*.inc.php')
-                      ->exclude('vendor')
-                      ->exclude('lib')
               );
           EOF
 
