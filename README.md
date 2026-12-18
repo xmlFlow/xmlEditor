@@ -38,7 +38,7 @@ Plugin settings available under Settings > Website > Plugins > XML Editor Settin
 | stable-3_4_0 | OJS 3.4.x |
 | stable-3_5_0 | OJS 3.5.x |
 
-## System inventory API (read-only, plugin API version 2)
+## System inventory API (read-only, plugin API version 3)
 
 Used by the pubReady plugin dashboard. All routes are `GET`, need an API token
 of a journal manager or site administrator, and are context-routed like the
@@ -119,7 +119,7 @@ so another journal's sections can never be read.
 - `title`, `abbrev`: every locale that has a value; `{}` when none has.
 - `inactive`: the section is switched off for new submissions.
 
-## Submission files (file API level 4, release 1.4.0.0)
+## Submission files (file API level 4)
 
 Used by the pubReady Editorial Office. Every route needs an API token of a
 site administrator, journal manager, section editor or assistant of the
@@ -165,6 +165,33 @@ Dependent (17), query (18) and note (3) files are never listed or served.
   the journal or a file of another submission. Both POSTs answer the file's
   row in the list shape.
 - A proof (10) uploaded here is not attached to a galley.
+
+`system/info` also returns `capabilities`, the optional write routes this
+plugin version offers. Version 1.0.0.0 lists `contracts`.
+
+## Signed publishing agreements (plugin API version 3)
+
+`POST {journal}/api/v1/xmlEditor/submissions/{submissionId}/contracts` files a
+signed publishing agreement in the submission library as a file of type
+"Contract" and writes one entry in the submission's activity log. pubReady calls
+it when DocuSeal reports a completed signature (a simple electronic signature
+with audit trail and tamper-evident PDF).
+
+- Needs an API token of a journal manager, section editor or assistant. A
+  section editor or assistant must be assigned to the submission.
+- JSON body: `fileName`, `contentBase64` (a PDF, at most 20 MiB), `sha256` (of
+  the PDF), `signedAt` (ISO 8601), `signerName`, `signerEmail`,
+  `provider` (`docuseal`), `providerSubmissionId`, `logMessage` (plain text,
+  at most 500 characters).
+- `201 {libraryFileId, logged: true, alreadyFiled: false}` when filed.
+  The same PDF sent again for the same submission answers
+  `200 {libraryFileId, logged: false, alreadyFiled: true}` and changes nothing.
+- Errors: `{error, errorMessage}` with 400, 401, 403, 404, 413 or 500.
+
+The plugin settings have an option, off by default, that adds one line to the
+submission acknowledgement e-mail: "The publisher will send you the publishing
+agreement for electronic signature by e-mail." The editorial workflow shows a
+read-only line once a signed agreement is filed.
 
 ## License
 

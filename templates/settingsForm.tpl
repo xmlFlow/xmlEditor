@@ -224,6 +224,12 @@
 		{/fbvFormSection}
 	{/fbvFormArea}
 
+	{fbvFormArea id="xmlEditorSigningSettings" title="plugins.generic.xmlEditor.settings.signing"}
+		{fbvFormSection list="true"}
+			{fbvElement type="checkbox" id="signingNoticeEnabled" value="1" checked=$signingNoticeEnabled label="plugins.generic.xmlEditor.settings.signingNoticeEnabled"}
+		{/fbvFormSection}
+	{/fbvFormArea}
+
 	{fbvFormButtons}
 </form>
 
