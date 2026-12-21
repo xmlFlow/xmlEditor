@@ -84,8 +84,9 @@ class PubreadyCommentsHandler extends Handler
             [
                 'commentAction' => $request->getUserVar('commentAction'),
                 'commentId' => $request->getUserVar('commentId'),
-                'content' => $request->getUserVar('content'),
-                'note' => $request->getUserVar('note'),
+                // Raw POST, not getUserVar(): that trims, and contract §3.3 keeps texts unchanged.
+                'content' => $_POST['content'] ?? null,
+                'note' => $_POST['note'] ?? null,
             ],
             $access['actor'],
             $notifyEditors
