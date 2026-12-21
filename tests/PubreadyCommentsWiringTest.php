@@ -116,14 +116,14 @@ class PubreadyCommentsWiringTest extends TestCase
         }
     }
 
-    /** @return array<string, array{0: string}> */
-    public static function localeFiles(): array
+    public function testEveryNewLocaleKeyExists(): void
     {
-        return ['en_US' => ['locale/en_US/locale.po'], 'de_DE' => ['locale/de_DE/locale.po']];
+        foreach (['locale/en_US/locale.po', 'locale/de_DE/locale.po'] as $file) {
+            $this->assertLocaleKeys($file);
+        }
     }
 
-    /** @dataProvider localeFiles */
-    public function testEveryNewLocaleKeyExists(string $file): void
+    private function assertLocaleKeys(string $file): void
     {
         $po = self::read($file);
         foreach ([
@@ -161,7 +161,7 @@ class PubreadyCommentsWiringTest extends TestCase
             'plugins.generic.xmlEditor.settings.pubready.journalIdInvalid',
             'plugins.generic.xmlEditor.settings.pubready.secretInvalid',
         ] as $key) {
-            $this->assertStringContainsString('msgid "' . $key . '"', $po, $key);
+            $this->assertStringContainsString('msgid "' . $key . '"', $po, $file . ': ' . $key);
         }
     }
 
