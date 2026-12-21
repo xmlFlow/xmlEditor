@@ -3,6 +3,7 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
+use APP\template\TemplateManager;
 use APP\plugins\generic\xmlEditor\controllers\PubreadyCommentsHandler;
 use APP\plugins\generic\xmlEditor\controllers\XmlEditorHandler;
 use PKP\core\JSONMessage;
@@ -33,6 +34,7 @@ class XmlEditorPlugin extends GenericPlugin
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
                 Hook::add('APIHandler::endpoints::plugin', [$this, 'addApiRoutes']);
                 Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
+                Hook::add('TemplateManager::setupBackendPage', [$this, 'addPubreadyCommentsEntry']);
 
                 // OJS lists no CONTRACT library category; the submission
                 // library grid builds its categories from these maps, so a
@@ -84,6 +86,49 @@ class XmlEditorPlugin extends GenericPlugin
             (bool) $this->getSetting($context->getId(), SigningNotice::SETTING),
             $step,
             SigningNotice::text(__(SigningNotice::LOCALE_KEY))
+        );
+        return Hook::CONTINUE;
+    }
+
+    /**
+     * The "pubReady comments (N open)" entry in the header of the 3.5 workflow
+     * (Vue; the workflow store's getHeaderItems). Only when the journal has
+     * the pubReady comments settings; the count endpoint checks the user.
+     *
+     * @hook TemplateManager::setupBackendPage
+     */
+    public function addPubreadyCommentsEntry(string $hookName): bool
+    {
+        $request = Application::get()->getRequest();
+        $context = $request->getContext();
+        if (!$context || !$request->getUser()) {
+            return Hook::CONTINUE;
+        }
+        $contextId = (int) $context->getId();
+        $config = PubreadyCommentsSettings::config(
+            $this->getSetting($contextId, PubreadyCommentsSettings::BASE_URL),
+            $this->getSetting($contextId, PubreadyCommentsSettings::JOURNAL_ID),
+            $this->getSetting($contextId, PubreadyCommentsSettings::SECRET)
+        );
+        if ($config === null) {
+            return Hook::CONTINUE;
+        }
+
+        $templateMgr = TemplateManager::getManager($request);
+        $templateMgr->addJavaScript(
+            'xmlEditorPubreadyCommentsConfig',
+            PubreadyCommentsEntry::inlineConfig(
+                $request->url(null, 'xmlEditor', 'pubreadyCommentsCount', ['__SUBMISSION_ID__']),
+                $request->url(null, 'xmlEditor', 'pubreadyComments', ['__SUBMISSION_ID__']),
+                __('plugins.generic.xmlEditor.pubreadyComments.entry'),
+                __('plugins.generic.xmlEditor.pubreadyComments.entryCount', ['count' => '__COUNT__'])
+            ),
+            ['inline' => true, 'contexts' => 'backend']
+        );
+        $templateMgr->addJavaScript(
+            'xmlEditorPubreadyCommentsEntry',
+            $request->getBaseUrl() . '/' . $this->getPluginPath() . '/js/pubreadyCommentsEntry.js',
+            ['contexts' => 'backend', 'priority' => TemplateManager::STYLE_SEQUENCE_LAST]
         );
         return Hook::CONTINUE;
     }
