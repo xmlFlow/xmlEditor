@@ -29,7 +29,7 @@
 		<div class="xpc__notice xpc__notice--error" role="alert">{translate key="plugins.generic.xmlEditor.pubreadyComments.unavailable"}</div>
 		{if $keptText}
 			<label for="xpcKeptText">{translate key="plugins.generic.xmlEditor.pubreadyComments.yourText"}</label>
-			<textarea id="xpcKeptText" readonly>{$keptText|escape:"htmlall"}</textarea>
+			<textarea id="xpcKeptText" readonly>{$keptText|escape:"htmlall":"UTF-8"}</textarea>
 		{/if}
 	{elseif !$comments}
 		<p>{translate key="plugins.generic.xmlEditor.pubreadyComments.none"}</p>
@@ -82,7 +82,7 @@
 						<input type="hidden" name="action" value="reply">
 						<input type="hidden" name="commentId" value="{$comment.id|escape}">
 						<label for="xpc-reply-{$comment.id|escape}">{translate key="plugins.generic.xmlEditor.pubreadyComments.reply"}</label>
-						<textarea id="xpc-reply-{$comment.id|escape}" name="content" maxlength="{$maxContent|escape}" required>{if $keptAction === 'reply' && $keptCommentId === $comment.id}{$keptText|escape:"htmlall"}{/if}</textarea>
+						<textarea id="xpc-reply-{$comment.id|escape}" name="content" maxlength="{$maxContent|escape}" required>{if $keptAction === 'reply' && $keptCommentId === $comment.id}{$keptText|escape:"htmlall":"UTF-8"}{/if}</textarea>
 						<button type="submit" class="pkpButton">{translate key="plugins.generic.xmlEditor.pubreadyComments.sendReply"}</button>
 					</form>
 
@@ -92,7 +92,7 @@
 							<input type="hidden" name="action" value="resolve">
 							<input type="hidden" name="commentId" value="{$comment.id|escape}">
 							<label for="xpc-note-{$comment.id|escape}">{translate key="plugins.generic.xmlEditor.pubreadyComments.note"}</label>
-							<textarea id="xpc-note-{$comment.id|escape}" name="note" maxlength="{$maxNote|escape}">{if $keptAction === 'resolve' && $keptCommentId === $comment.id}{$keptText|escape:"htmlall"}{/if}</textarea>
+							<textarea id="xpc-note-{$comment.id|escape}" name="note" maxlength="{$maxNote|escape}">{if $keptAction === 'resolve' && $keptCommentId === $comment.id}{$keptText|escape:"htmlall":"UTF-8"}{/if}</textarea>
 							<button type="submit" class="pkpButton">{translate key="plugins.generic.xmlEditor.pubreadyComments.resolve"}</button>
 						</form>
 					{else}
