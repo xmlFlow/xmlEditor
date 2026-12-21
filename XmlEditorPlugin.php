@@ -3,9 +3,9 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
-use APP\template\TemplateManager;
 use APP\plugins\generic\xmlEditor\controllers\PubreadyCommentsHandler;
 use APP\plugins\generic\xmlEditor\controllers\XmlEditorHandler;
+use APP\template\TemplateManager;
 use PKP\core\JSONMessage;
 use PKP\handler\APIHandler;
 use PKP\linkAction\LinkAction;
