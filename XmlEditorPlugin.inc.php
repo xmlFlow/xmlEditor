@@ -72,6 +72,15 @@ class XmlEditorPlugin extends GenericPlugin
 		return $this->metadataService;
 	}
 
+	/**
+	 * @copydoc Plugin::getInstallEmailTemplatesFile()
+	 * Author-comment e-mails (classes/CommentMailer.inc.php).
+	 */
+	public function getInstallEmailTemplatesFile()
+	{
+		return $this->getPluginPath() . '/emailTemplates.xml';
+	}
+
 	public function getCanEnable(): bool
 	{
 		return $this->isApiSymlinkPossible();
