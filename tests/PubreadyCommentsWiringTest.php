@@ -194,4 +194,18 @@ class PubreadyCommentsWiringTest extends TestCase
         $mailer = self::method(self::read('classes/CommentMailer.inc.php'), 'commentsUrl', 800);
         $this->assertMatchesRegularExpression("/ROUTE_PAGE,.*?'xmlEditor',\\s*'comments',\\s*\\[\\(int\\) \\\$submission->getId\\(\\)\\]/s", $mailer);
     }
+
+    /**
+     * Contract §3.3: reply and note texts reach pubReady unchanged. OJS's
+     * getUserVar() trims every string, so an author's leading indent or
+     * trailing newline would be lost; the handler reads them from $_POST.
+     */
+    public function testReplyAndNoteTextsAreReadUntrimmedFromPost(): void
+    {
+        $action = self::method(self::read('controllers/PubreadyCommentsHandler.inc.php'), 'commentAction');
+        $this->assertStringContainsString("'content' => \$_POST['content'] ?? null,", $action);
+        $this->assertStringContainsString("'note' => \$_POST['note'] ?? null,", $action);
+        $this->assertStringNotContainsString("getUserVar('content')", $action);
+        $this->assertStringNotContainsString("getUserVar('note')", $action);
+    }
 }
