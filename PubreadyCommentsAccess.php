@@ -48,13 +48,15 @@ final class PubreadyCommentsAccess
 
     /**
      * The actor sent to pubReady (contract §2.3): no control characters,
-     * trimmed, at most 255 code points, never empty.
+     * trimmed, at most 255 code points, never empty. U+2028/U+2029 become
+     * spaces too: json_encode writes each as a six-byte escape, and 255 of
+     * them would push the actor header past the contract's 2048 characters.
      *
      * @return array{ojsUserId: int, name: string, role: string}
      */
     public static function actor(int $ojsUserId, string $fullName, string $role): array
     {
-        $name = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $fullName) ?? '';
+        $name = preg_replace('/[\x00-\x1F\x7F\x{2028}\x{2029}]+/u', ' ', $fullName) ?? '';
         $name = trim(preg_replace('/ {2,}/', ' ', $name) ?? '');
         $name = mb_substr($name, 0, self::MAX_NAME, 'UTF-8');
         if ($name === '') {
