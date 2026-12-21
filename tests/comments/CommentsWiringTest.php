@@ -124,4 +124,17 @@ class CommentsWiringTest extends TestCase
         $this->assertStringContainsString('->notifyEditorsAuthorAction(', $body);
         $this->assertStringContainsString('$this->editorNotifier()', self::methodBody(self::source('comments/CommentsHandler.php'), 'commentAction'));
     }
+
+    /**
+     * Contract §3.3: reply and note texts reach pubReady unchanged. OJS's
+     * getUserVar() trims every string, so an author's leading indent or
+     * trailing newline would be lost; the handler reads them from $_POST.
+     */
+    public function testReplyAndNoteTextsAreReadUntrimmedFromPost(): void
+    {
+        $handler = self::source('comments/CommentsHandler.php');
+        $this->assertStringContainsString("['content' => \$_POST['content'] ?? null, 'note' => \$_POST['note'] ?? null]", $handler);
+        $this->assertStringNotContainsString("getUserVar('content')", $handler);
+        $this->assertStringNotContainsString("getUserVar('note')", $handler);
+    }
 }
