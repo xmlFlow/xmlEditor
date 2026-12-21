@@ -48,12 +48,16 @@ class PubreadyCommentsHandler extends Handler
     {
         $submission = $this->submissionOf($args, $request);
         $controller = $this->plugin->pubreadyCommentsController($request, $submission);
+        $this->refuseWithoutAccess($request, $controller);
         $this->render($request, $submission, $controller->page((int) $submission->getId()), null, null);
     }
 
     public function commentAction($args, $request)
     {
         $submission = $this->submissionOf($args, $request);
+        $controller = $this->plugin->pubreadyCommentsController($request, $submission);
+        // Before the CSRF answer too: that page also prints the submission title.
+        $this->refuseWithoutAccess($request, $controller);
         if (!$request->isPost() || !$request->checkCSRF()) {
             http_response_code(400);
             $this->render($request, $submission, ['status' => 400, 'state' => 'unavailable', 'role' => null, 'openCount' => 0, 'comments' => []], 'plugins.generic.xmlEditor.comments.error.expired', null);
@@ -64,7 +68,6 @@ class PubreadyCommentsHandler extends Handler
         $text = $request->getUserVar('text');
         $text = is_string($text) ? $text : '';
 
-        $controller = $this->plugin->pubreadyCommentsController($request, $submission);
         $result = $controller->act((int) $submission->getId(), $action, $commentId, $text);
 
         if ($result['state'] === 'done') {
@@ -98,6 +101,19 @@ class PubreadyCommentsHandler extends Handler
         return $submission;
     }
 
+    /**
+     * Any role in the journal reaches this handler; without a role on THIS
+     * submission nothing is rendered, so another author's unpublished title
+     * never shows.
+     */
+    private function refuseWithoutAccess($request, $controller): void
+    {
+        if (!$controller->mayAccess()) {
+            $request->getRouter()->handleAuthorizationFailure($request, 'user.authorization.accessDenied');
+            exit;
+        }
+    }
+
     private function anchor(string $commentId): ?string
     {
         return preg_match('/^[A-Za-z0-9-]{1,36}$/D', $commentId) ? 'comment-' . $commentId : null;
@@ -123,7 +139,7 @@ class PubreadyCommentsHandler extends Handler
             'pubreadyMessageKey' => $messageKey,
             'pubreadyKept' => $kept ?? ['commentId' => '', 'action' => '', 'text' => ''],
             'pubreadySubmissionId' => $submissionId,
-            'pubreadySubmissionTitle' => (string) $submission->getCurrentPublication()?->getLocalizedFullTitle(),
+            'pubreadySubmissionTitle' => $page['state'] === 'forbidden' ? '' : (string) $submission->getCurrentPublication()?->getLocalizedFullTitle(),
             'pubreadyBackUrl' => $backUrl,
             'pubreadyActionUrl' => PubreadyCommentsPage::url($request, null, $submissionId, PubreadyCommentsPage::OP_ACTION),
             'pubreadyMaxContent' => PubreadyCommentsClient::MAX_CONTENT,
