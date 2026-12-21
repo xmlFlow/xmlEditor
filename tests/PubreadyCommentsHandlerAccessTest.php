@@ -28,6 +28,7 @@ class PubreadyCommentsHandlerAccessTest extends TestCase
     }
 
     /** @dataProvider ops */
+    #[\PHPUnit\Framework\Attributes\DataProvider('ops')]
     public function testRefusesBeforeRendering(string $op): void
     {
         $body = self::method($op);

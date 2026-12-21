@@ -125,6 +125,15 @@ class CommentMailerTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * PHPUnit 12 points error_log at its own capture right before the test
+     * method runs (after setUp), so a test that reads the log sets it here.
+     */
+    private function captureErrorLog(): void
+    {
+        ini_set('error_log', $this->logFile);
+    }
+
     private static function row(int $userId, int $roleId): object
     {
         return (object) ['user_id' => $userId, 'role_id' => $roleId];
@@ -177,6 +186,7 @@ class CommentMailerTest extends TestCase
     }
 
     /** @dataProvider badCounts */
+    #[\PHPUnit\Framework\Attributes\DataProvider('badCounts')]
     public function testBadCountIsRefused($count): void
     {
         $result = CommentMailer::validateNotice(['kind' => 'shared', 'count' => $count]);
@@ -396,6 +406,7 @@ class CommentMailerTest extends TestCase
 
     public function testAFailedMailIsCountedOutAndLoggedWithoutTheAddress(): void
     {
+        $this->captureErrorLog();
         $mailer = $this->mailer();
         $mailer->failFor = [1];
 
@@ -410,6 +421,7 @@ class CommentMailerTest extends TestCase
 
     public function testALookupFailureNeverReachesTheCaller(): void
     {
+        $this->captureErrorLog();
         $mailer = $this->mailer();
         $mailer->rowsThrow = true;
 
