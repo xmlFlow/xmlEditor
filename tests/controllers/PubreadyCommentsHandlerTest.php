@@ -1,0 +1,118 @@
+<?php
+
+namespace APP\plugins\generic\xmlEditor\tests\controllers;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Source-level checks for the pubReady comments page handler, which needs an
+ * OJS bootstrap to run: routing, the access check before every pubReady call,
+ * CSRF on the POST, and escaping in the template.
+ */
+class PubreadyCommentsHandlerTest extends TestCase
+{
+    private string $handler;
+    private string $plugin;
+    private string $template;
+
+    protected function setUp(): void
+    {
+        $root = dirname(__FILE__) . '/../..';
+        $this->handler = file_get_contents($root . '/controllers/PubreadyCommentsHandler.php');
+        $this->plugin = file_get_contents($root . '/XmlEditorPlugin.php');
+        $this->template = file_get_contents($root . '/templates/pubreadyComments.tpl');
+    }
+
+    private function methodBody(string $name): string
+    {
+        preg_match('/function ' . $name . '\(.*?(?=\n    (?:public|private|protected) function |\n}\s*$)/s', $this->handler, $m);
+        $this->assertNotEmpty($m, "$name should be defined");
+        return $m[0];
+    }
+
+    public function testPluginRoutesBothOpsToTheHandlerInstance(): void
+    {
+        $this->assertStringContainsString("case 'xmlEditor/pubreadyComments':", $this->plugin);
+        $this->assertStringContainsString("case 'xmlEditor/pubreadyCommentsCount':", $this->plugin);
+        $this->assertStringContainsString('new PubreadyCommentsHandler($this)', $this->plugin);
+    }
+
+    public function testHandlerNeedsALoggedInUserWithARoleInTheJournal(): void
+    {
+        $this->assertStringContainsString('new ContextAccessPolicy($request, $roleAssignments)', $this->methodBody('authorize'));
+        foreach (['ROLE_ID_SITE_ADMIN', 'ROLE_ID_MANAGER', 'ROLE_ID_SUB_EDITOR', 'ROLE_ID_ASSISTANT', 'ROLE_ID_AUTHOR'] as $role) {
+            $this->assertStringContainsString("Role::{$role}", $this->handler);
+        }
+        $this->assertStringNotContainsString('ROLE_ID_REVIEWER', $this->handler);
+        $this->assertStringNotContainsString('ROLE_ID_READER', $this->handler);
+    }
+
+    /** No pubReady call may happen before the per-submission check. */
+    public function testEveryOpChecksTheSubmissionBeforeCallingPubready(): void
+    {
+        foreach (['pubreadyComments', 'pubreadyCommentsCount'] as $op) {
+            $body = $this->methodBody($op);
+            $check = strpos($body, '$this->authorise(');
+            $this->assertNotFalse($check, "$op must call authorise()");
+            foreach (['->listComments(', '->reply(', '->resolve(', '->reopen(', '$this->client('] as $call) {
+                $pos = strpos($body, $call);
+                if ($pos !== false) {
+                    $this->assertGreaterThan($check, $pos, "$op calls $call before authorise()");
+                }
+            }
+        }
+    }
+
+    public function testAuthoriseUsesTheAccessRulesAndTheSubmissionsJournal(): void
+    {
+        $body = $this->methodBody('authorise');
+        $this->assertStringContainsString("getData('contextId')", $body);
+        $this->assertStringContainsString('StageAssignment::withSubmissionIds(', $body);
+        $this->assertStringContainsString('->withUserId(', $body);
+        $this->assertStringContainsString('PubreadyCommentsAccess::roleFor(', $body);
+        $this->assertStringContainsString('PubreadyCommentsAccess::actor(', $body);
+        $this->assertStringContainsString('AccessDeniedHttpException', $body);
+        $this->assertStringContainsString('NotFoundHttpException', $body);
+    }
+
+    public function testPostActionsNeedTheCsrfToken(): void
+    {
+        $body = $this->methodBody('pubreadyComments');
+        $csrf = strpos($body, '$request->checkCSRF()');
+        $this->assertNotFalse($csrf);
+        $this->assertLessThan(strpos($body, '$this->runAction('), $csrf);
+        $this->assertStringContainsString('isPost()', $body);
+    }
+
+    public function testCountUsesAShortTimeoutAndNeverFailsThePage(): void
+    {
+        $body = $this->methodBody('pubreadyCommentsCount');
+        $this->assertMatchesRegularExpression('/->listComments\(\$submissionId, \$actor, self::COUNT_TIMEOUT\)/', $body);
+        $this->assertMatchesRegularExpression('/COUNT_TIMEOUT = [0-3](\.\d+)?;/', $this->handler);
+        $this->assertStringContainsString('new JSONMessage(true', $body);
+    }
+
+    public function testFailuresAreLoggedWithoutText(): void
+    {
+        $this->assertStringContainsString('error_log(PubreadyCommentsClient::logLine(', $this->handler);
+        $this->assertStringNotContainsString('getSetting($contextId, PubreadyCommentsSettings::SECRET)) . ', $this->handler);
+    }
+
+    public function testRealClientUsesOjsGuzzle(): void
+    {
+        $this->assertStringContainsString('new GuzzlePubreadyTransport(Application::get()->getHttpClient())', $this->handler);
+    }
+
+    /** backend.tpl mounts the page as a Vue template: user text must not be compiled. */
+    public function testTemplateEscapesEveryValueAndIsNotCompiledByVue(): void
+    {
+        $this->assertStringContainsString('v-pre', $this->template);
+        preg_match_all('/\{\$[^}]+\}/', $this->template, $m);
+        $this->assertNotEmpty($m[0]);
+        foreach ($m[0] as $output) {
+            $this->assertMatchesRegularExpression('/\|escape(:"?(html|url)"?)?\}$/', $output, "$output must be escaped");
+        }
+        $this->assertStringNotContainsString('nofilter', $this->template);
+        $this->assertStringContainsString('{csrf}', $this->template);
+    }
+}

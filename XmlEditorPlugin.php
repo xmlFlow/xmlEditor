@@ -3,6 +3,7 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
+use APP\plugins\generic\xmlEditor\controllers\PubreadyCommentsHandler;
 use APP\plugins\generic\xmlEditor\controllers\XmlEditorHandler;
 use PKP\core\JSONMessage;
 use PKP\handler\APIHandler;
@@ -174,6 +175,10 @@ class XmlEditorPlugin extends GenericPlugin
             case 'xmlEditor/deleteIssueGalley':
             case 'xmlEditor/listIssueGalleys':
                 $handler = new XmlEditorHandler($this);
+                return true;
+            case 'xmlEditor/pubreadyComments':
+            case 'xmlEditor/pubreadyCommentsCount':
+                $handler = new PubreadyCommentsHandler($this);
                 return true;
         }
 
