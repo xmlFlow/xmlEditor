@@ -188,6 +188,50 @@ submission acknowledgement e-mail: "The publisher will send you the publishing
 agreement for electronic signature by e-mail." The editorial workflow shows a
 read-only line once a signed agreement is filed.
 
+## pubReady comments for authors
+
+Authors and editors can read and answer, in OJS, the pubReady comments that
+the editorial office has shared with the author. pubReady stays the only copy:
+the plugin calls pubReady from the OJS server (the browser never talks to
+pubReady). Authors can reply, resolve (with an optional note) and reopen; they
+cannot start new comments.
+
+**Setup** (plugin settings, per journal): the pubReady address (an `https://`
+origin such as `https://www.pubready.app`; `http://` only for `localhost`), the
+pubReady journal id and the comments secret. Copy all three from the journal's
+OJS settings in pubReady. The secret is shown in pubReady once; in OJS it is a
+password field that is never filled back, and leaving it empty on save keeps
+the stored secret. Clearing the address and the journal id switches the
+feature off.
+
+**Who sees it**: authors assigned to the submission (they act as `author`),
+journal managers, section editors and assistants assigned to the submission,
+and journal managers without an assignment (they act as `editor`). The check
+runs in OJS before any call to pubReady; everyone else gets 403 and no call.
+
+**Where**:
+
+- A "pubReady comments (N open)" tab on the author dashboard and on the
+  editorial workflow page, linking to the comments page. It is only shown when
+  the feature is set up and the user may see the comments. The count call
+  times out after 2 seconds; if pubReady does not answer, the tab says
+  "Comments are not available right now. Please try again later." The OJS
+  page always renders.
+- `{journal}/xmlEditor/comments/{submissionId}`: open comments first, each with
+  the quoted passage, section, comment, replies and status, and Reply,
+  Resolve / Reopen forms. The forms post to
+  `{journal}/xmlEditor/commentAction/{submissionId}` with the OJS CSRF token.
+  If an action fails, the typed text stays in the form.
+
+**Channel**: every request is signed with HMAC-SHA256 under the per-journal
+secret (headers `X-Pubready-Journal`, `-Timestamp`, `-Nonce`, `-Actor`,
+`-Signature`; contract v1 in pubReady, `docs/ojs-author-comments-contract.md`).
+Requests use OJS's HTTP client with TLS verification, a 5 second timeout and no
+redirects. The secret, the signature and request bodies are never logged;
+failures are written to the PHP error log with the submission id and status
+only. `tests/fixtures/pubready-comments-hmac-vectors.json` holds the shared
+test vectors (test-only keys).
+
 ## License
 
 This work is licensed under the [Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
