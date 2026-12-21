@@ -59,8 +59,56 @@ msgstr "pubReady-Kommentare"
 msgid "plugins.generic.xmlEditor.pubreadyComments.entryCount"
 msgstr "pubReady-Kommentare ({$count} offen)"
 
-msgid "plugins.generic.xmlEditor.pubreadyComments.submission"
-msgstr "Einreichung"
+msgid "plugins.generic.xmlEditor.pubreadyComments.heading"
+msgstr "Kommentare des Produktionsteams"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.fromPubready"
+msgstr "aus pubReady"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.backTo"
+msgstr "Zurück zur Einreichung {$id}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.filter"
+msgstr "Kommentare filtern"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.empty.open"
+msgstr "Nichts mehr zu beantworten. Vielen Dank!"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.empty.resolved"
+msgstr "Noch keine erledigten Kommentare."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.number"
+msgstr "Kommentar {$number} von {$total}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.role"
+msgstr "Produktionsteam"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.quoted"
+msgstr "Stelle in Ihrem Artikel"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.title"
+msgstr "Ihr Fortschritt"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress"
+msgstr "{$resolved} von {$total} Kommentaren erledigt"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.open"
+msgstr "{$waiting} warten noch auf Ihre Antwort"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.done"
+msgstr "alles erledigt"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.label"
+msgstr "Erledigte Kommentare"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.title"
+msgstr "So funktioniert es"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.ask"
+msgstr "Das Produktionsteam markiert Stellen in Ihrem Artikel und stellt hier Fragen. Ihre Antworten gehen direkt an das Team zurück."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.resolve"
+msgstr "Markieren Sie einen Kommentar als erledigt, wenn nichts mehr zu tun ist. Sie können ihn jederzeit wieder öffnen."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.openCount"
 msgstr "Offene Kommentare: {$openCount}"
@@ -86,9 +134,6 @@ msgstr "Erledigt"
 msgid "plugins.generic.xmlEditor.pubreadyComments.status.wontFix"
 msgstr "Wird nicht geändert"
 
-msgid "plugins.generic.xmlEditor.pubreadyComments.section"
-msgstr "Abschnitt"
-
 msgid "plugins.generic.xmlEditor.pubreadyComments.closedBy"
 msgstr "Geschlossen von"
 
@@ -101,11 +146,17 @@ msgstr "Antworten"
 msgid "plugins.generic.xmlEditor.pubreadyComments.reply"
 msgstr "Ihre Antwort"
 
+msgid "plugins.generic.xmlEditor.pubreadyComments.replyOpen"
+msgstr "Antworten"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.replyPlaceholder"
+msgstr "Beantworten Sie die Frage oder erklären Sie, was Sie geändert haben"
+
 msgid "plugins.generic.xmlEditor.pubreadyComments.sendReply"
 msgstr "Antwort senden"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.note"
-msgstr "Notiz (optional)"
+msgstr "Was haben Sie geändert? (optional)"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.resolve"
 msgstr "Als erledigt markieren"
@@ -114,13 +165,13 @@ msgid "plugins.generic.xmlEditor.pubreadyComments.reopen"
 msgstr "Wieder öffnen"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.done.reply"
-msgstr "Ihre Antwort wurde gesendet."
+msgstr "Ihre Antwort wurde an das Produktionsteam gesendet."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.done.resolve"
-msgstr "Der Kommentar ist als erledigt markiert."
+msgstr "Kommentar als erledigt markiert. Sie finden ihn unter „Erledigt“."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.done.reopen"
-msgstr "Der Kommentar ist wieder offen."
+msgstr "Kommentar wieder geöffnet."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.error.request"
 msgstr "Diese Aktion war nicht möglich. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal."

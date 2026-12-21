@@ -122,8 +122,56 @@ msgstr "pubReady comments"
 msgid "plugins.generic.xmlEditor.pubreadyComments.entryCount"
 msgstr "pubReady comments ({$count} open)"
 
-msgid "plugins.generic.xmlEditor.pubreadyComments.submission"
-msgstr "Submission"
+msgid "plugins.generic.xmlEditor.pubreadyComments.heading"
+msgstr "Comments from the production team"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.fromPubready"
+msgstr "from pubReady"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.backTo"
+msgstr "Back to submission {$id}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.filter"
+msgstr "Filter comments"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.empty.open"
+msgstr "Nothing left to answer. Thank you!"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.empty.resolved"
+msgstr "No resolved comments yet."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.number"
+msgstr "Comment {$number} of {$total}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.role"
+msgstr "Production team"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.quoted"
+msgstr "Passage in your article"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.title"
+msgstr "Your progress"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress"
+msgstr "{$resolved} of {$total} comments resolved"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.open"
+msgstr "{$waiting} still need your answer"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.done"
+msgstr "all done"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.label"
+msgstr "Comments resolved"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.title"
+msgstr "How this works"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.ask"
+msgstr "The production team marks passages in your article and asks questions here. Your replies go straight back to them."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.resolve"
+msgstr "Mark a comment as resolved when nothing more is needed. You can reopen it at any time."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.openCount"
 msgstr "Open comments: {$openCount}"
@@ -147,10 +195,7 @@ msgid "plugins.generic.xmlEditor.pubreadyComments.status.resolved"
 msgstr "Resolved"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.status.wontFix"
-msgstr "Will not be changed"
-
-msgid "plugins.generic.xmlEditor.pubreadyComments.section"
-msgstr "Section"
+msgstr "Won't fix"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.closedBy"
 msgstr "Closed by"
@@ -164,11 +209,17 @@ msgstr "Replies"
 msgid "plugins.generic.xmlEditor.pubreadyComments.reply"
 msgstr "Your reply"
 
+msgid "plugins.generic.xmlEditor.pubreadyComments.replyOpen"
+msgstr "Reply"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.replyPlaceholder"
+msgstr "Answer the question or explain what you changed"
+
 msgid "plugins.generic.xmlEditor.pubreadyComments.sendReply"
 msgstr "Send reply"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.note"
-msgstr "Note (optional)"
+msgstr "What did you change? (optional)"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.resolve"
 msgstr "Mark as resolved"
@@ -177,13 +228,13 @@ msgid "plugins.generic.xmlEditor.pubreadyComments.reopen"
 msgstr "Reopen"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.done.reply"
-msgstr "Your reply was sent."
+msgstr "Your reply was sent to the production team."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.done.resolve"
-msgstr "The comment is marked as resolved."
+msgstr "Comment marked as resolved. You find it under “Resolved”."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.done.reopen"
-msgstr "The comment is open again."
+msgstr "Comment reopened."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.error.request"
 msgstr "This action could not be done. Please reload the page and try again."

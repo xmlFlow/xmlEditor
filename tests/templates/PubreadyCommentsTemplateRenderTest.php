@@ -78,6 +78,14 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
             'actionUrl' => 'https://ojs.example/index.php/j/xmlEditor/pubreadyComments/42?a=1&b=2',
             'doneKey' => null,
             'errorKey' => null,
+            'show' => 'open',
+            'openTotal' => 1,
+            'resolvedTotal' => 0,
+            'total' => 1,
+            'progressPct' => 0,
+            'backUrl' => 'https://ojs.example/index.php/j/dashboard/mySubmissions?workflowSubmissionId=42',
+            'openTabUrl' => 'https://ojs.example/index.php/j/xmlEditor/pubreadyComments/42',
+            'resolvedTabUrl' => 'https://ojs.example/index.php/j/xmlEditor/pubreadyComments/42?show=resolved',
             'keptCommentId' => null,
             'keptAction' => null,
             'keptText' => null,
@@ -98,7 +106,10 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
             'content' => 'Please give the unit.',
             'authorName' => 'Dr. Petra Weber',
             'createdAt' => '2026-12-21 09:30 UTC',
-            'resolved' => $status === 'open' ? null : ['byName' => 'Jana', 'at' => '2026-12-21 11:00 UTC', 'viaOjs' => true, 'note' => 'Done'],
+            'number' => 1,
+            'initials' => 'PW',
+            'createdAtLabel' => '2026-12-21 10:30',
+            'resolved' => $status === 'open' ? null : ['byName' => 'Jana', 'at' => '2026-12-21 11:00 UTC', 'atLabel' => '2026-12-21 12:00', 'viaOjs' => true, 'note' => 'Done'],
             'replies' => [],
         ], $over);
     }
@@ -107,25 +118,41 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
     public function testHtmlInEveryPubreadyStringStaysText(): void
     {
         $evil = self::EVIL;
-        $html = $this->render([
+        $vars = [
             'submissionTitle' => $evil,
+            'openTotal' => 1,
+            'resolvedTotal' => 1,
+            'total' => 2,
             'comments' => [
                 self::comment('c1', 'open', [
                     'quotedText' => $evil, 'sectionId' => $evil, 'content' => $evil, 'authorName' => $evil, 'createdAt' => $evil,
-                    'replies' => [['authorName' => $evil, 'content' => $evil, 'createdAt' => $evil, 'viaOjs' => false]],
+                    'initials' => $evil, 'createdAtLabel' => $evil,
+                    'replies' => [['authorName' => $evil, 'content' => $evil, 'createdAt' => $evil, 'viaOjs' => false, 'initials' => $evil, 'createdAtLabel' => $evil]],
                 ]),
-                self::comment('c2', 'wont_fix', ['resolved' => ['byName' => $evil, 'at' => $evil, 'viaOjs' => false, 'note' => $evil]]),
+                self::comment('c2', 'wont_fix', ['resolved' => ['byName' => $evil, 'at' => $evil, 'atLabel' => $evil, 'viaOjs' => false, 'note' => $evil]]),
             ],
-        ]);
-        $this->assertStringNotContainsString('<script', $html);
-        $this->assertStringNotContainsString('<img', $html);
-        $this->assertStringNotContainsString('<a ', $html, 'the page has no links, so none can come from a comment');
-        $this->assertStringNotContainsString('href="', $html);
-        $this->assertStringNotContainsString('onerror=alert', str_replace('onerror=alert(2)&gt;', '', $html));
-        $this->assertSame(12, substr_count($html, '&lt;script&gt;alert(1)&lt;/script&gt;'), 'title; author, date, section, quote, content; reply author, date, text; closer, date, note');
-        $this->assertStringContainsString('&quot;q&quot; &#039;s&#039;', $html);
-        // A URL in a comment is plain text, never turned into a link.
-        $this->assertStringContainsString('https://evil.example/', $html);
+        ];
+        $counts = ['open' => 10, 'resolved' => 4];
+        foreach ($counts as $show => $count) {
+            $html = $this->render(['show' => $show] + $vars);
+            $this->assertStringNotContainsString('<script', $html);
+            $this->assertStringNotContainsString('<img', $html);
+            // The only links are the three OJS-built addresses; none can come from a comment.
+            $this->assertSame(3, substr_count($html, '<a '));
+            preg_match_all('/href="([^"]*)"/', $html, $hrefs);
+            $this->assertSame([
+                'https://ojs.example/index.php/j/dashboard/mySubmissions?workflowSubmissionId=42',
+                'https://ojs.example/index.php/j/xmlEditor/pubreadyComments/42',
+                'https://ojs.example/index.php/j/xmlEditor/pubreadyComments/42?show=resolved',
+            ], $hrefs[1]);
+            $this->assertStringNotContainsString('onerror=alert', str_replace('onerror=alert(2)&gt;', '', $html));
+            $this->assertSame($count, substr_count($html, '&lt;script&gt;alert(1)&lt;/script&gt;'), $show === 'open'
+                ? 'title; initials, author, date, quote, content; reply initials, author, date, text'
+                : 'title; closer, date, note');
+            $this->assertStringContainsString('&quot;q&quot; &#039;s&#039;', $html);
+            // A URL in a comment is plain text, never turned into a link.
+            $this->assertStringContainsString('https://evil.example/', $html);
+        }
     }
 
     /** backend.tpl mounts the page as a Vue template: "{{ }}" from a comment is never compiled. */
@@ -136,24 +163,26 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
         $this->assertStringContainsString('<span v-pre>{{</span> constructor.constructor(&quot;alert(1)&quot;)() <span v-pre>}}</span>', $html);
     }
 
-    public function testAnOpenCommentOffersReplyAndResolveAClosedOneReplyAndReopen(): void
+    public function testAnOpenCommentOffersReplyAndResolveAClosedOneReopen(): void
     {
-        $html = $this->render(['openCount' => 1, 'comments' => [self::comment('c1', 'open'), self::comment('c2', 'resolved'), self::comment('c3', 'wont_fix')]]);
+        $vars = ['openTotal' => 1, 'resolvedTotal' => 2, 'total' => 3, 'comments' => [self::comment('c1', 'open'), self::comment('c2', 'resolved'), self::comment('c3', 'wont_fix')]];
+        $html = $this->render(['show' => 'open'] + $vars) . $this->render(['show' => 'resolved'] + $vars);
         preg_match_all('/<form method="post" action="([^"]*)">\s*<input type="hidden" name="csrfToken" value="TOKEN">\s*<input type="hidden" name="action" value="(\w+)">\s*<input type="hidden" name="commentId" value="([^"]*)">/', $html, $m, PREG_SET_ORDER);
         $this->assertSame(
-            [['reply', 'c1'], ['resolve', 'c1'], ['reply', 'c2'], ['reopen', 'c2'], ['reply', 'c3'], ['reopen', 'c3']],
+            [['reply', 'c1'], ['resolve', 'c1'], ['reopen', 'c2'], ['reopen', 'c3']],
             array_map(fn ($f) => [$f[2], $f[3]], $m)
         );
         foreach ($m as $form) {
             $this->assertSame('https://ojs.example/index.php/j/xmlEditor/pubreadyComments/42?a=1&amp;b=2', $form[1]);
         }
-        $this->assertSame(6, substr_count($html, '<form '), 'every form carries the CSRF token');
-        $this->assertSame(6, substr_count($html, 'name="csrfToken"'));
+        $this->assertSame(4, substr_count($html, '<form '), 'every form carries the CSRF token');
+        $this->assertSame(4, substr_count($html, 'name="csrfToken"'));
         $this->assertStringContainsString('maxlength="5000" required', $html);
         $this->assertStringContainsString('maxlength="2000"', $html);
         $this->assertStringContainsString('[plugins.generic.xmlEditor.pubreadyComments.status.wontFix]', $html);
         $this->assertStringContainsString('[plugins.generic.xmlEditor.pubreadyComments.status.resolved]', $html);
-        $this->assertStringContainsString('[plugins.generic.xmlEditor.pubreadyComments.openCount {"openCount":1}]', $html);
+        $this->assertStringContainsString('[plugins.generic.xmlEditor.pubreadyComments.status.open] <span class="xpc__tabCount">1</span>', $html);
+        $this->assertStringContainsString('[plugins.generic.xmlEditor.pubreadyComments.status.resolved] <span class="xpc__tabCount">2</span>', $html);
     }
 
     /** After a failed action the typed text is back in its own form, unchanged and inert. */
@@ -194,7 +223,7 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
         $this->assertStringContainsString('<textarea id="xpcKeptText" readonly>Mein Text &lt;b&gt;</textarea>', $html);
         $this->assertStringNotContainsString('<form', $html);
         $this->assertStringContainsString('<main id="app">', $html);
-        $this->assertStringContainsString('[plugins.generic.xmlEditor.pubreadyComments.title]', $html);
+        $this->assertStringContainsString('[plugins.generic.xmlEditor.pubreadyComments.heading]', $html);
     }
 
     public function testNotConfiguredAndEmptyStates(): void
@@ -211,7 +240,7 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
     public function testTheSuccessNoticeIsAStatus(): void
     {
         $html = $this->render(['doneKey' => 'plugins.generic.xmlEditor.pubreadyComments.done.reply']);
-        $this->assertStringContainsString('<div class="xpc__notice xpc__notice--ok" role="status">[plugins.generic.xmlEditor.pubreadyComments.done.reply]</div>', $html);
+        $this->assertStringContainsString('<div class="xpc__notice xpc__notice--ok" role="status"><span class="xpc__tick" aria-hidden="true">&#10003;</span> [plugins.generic.xmlEditor.pubreadyComments.done.reply]</div>', $html);
         $this->assertStringNotContainsString('role="alert"', $html);
     }
 
@@ -223,7 +252,7 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
         $this->assertStringContainsString('<textarea id="xpc-reply-c1"', $html);
         $this->assertStringContainsString('<label for="xpc-note-c1">', $html);
         $this->assertStringContainsString('<textarea id="xpc-note-c1"', $html);
-        $this->assertStringContainsString('<section class="xpc__comment" aria-labelledby="xpc-c1">', $html);
-        $this->assertStringContainsString('<h2 id="xpc-c1" class="xpc__meta">', $html);
+        $this->assertStringContainsString('<article id="xpc-comment-c1" class="xpc__comment" aria-labelledby="xpc-c1">', $html);
+        $this->assertStringContainsString('<h2 id="xpc-c1" class="xpc__head">', $html);
     }
 }
