@@ -1,0 +1,123 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-21T00:00:00+00:00\n"
+"PO-Revision-Date: 2026-12-21T00:00:00+00:00\n"
+"Language: en\n"
+
+msgid "plugins.generic.xmlEditor.comments.entry"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.comments.entry.count"
+msgstr "pubReady comments ({$count} open)"
+
+msgid "plugins.generic.xmlEditor.comments.title"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.comments.notConfigured"
+msgstr "pubReady comments are not set up for this journal."
+
+msgid "plugins.generic.xmlEditor.comments.unavailable"
+msgstr "Comments are not available right now. Please try again later."
+
+msgid "plugins.generic.xmlEditor.comments.none"
+msgstr "There are no comments for you on this submission."
+
+msgid "plugins.generic.xmlEditor.comments.openCount"
+msgstr "Open comments: {$count}"
+
+msgid "plugins.generic.xmlEditor.comments.status.open"
+msgstr "Open"
+
+msgid "plugins.generic.xmlEditor.comments.status.resolved"
+msgstr "Resolved"
+
+msgid "plugins.generic.xmlEditor.comments.status.wontFix"
+msgstr "Closed without change"
+
+msgid "plugins.generic.xmlEditor.comments.section"
+msgstr "Section:"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedBy"
+msgstr "Resolved by {$name}"
+
+msgid "plugins.generic.xmlEditor.comments.viaOjs"
+msgstr "in OJS"
+
+msgid "plugins.generic.xmlEditor.comments.reply"
+msgstr "Your reply"
+
+msgid "plugins.generic.xmlEditor.comments.reply.submit"
+msgstr "Send reply"
+
+msgid "plugins.generic.xmlEditor.comments.note"
+msgstr "Note (optional)"
+
+msgid "plugins.generic.xmlEditor.comments.resolve"
+msgstr "Mark as resolved"
+
+msgid "plugins.generic.xmlEditor.comments.reopen"
+msgstr "Reopen"
+
+msgid "plugins.generic.xmlEditor.comments.done.reply"
+msgstr "Your reply was sent."
+
+msgid "plugins.generic.xmlEditor.comments.done.resolve"
+msgstr "The comment is marked as resolved."
+
+msgid "plugins.generic.xmlEditor.comments.done.reopen"
+msgstr "The comment is open again."
+
+msgid "plugins.generic.xmlEditor.comments.error.content"
+msgstr "Please write a reply of at most 5000 characters."
+
+msgid "plugins.generic.xmlEditor.comments.error.note"
+msgstr "The note may have at most 2000 characters and must not be only spaces."
+
+msgid "plugins.generic.xmlEditor.comments.error.conflict"
+msgstr "This comment was changed in the meantime. Please look at it again."
+
+msgid "plugins.generic.xmlEditor.comments.settings.title"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.comments.settings.description"
+msgstr "Lets authors and editors of a submission read and answer the comments that pubReady editors shared with them. Copy the three values from the journal's OJS settings in pubReady. Leave all fields empty to turn the feature off."
+
+msgid "plugins.generic.xmlEditor.comments.settings.baseUrl"
+msgstr "pubReady address"
+
+msgid "plugins.generic.xmlEditor.comments.settings.baseUrl.description"
+msgstr "For example https://www.pubready.app"
+
+msgid "plugins.generic.xmlEditor.comments.settings.journalId"
+msgstr "pubReady journal ID"
+
+msgid "plugins.generic.xmlEditor.comments.settings.journalId.description"
+msgstr "Shown in pubReady next to the secret."
+
+msgid "plugins.generic.xmlEditor.comments.settings.secret"
+msgstr "Secret key"
+
+msgid "plugins.generic.xmlEditor.comments.settings.secret.description"
+msgstr "No secret key is stored yet."
+
+msgid "plugins.generic.xmlEditor.comments.settings.secret.stored"
+msgstr "A secret key is stored. It is not shown again."
+
+msgid "plugins.generic.xmlEditor.comments.settings.secret.help"
+msgstr "Paste a new key only to replace the stored one; leave the field empty to keep it."
+
+msgid "plugins.generic.xmlEditor.comments.settings.invalid.pubreadyBaseUrl"
+msgstr "Enter the pubReady address starting with https://, without a path."
+
+msgid "plugins.generic.xmlEditor.comments.settings.invalid.pubreadyJournalId"
+msgstr "Enter the journal ID as shown in pubReady (letters, digits, - and _; at most 64)."
+
+msgid "plugins.generic.xmlEditor.comments.settings.invalid.pubreadyCommentsSecret"
+msgstr "Paste the 43-character secret key from pubReady."
