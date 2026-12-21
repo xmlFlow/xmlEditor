@@ -227,5 +227,8 @@ msgstr "pubReady comments ({$count} open)"
 msgid "plugins.generic.xmlEditor.comments.tabText"
 msgstr "Comments the editorial team shared with you from pubReady. You can reply to them and mark them as resolved."
 
+msgid "plugins.generic.xmlEditor.comments.tabTextEditor"
+msgstr "Comments shared with the authors from pubReady, with their replies. You can reply to them and mark them as resolved."
+
 msgid "plugins.generic.xmlEditor.comments.open"
 msgstr "Open the comments"

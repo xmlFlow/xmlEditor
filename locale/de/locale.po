@@ -140,5 +140,8 @@ msgstr "pubReady-Kommentare ({$count} offen)"
 msgid "plugins.generic.xmlEditor.comments.tabText"
 msgstr "Kommentare, die die Redaktion aus pubReady mit Ihnen geteilt hat. Sie können darauf antworten und sie als erledigt markieren."
 
+msgid "plugins.generic.xmlEditor.comments.tabTextEditor"
+msgstr "Kommentare aus pubReady, die für die Autorinnen und Autoren freigegeben sind, mit ihren Antworten. Sie können darauf antworten und sie als erledigt markieren."
+
 msgid "plugins.generic.xmlEditor.comments.open"
 msgstr "Kommentare öffnen"

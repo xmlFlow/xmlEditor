@@ -209,4 +209,11 @@ class PubreadyCommentsControllerTest extends TestCase
         $this->assertSame('unavailable', $page['state']);
         $this->assertStringContainsString('check the plugin settings', $this->logged[0]);
     }
+
+    /** The tab text spoke to editors as "shared with you" (e2e on OJS 3.4). */
+    public function testTheEntryTextFollowsTheRole(): void
+    {
+        $this->assertSame('plugins.generic.xmlEditor.comments.tabText', $this->controller(null, 'author')->entryTextKey());
+        $this->assertSame('plugins.generic.xmlEditor.comments.tabTextEditor', $this->controller(null, 'editor')->entryTextKey());
+    }
 }
