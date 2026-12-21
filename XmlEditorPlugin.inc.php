@@ -55,6 +55,9 @@ class XmlEditorPlugin extends GenericPlugin {
 				HookRegistry::register('LoadHandler', array($this, 'callbackLoadHandler'));
 				HookRegistry::register('TemplateManager::fetch', array($this, 'templateFetchCallback'));
 
+				// pubReady author comments (OJS 3.6 classes; see comments/AuthorComments.php)
+				\APP\plugins\generic\xmlEditor\comments\AuthorComments::register($this);
+
 				$this->_registerTemplateResource();
 			}
 			return true;
@@ -255,6 +258,7 @@ class XmlEditorPlugin extends GenericPlugin {
 		$router = $request->getRouter();
 		import('lib.pkp.classes.linkAction.request.AjaxModal');
 		return array_merge(
+			\APP\plugins\generic\xmlEditor\comments\AuthorComments::actions($this, $request),
 			$this->getEnabled()?array(
 				new LinkAction(
 					'settings',
@@ -274,6 +278,10 @@ class XmlEditorPlugin extends GenericPlugin {
 	 * @copydoc Plugin::manage()
 	 */
 	public function manage($args, $request) {
+		$commentsSettings = \APP\plugins\generic\xmlEditor\comments\AuthorComments::manage($this, $request);
+		if ($commentsSettings !== null) {
+			return $commentsSettings;
+		}
 		switch ($request->getUserVar('verb')) {
 			case 'settings':
 				$context = $request->getContext();
