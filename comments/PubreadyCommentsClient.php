@@ -73,7 +73,7 @@ class PubreadyCommentsClient
      */
     public static function decodeSecret(string $secret): ?string
     {
-        if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $secret)) {
+        if (!preg_match('/^[A-Za-z0-9_-]{43}$/D', $secret)) {
             return null;
         }
         $padded = strtr($secret, '-_', '+/');
@@ -127,7 +127,7 @@ class PubreadyCommentsClient
 
     public static function isValidCommentId(mixed $id): bool
     {
-        return is_string($id) && preg_match('/^[A-Za-z0-9-]{1,36}$/', $id) === 1;
+        return is_string($id) && preg_match('/^[A-Za-z0-9-]{1,36}$/D', $id) === 1;
     }
 
     public static function commentsPath(int $submissionId): string

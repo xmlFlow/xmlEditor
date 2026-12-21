@@ -100,6 +100,7 @@ class PubreadyCommentsSigningTest extends TestCase
             $valid . '=',                                   // padding is not part of the format
             substr($valid, 0, 42),                          // too short
             $valid . 'A',                                   // too long
+            $valid . "\n",                                  // trailing newline
             strtr($valid, '-_', '+/'),                      // standard base64 alphabet
             str_repeat('*', 43),                            // not base64 at all
             rtrim(strtr(base64_encode(str_repeat('a', 31)), '+/', '-_'), '='), // 31 bytes
