@@ -124,7 +124,12 @@ class PubreadyCommentsAccessTest extends TestCase
      */
     public static function sameRuleOnEveryLine(): array
     {
-        $manager = 16; $subEditor = 17; $assistant = 4097; $author = 65536; $reviewer = 4096; $reader = 1048576;
+        $manager = 16;
+        $subEditor = 17;
+        $assistant = 4097;
+        $author = 65536;
+        $reviewer = 4096;
+        $reader = 1048576;
         return [
             'assigned author' => [false, [$author], [$author], 'author'],
             'assigned section editor' => [false, [$subEditor], [$subEditor], 'editor'],
@@ -146,6 +151,7 @@ class PubreadyCommentsAccessTest extends TestCase
     }
 
     /** @dataProvider sameRuleOnEveryLine */
+    #[\PHPUnit\Framework\Attributes\DataProvider('sameRuleOnEveryLine')]
     public function testTheSameRuleAsEveryOtherLine(bool $isSiteAdmin, array $context, array $stage, ?string $expected): void
     {
         $this->assertSame($expected, PubreadyCommentsAccess::roleFor($isSiteAdmin, $context, $stage));
