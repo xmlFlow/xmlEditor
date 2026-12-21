@@ -17,10 +17,12 @@ namespace APP\plugins\generic\xmlEditor\controllers;
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\handler\Handler;
+use APP\plugins\generic\xmlEditor\CommentMailer;
 use APP\plugins\generic\xmlEditor\GuzzlePubreadyTransport;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsAccess;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsClient;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsConfig;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsEditorNotice;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsInput;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsSettings;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsView;
@@ -92,7 +94,7 @@ class PubreadyCommentsHandler extends Handler
                 ];
                 $input = PubreadyCommentsInput::parse($post);
                 if ($input['ok']) {
-                    $error = $this->runAction($this->client($config), $submissionId, $actor, $input);
+                    $error = $this->runAction($this->client($config), $submission, $actor, $input);
                     if ($error === null) {
                         $request->redirectUrl($request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId], ['done' => $input['action']]));
                         return;
@@ -213,14 +215,24 @@ class PubreadyCommentsHandler extends Handler
     }
 
     /** @return ?string null on success, else the locale key of the message to show. */
-    private function runAction(PubreadyCommentsClient $client, int $submissionId, array $actor, array $input): ?string
+    private function runAction(PubreadyCommentsClient $client, Submission $submission, array $actor, array $input): ?string
     {
+        $submissionId = (int) $submission->getId();
         $result = match ($input['action']) {
             'reply' => $client->reply($submissionId, $input['commentId'], $actor, $input['text']),
             'resolve' => $client->resolve($submissionId, $input['commentId'], $actor, $input['text']),
             'reopen' => $client->reopen($submissionId, $input['commentId'], $actor),
         };
         if ($result['ok']) {
+            // After pubReady has answered: the author's action stands even if the mail fails.
+            PubreadyCommentsEditorNotice::afterAction(
+                $result,
+                $actor,
+                $input['action'],
+                $submission,
+                new CommentMailer($this->plugin),
+                'error_log'
+            );
             return null;
         }
         error_log(PubreadyCommentsClient::logLine($input['action'], $submissionId, $result));

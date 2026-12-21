@@ -14,6 +14,14 @@ namespace APP\plugins\generic\xmlEditor;
 final class PubreadyCommentsEntry
 {
     /**
+     * The comments page route, {journal}/xmlEditor/pubreadyComments/{id}:
+     * routed in XmlEditorPlugin::callbackLoadHandler and linked from the
+     * comment e-mails (CommentMailer::commentsUrl).
+     */
+    public const PAGE = 'xmlEditor';
+    public const OP = 'pubreadyComments';
+
+    /**
      * URLs carry the placeholder __SUBMISSION_ID__, the label __COUNT__.
      * JSON_HEX_* keeps "</script>" and quotes out of the inline script.
      */

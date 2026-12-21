@@ -60,6 +60,34 @@ The same file (same SHA-256) for the same submission answers
 `200 {libraryFileId, logged: false, alreadyFiled: true}` and writes nothing.
 Errors are `{error, errorMessage}` with 400, 403, 404 or 413.
 
+## Comment e-mails
+
+Two e-mails tell people about comments that pubReady shares with authors.
+OJS sends them (pubReady never sends them and never receives an address), they
+are logged in the submission's e-mail log, and their texts (English and German)
+can be edited under Workflow → Emails:
+
+- **Comments shared with the author** (`XMLEDITOR_COMMENTS_SHARED`) goes to the
+  submission's authors who have an author assignment on it. pubReady asks for
+  it with `POST {journal}/api/v1/xmlEditor/submissions/{submissionId}/comment-notice`
+  and the JSON body `{"kind": "shared", "count": 3}` (`count` 1–500). It needs
+  an API token of a site administrator, journal manager, section editor or
+  assistant who may edit the submission. Answers `200 {"sent": n}`; errors are
+  `{error, errorMessage}` with 400, 403 or 404.
+- **Author answered a comment** (`XMLEDITOR_COMMENTS_AUTHOR_ACTION`) goes to the
+  journal managers and section editors assigned to the submission when an
+  author replies to, resolves or reopens a comment on the comments page (see
+  "pubReady comments for authors"). It is sent only when pubReady's answer to
+  that action carries `"notifyEditors": true` (its journal setting, at most one
+  per submission every 15 minutes) and the person acting is an author; an
+  editor acting there never mails the editors. A failed mail never undoes the
+  author's action. If nobody is assigned, nobody is mailed.
+
+Each recipient gets their own e-mail. Disabled accounts are skipped. A mail
+that cannot be sent is written to the PHP error log without any address.
+The link in both e-mails opens the plugin's comments page for the submission,
+`{journal}/xmlEditor/pubreadyComments/{submissionId}`.
+
 ## Workflow state (read-only)
 
 `GET {journal}/api/v1/xmlEditor/submissions/workflow-state?ids=12,15,40` answers
