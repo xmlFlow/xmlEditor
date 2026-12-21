@@ -1,0 +1,45 @@
+/* The pubReady comments page (templates/pubreadyComments.tpl). */
+.xmlEditor-pubready-page {
+	max-width: 60rem;
+}
+.xmlEditor-pubready-page .xmlEditor-comment {
+	border: 1px solid #ddd;
+	border-radius: 4px;
+	padding: 1rem;
+	margin: 0 0 1rem;
+	background: #fff;
+}
+.xmlEditor-pubready-page .xmlEditor-comment--closed {
+	background: #f7f7f7;
+}
+.xmlEditor-pubready-page blockquote {
+	border-left: 4px solid #ccc;
+	margin: 0.5rem 0;
+	padding: 0.25rem 0.75rem;
+	color: #333;
+}
+.xmlEditor-pubready-page .xmlEditor-comment__meta {
+	font-size: 0.875rem;
+	color: #555;
+	margin: 0.25rem 0;
+}
+.xmlEditor-pubready-page .xmlEditor-comment__text {
+	white-space: pre-wrap;
+}
+.xmlEditor-pubready-page ol {
+	padding-left: 1.25rem;
+}
+.xmlEditor-pubready-page textarea {
+	width: 100%;
+	min-height: 4rem;
+	box-sizing: border-box;
+}
+.xmlEditor-pubready-page form {
+	margin-top: 0.75rem;
+}
+.xmlEditor-pubready-page .xmlEditor-error {
+	border-left: 4px solid #d00;
+	background: #fff4f4;
+	padding: 0.5rem 0.75rem;
+	margin: 0 0 1rem;
+}

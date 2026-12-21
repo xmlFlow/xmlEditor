@@ -24,6 +24,7 @@ class XmlEditorPlugin extends GenericPlugin
 				HookRegistry::register('Mail::send', [$this, 'addSigningNotice']);
 				HookRegistry::register('libraryfiledao::getAdditionalFieldNames', [$this, 'addLibraryFileFields']);
 				HookRegistry::register('Template::Workflow', [$this, 'showAgreementStatus']);
+				HookRegistry::register('Template::Workflow', [$this, 'showPubreadyComments']);
 
 				$this->ensureApiSymlink();
 
@@ -154,6 +155,13 @@ class XmlEditorPlugin extends GenericPlugin
 				define('XMLEDITOR_PLUGIN_NAME', $this->getName());
 				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'XmlEditorHandler.inc.php';
 				break;
+			// pubReady comments shared with the author (server-side proxy)
+			case 'xmlEditor/comments':
+			case 'xmlEditor/commentAction':
+				define('HANDLER_CLASS', 'PubreadyCommentsHandler');
+				define('XMLEDITOR_PLUGIN_NAME', $this->getName());
+				$args[2] = $this->getPluginPath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . 'PubreadyCommentsHandler.inc.php';
+				break;
 		}
 
 		return false;
@@ -242,6 +250,62 @@ class XmlEditorPlugin extends GenericPlugin
 			);
 		} catch (\Throwable $e) {
 			error_log('XML Editor agreement status error: ' . $e->getMessage());
+		}
+		return false;
+	}
+
+	/**
+	 * Template::Workflow: a "pubReady comments (N open)" tab on the author
+	 * dashboard and the workflow page, linking to the comments page.
+	 *
+	 * Shown only when the feature is configured and the user may see the
+	 * comments. The count call has a short timeout; when it fails the tab
+	 * says comments are unavailable. Never breaks the OJS page.
+	 */
+	public function showPubreadyComments(string $hookName, array $args): bool
+	{
+		$output =& $args[2];
+		try {
+			$request = Application::get()->getRequest();
+			if (!in_array($request->getRequestedPage(), ['authorDashboard', 'workflow'], true)) {
+				return false;
+			}
+			$context = $request->getContext();
+			import('plugins.generic.xmlEditor.classes.AgreementStatus');
+			$submissionId = AgreementStatus::submissionIdFromArgs($request->getRequestedArgs());
+			if (!$context || $submissionId === null) {
+				return false;
+			}
+
+			import('plugins.generic.xmlEditor.classes.PubreadyCommentsService');
+			import('plugins.generic.xmlEditor.classes.PubreadyCommentsView');
+			$service = new PubreadyCommentsService($this);
+			$config = $service->config((int) $context->getId());
+			if ($config === null) {
+				return false;
+			}
+			$access = $service->authorise($request, $submissionId);
+			if ($access['status'] !== 200) {
+				return false;
+			}
+
+			$result = $service->client($config)->listComments(
+				$submissionId,
+				$access['actor'],
+				PubreadyCommentsService::ENTRY_TIMEOUT_SECONDS
+			);
+			$openCount = $result['ok'] ? PubreadyCommentsView::openCount($result['data']) : null;
+
+			$output .= PubreadyCommentsView::entryHtml(
+				$request->url(null, 'xmlEditor', 'comments', [$submissionId]),
+				__('plugins.generic.xmlEditor.comments.entryWithCount'),
+				__('plugins.generic.xmlEditor.comments.entry'),
+				__('plugins.generic.xmlEditor.comments.open'),
+				__('plugins.generic.xmlEditor.comments.unavailable'),
+				$openCount
+			);
+		} catch (\Throwable $e) {
+			error_log('XML Editor pubReady comments entry error: ' . get_class($e));
 		}
 		return false;
 	}
