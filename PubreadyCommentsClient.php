@@ -166,6 +166,8 @@ final class PubreadyCommentsClient
             && self::validSubmissionId($actor['ojsUserId'])
             && is_string($actor['name'] ?? null)
             && trim($actor['name']) !== ''
+            // Invalid UTF-8 would make the actor JSON throw: refuse it here.
+            && mb_check_encoding($actor['name'], 'UTF-8')
             && in_array($actor['role'] ?? null, self::ROLES, true);
     }
 
