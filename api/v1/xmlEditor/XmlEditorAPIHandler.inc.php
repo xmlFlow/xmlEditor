@@ -199,6 +199,13 @@ class XmlEditorAPIHandler extends APIHandler
                     'handler' => [$this, 'fileContract'],
                     'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT],
                 ],
+                [
+                    // pubReady asks OJS to tell the authors that comments were shared.
+                    // No ROLE_ID_AUTHOR: authors must not trigger mails to themselves.
+                    'pattern' => $this->getEndpointPattern() . '/submissions/{submissionId}/comment-notice',
+                    'handler' => [$this, 'commentNotice'],
+                    'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT],
+                ],
             ],
             'DELETE' => [
                 [
@@ -3426,6 +3433,48 @@ class XmlEditorAPIHandler extends APIHandler
             'logged' => $logged,
             'alreadyFiled' => false,
         ], 201);
+    }
+
+    /**
+     * POST submissions/{submissionId}/comment-notice  body {kind: "shared", count: 1..500}
+     *
+     * Sends XMLEDITOR_COMMENTS_SHARED to the submission's assigned authors.
+     * The recipients are read here; the caller can never name them.
+     * Answers {sent: n}; a mail failure is n = 0, never a 5xx.
+     */
+    public function commentNotice($slimRequest, $response, $args)
+    {
+        $submissionId = isset($args['submissionId']) ? (int) $args['submissionId'] : 0;
+        $submission = $submissionId > 0 ? Services::get('submission')->get($submissionId) : null;
+
+        if (!$submission) {
+            return $this->contractError($response, 404, 'not_found', 'The submission was not found.');
+        }
+
+        $request = $this->getRequest();
+
+        $accessError = $this->authorizeSubmissionAccess($request, $submission);
+        if ($accessError !== null) {
+            $status = (int) $accessError['status'];
+            if ($status === 404) {
+                return $this->contractError($response, 404, 'not_found', 'The submission was not found.');
+            }
+            if ($status === 401) {
+                return $this->contractError($response, 401, 'unauthorized', 'Authentication is required.');
+            }
+            return $this->contractError($response, 403, 'forbidden', 'You may not send notices for this submission.');
+        }
+
+        import('plugins.generic.xmlEditor.classes.CommentMailer');
+        $checked = CommentMailer::validateNoticeBody($slimRequest->getParsedBody());
+        if (!$checked['ok']) {
+            return $this->contractError($response, $checked['status'], $checked['error'], $checked['errorMessage']);
+        }
+
+        $mailer = new CommentMailer($request);
+        $sent = $mailer->notifyAuthorsShared($submission, $checked['value']['count']);
+
+        return $response->withJson(['sent' => $sent], 200);
     }
 
     /**
