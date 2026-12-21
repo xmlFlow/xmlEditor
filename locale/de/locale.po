@@ -133,3 +133,6 @@ msgstr "Die Notiz darf höchstens 2000 Zeichen haben und nicht nur aus Leerzeich
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.error.changed"
 msgstr "Dieser Kommentar wurde inzwischen geändert. Die Liste zeigt den aktuellen Stand."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.notFound"
+msgstr "Dieser Kommentar wurde nicht gefunden. Die Liste zeigt die aktuellen Kommentare."
