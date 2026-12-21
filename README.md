@@ -231,6 +231,38 @@ with the submission id, the HTTP status and pubReady's error code (never the
 secret, a signature or comment text), with a hint for a wrong clock or a
 wrong journal id / secret.
 
+When an author replies, resolves or reopens and pubReady answers
+`notifyEditors: true`, the assigned editors get the
+`XMLEDITOR_COMMENTS_AUTHOR_ACTION` e-mail (see "Comment e-mails"). An editor's
+own action never sends it. A failed e-mail is logged and never fails the
+author's action.
+
+## Comment e-mails
+
+When pubReady shares comments on a manuscript with its authors, or an author
+answers one, OJS sends the e-mail through this plugin. pubReady never sends an
+e-mail address: the plugin reads the recipients from the submission.
+
+| Template | To | When |
+|---|---|---|
+| `XMLEDITOR_COMMENTS_SHARED` | the authors with a stage assignment on the submission (disabled accounts skipped) | pubReady calls `POST submissions/{submissionId}/comment-notice` |
+| `XMLEDITOR_COMMENTS_AUTHOR_ACTION` | the managers and section editors assigned to the submission; nobody when none is assigned | an author replied to, resolved or reopened a comment and pubReady answered `notifyEditors: true` |
+
+- The texts (English and German) can be edited under Workflow > Emails. The
+  default templates are installed with the plugin, or the first time that
+  list is opened.
+- Each recipient gets their own e-mail; every e-mail is written to the
+  submission's e-mail log.
+- The link points to the plugin's comments page,
+  `{journal}/xmlEditor/comments/{submissionId}`.
+- `POST submissions/{submissionId}/comment-notice`, body
+  `{"kind": "shared", "count": 1..500}`: API token of a journal manager,
+  section editor or assistant (same rules as the file routes); a submission
+  of another journal is 404, no editorial role on it 403, a bad body 400
+  (`invalid_json`, `unknown_field`, `invalid_kind`, `invalid_count`).
+  Answer: `{"sent": n}`. A failed e-mail is logged (no address) and not
+  counted; it never fails the request.
+
 ## License
 
 This plugin is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.

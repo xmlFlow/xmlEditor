@@ -20,6 +20,7 @@ use APP\facades\Repo;
 use APP\handler\Handler;
 use APP\notification\NotificationManager;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsClient;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsPage;
 use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
 use APP\template\TemplateManager;
 use PKP\notification\PKPNotification;
@@ -33,7 +34,7 @@ class PubreadyCommentsHandler extends Handler
         parent::__construct();
         $this->addRoleAssignment(
             [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
-            ['comments', 'commentAction']
+            [PubreadyCommentsPage::OP_COMMENTS, PubreadyCommentsPage::OP_ACTION]
         );
     }
 
@@ -73,7 +74,7 @@ class PubreadyCommentsHandler extends Handler
                 ['contents' => __('plugins.generic.xmlEditor.comments.saved.' . $action)]
             );
             // Post/redirect/get, so a reload does not send the action twice.
-            $request->redirectUrl($request->url(null, 'xmlEditor', 'comments', [(int) $submission->getId()], null, $this->anchor($commentId)));
+            $request->redirectUrl(PubreadyCommentsPage::url($request, null, (int) $submission->getId(), PubreadyCommentsPage::OP_COMMENTS, $this->anchor($commentId)));
             return;
         }
 
@@ -124,7 +125,7 @@ class PubreadyCommentsHandler extends Handler
             'pubreadySubmissionId' => $submissionId,
             'pubreadySubmissionTitle' => (string) $submission->getCurrentPublication()?->getLocalizedFullTitle(),
             'pubreadyBackUrl' => $backUrl,
-            'pubreadyActionUrl' => $request->url(null, 'xmlEditor', 'commentAction', [$submissionId]),
+            'pubreadyActionUrl' => PubreadyCommentsPage::url($request, null, $submissionId, PubreadyCommentsPage::OP_ACTION),
             'pubreadyMaxContent' => PubreadyCommentsClient::MAX_CONTENT,
             'pubreadyMaxNote' => PubreadyCommentsClient::MAX_NOTE,
         ]);
