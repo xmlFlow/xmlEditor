@@ -10,20 +10,6 @@
 {extends file="layouts/backend.tpl"}
 
 {block name="page"}
-	<style>
-		.xmlEditorComments__comment { border: 1px solid #ddd; border-radius: 4px; padding: 1rem; margin: 0 0 1rem; background: #fff; }
-		.xmlEditorComments__comment--closed { background: #f7f7f7; }
-		.xmlEditorComments__status { display: inline-block; font-weight: 700; padding: 0 0.5rem; border: 1px solid currentColor; border-radius: 3px; }
-		.xmlEditorComments__quote { margin: 0.75rem 0; padding: 0.5rem 1rem; border-left: 4px solid #006798; background: #f3f8fb; }
-		.xmlEditorComments__meta { color: #555; font-size: 0.875rem; }
-		.xmlEditorComments__replies { list-style: none; margin: 0.75rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid #ddd; }
-		.xmlEditorComments__replies li { margin: 0 0 0.75rem; }
-		.xmlEditorComments__form { margin-top: 0.75rem; }
-		.xmlEditorComments__form textarea { width: 100%; box-sizing: border-box; }
-		.xmlEditorComments__error { padding: 0.75rem 1rem; border-left: 4px solid #d00a0a; background: #fdf3f3; margin: 0 0 1rem; }
-		.xmlEditorComments__notice { padding: 0.75rem 1rem; border-left: 4px solid #006798; background: #f3f8fb; margin: 0 0 1rem; }
-	</style>
-
 	<h1 class="app__pageHeading">{$pageTitle|escape}</h1>
 
 	<div class="xmlEditorComments" v-pre>
