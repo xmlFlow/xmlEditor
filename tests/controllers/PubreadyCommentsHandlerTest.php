@@ -110,9 +110,25 @@ class PubreadyCommentsHandlerTest extends TestCase
         preg_match_all('/\{\$[^}]+\}/', $this->template, $m);
         $this->assertNotEmpty($m[0]);
         foreach ($m[0] as $output) {
-            $this->assertMatchesRegularExpression('/\|escape(:"?(html|url)"?)?\}$/', $output, "$output must be escaped");
+            $this->assertMatchesRegularExpression('/\|escape(:"?(html|htmlall|url)"?)?\}$/', $output, "$output must be escaped");
         }
         $this->assertStringNotContainsString('nofilter', $this->template);
         $this->assertStringContainsString('{csrf}', $this->template);
+    }
+
+    /**
+     * On backend pages core's |escape wraps "{{" in <span v-pre>; inside a
+     * textarea that span would become part of the user's text.
+     */
+    public function testTextareaContentUsesHtmlallEscaping(): void
+    {
+        preg_match_all('/<textarea[^>]*>(.*?)<\/textarea>/s', $this->template, $m);
+        $this->assertNotEmpty($m[1]);
+        foreach ($m[1] as $content) {
+            if (str_contains($content, '{$')) {
+                $this->assertStringContainsString('|escape:"htmlall"}', $content);
+                $this->assertStringNotContainsString('|escape}', $content);
+            }
+        }
     }
 }
