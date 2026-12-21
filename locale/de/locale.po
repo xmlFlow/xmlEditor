@@ -1,0 +1,144 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2025-01-17T00:00:00-00:00\n"
+"PO-Revision-Date: 2025-01-17T00:00:00-00:00\n"
+"Language: de\n"
+
+msgid "plugins.generic.xmlEditor.settings.pubready"
+msgstr "pubReady-Kommentare"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.description"
+msgstr "Autorinnen, Autoren und Redaktion können die aus pubReady geteilten Kommentare lesen, beantworten und erledigen, ohne ein pubReady-Konto. Kopieren Sie die pubReady-Adresse, die pubReady-Zeitschriften-ID und den Schlüssel aus den OJS-Einstellungen der Zeitschrift in pubReady. Lassen Sie alle drei Felder leer, um die Funktion auszuschalten."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.baseUrl"
+msgstr "pubReady-Adresse (zum Beispiel https://www.pubready.app)"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.journalId"
+msgstr "pubReady-Zeitschriften-ID"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret"
+msgstr "Schlüssel"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.stored"
+msgstr "Ein Schlüssel ist gespeichert. Lassen Sie das Feld leer, um ihn zu behalten, oder fügen Sie einen neuen ein, um ihn zu ersetzen."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.none"
+msgstr "Es ist noch kein Schlüssel gespeichert."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.baseUrl.invalid"
+msgstr "Geben Sie die pubReady-Adresse als https://host ohne Pfad ein."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.journalId.invalid"
+msgstr "Geben Sie die pubReady-Zeitschriften-ID ein: Buchstaben, Ziffern, - und _, höchstens 64 Zeichen."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.invalid"
+msgstr "Fügen Sie den 43 Zeichen langen Schlüssel aus pubReady ein."
+
+msgid "plugins.generic.xmlEditor.comments.title"
+msgstr "pubReady-Kommentare"
+
+msgid "plugins.generic.xmlEditor.comments.forSubmission"
+msgstr "Einreichung {$id}:"
+
+msgid "plugins.generic.xmlEditor.comments.back"
+msgstr "Zurück zur Einreichung"
+
+msgid "plugins.generic.xmlEditor.comments.forbidden"
+msgstr "Sie dürfen die Kommentare zu dieser Einreichung nicht sehen."
+
+msgid "plugins.generic.xmlEditor.comments.off"
+msgstr "pubReady-Kommentare sind für diese Zeitschrift nicht eingerichtet."
+
+msgid "plugins.generic.xmlEditor.comments.unavailable"
+msgstr "Die Kommentare sind gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal."
+
+msgid "plugins.generic.xmlEditor.comments.none"
+msgstr "Zu dieser Einreichung gibt es keine Kommentare für Sie."
+
+msgid "plugins.generic.xmlEditor.comments.openCount"
+msgstr "Offene Kommentare: {$count}"
+
+msgid "plugins.generic.xmlEditor.comments.status.open"
+msgstr "Offen"
+
+msgid "plugins.generic.xmlEditor.comments.status.resolved"
+msgstr "Erledigt"
+
+msgid "plugins.generic.xmlEditor.comments.status.wont_fix"
+msgstr "Ohne Änderung geschlossen"
+
+msgid "plugins.generic.xmlEditor.comments.section"
+msgstr "Abschnitt"
+
+msgid "plugins.generic.xmlEditor.comments.quoted"
+msgstr "Kommentierte Stelle:"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedBy"
+msgstr "Erledigt von {$name} am {$at} UTC"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedAt"
+msgstr "Erledigt am {$at} UTC"
+
+msgid "plugins.generic.xmlEditor.comments.viaOjs"
+msgstr "in OJS"
+
+msgid "plugins.generic.xmlEditor.comments.note"
+msgstr "Notiz"
+
+msgid "plugins.generic.xmlEditor.comments.replies"
+msgstr "Antworten"
+
+msgid "plugins.generic.xmlEditor.comments.reply"
+msgstr "Ihre Antwort"
+
+msgid "plugins.generic.xmlEditor.comments.reply.submit"
+msgstr "Antwort senden"
+
+msgid "plugins.generic.xmlEditor.comments.resolveNote"
+msgstr "Notiz (optional)"
+
+msgid "plugins.generic.xmlEditor.comments.resolve"
+msgstr "Als erledigt markieren"
+
+msgid "plugins.generic.xmlEditor.comments.reopen"
+msgstr "Wieder öffnen"
+
+msgid "plugins.generic.xmlEditor.comments.error.content"
+msgstr "Schreiben Sie eine Antwort mit höchstens 5000 Zeichen."
+
+msgid "plugins.generic.xmlEditor.comments.error.note"
+msgstr "Die Notiz darf höchstens 2000 Zeichen haben und nicht nur aus Leerzeichen bestehen."
+
+msgid "plugins.generic.xmlEditor.comments.error.changed"
+msgstr "Jemand hat diesen Kommentar inzwischen geändert. Die Liste zeigt den aktuellen Stand."
+
+msgid "plugins.generic.xmlEditor.comments.error.expired"
+msgstr "Das Formular ist abgelaufen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal."
+
+msgid "plugins.generic.xmlEditor.comments.saved.reply"
+msgstr "Ihre Antwort wurde gesendet."
+
+msgid "plugins.generic.xmlEditor.comments.saved.resolve"
+msgstr "Der Kommentar ist als erledigt markiert."
+
+msgid "plugins.generic.xmlEditor.comments.saved.reopen"
+msgstr "Der Kommentar ist wieder offen."
+
+msgid "plugins.generic.xmlEditor.comments.tab"
+msgstr "pubReady-Kommentare"
+
+msgid "plugins.generic.xmlEditor.comments.tabWithCount"
+msgstr "pubReady-Kommentare ({$count} offen)"
+
+msgid "plugins.generic.xmlEditor.comments.tabText"
+msgstr "Kommentare, die die Redaktion aus pubReady mit Ihnen geteilt hat. Sie können darauf antworten und sie als erledigt markieren."
+
+msgid "plugins.generic.xmlEditor.comments.open"
+msgstr "Kommentare öffnen"

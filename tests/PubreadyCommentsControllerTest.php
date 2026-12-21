@@ -67,6 +67,16 @@ class PubreadyCommentsControllerTest extends TestCase
         $this->assertSame([], $t->requests);
     }
 
+    public function testMayAccessFollowsTheRoleWithoutCallingPubready(): void
+    {
+        $t = new RecordingPubreadyTransport();
+
+        $this->assertTrue($this->controller($t, 'author')->mayAccess());
+        $this->assertTrue($this->controller($t, 'editor')->mayAccess());
+        $this->assertFalse($this->controller($t, null)->mayAccess());
+        $this->assertSame([], $t->requests);
+    }
+
     public function testTheRoleIsLookedUpBeforeAnythingElseEvenWhenTheFeatureIsOff(): void
     {
         $c = $this->controller(null, null);
