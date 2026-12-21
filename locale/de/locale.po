@@ -63,7 +63,7 @@ msgid "plugins.generic.xmlEditor.pubreadyComments.submission"
 msgstr "Einreichung"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.openCount"
-msgstr "Offene Kommentare: {$count}"
+msgstr "Offene Kommentare: {$openCount}"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.none"
 msgstr "Zu dieser Einreichung gibt es keine Kommentare für Sie."
