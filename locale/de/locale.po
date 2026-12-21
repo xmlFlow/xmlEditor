@@ -119,6 +119,9 @@ msgstr "Die Notiz darf höchstens 2000 Zeichen haben und nicht nur aus Leerzeich
 msgid "plugins.generic.xmlEditor.comments.error.changed"
 msgstr "Jemand hat diesen Kommentar inzwischen geändert. Die Liste zeigt den aktuellen Stand."
 
+msgid "plugins.generic.xmlEditor.comments.error.notFound"
+msgstr "Dieser Kommentar wurde nicht gefunden. Die Liste zeigt die aktuellen Kommentare."
+
 msgid "plugins.generic.xmlEditor.comments.error.expired"
 msgstr "Das Formular ist abgelaufen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal."
 
