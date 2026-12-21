@@ -179,7 +179,8 @@ class XmlEditorPlugin extends GenericPlugin
             case PubreadyCommentsPage::PAGE . '/' . PubreadyCommentsPage::OP_COMMENTS:
             case PubreadyCommentsPage::PAGE . '/' . PubreadyCommentsPage::OP_ACTION:
                 $args[3] = new PubreadyCommentsHandler($this);
-                break;
+                // OJS 3.4 uses a hook's handler only when the hook returns true.
+                return Hook::ABORT;
             case 'xmlEditor/diagnostic':
             case 'xmlEditor/createGalley':
                 // Issue galley endpoints
