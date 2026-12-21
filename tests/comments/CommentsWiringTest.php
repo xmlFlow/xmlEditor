@@ -137,4 +137,26 @@ class CommentsWiringTest extends TestCase
         $this->assertStringNotContainsString("getUserVar('content')", $handler);
         $this->assertStringNotContainsString("getUserVar('note')", $handler);
     }
+
+    /**
+     * The page had no styles at all; a <style> inside backend.tpl's #app would
+     * be dropped by the Vue compiler, so the rules travel as a stylesheet, as
+     * on 3.3, 3.4 and 3.5.
+     */
+    public function testThePageLoadsItsStylesheet(): void
+    {
+        $css = (string) @file_get_contents(self::ROOT . '/css/comments.css');
+        foreach (['.xmlEditorComments__comment ', '.xmlEditorComments__status ', '.xmlEditorComments__quote ', '.xmlEditorComments__message--error '] as $rule) {
+            $this->assertStringContainsString($rule, $css);
+        }
+        foreach (['comments.tpl', 'commentsList.tpl'] as $file) {
+            $this->assertStringNotContainsString('<style', self::source('templates/' . $file), $file);
+        }
+        $render = self::methodBody(self::source('comments/CommentsHandler.php'), 'renderPage');
+        $add = strpos($render, '$templateMgr->addStyleSheet(');
+        $this->assertNotFalse($add);
+        $this->assertStringContainsString("'/css/comments.css'", $render);
+        $this->assertStringContainsString("['contexts' => 'backend']", $render);
+        $this->assertLessThan(strpos($render, '->display('), $add);
+    }
 }

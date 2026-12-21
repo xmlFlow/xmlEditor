@@ -136,6 +136,12 @@ class CommentsHandler extends Handler
         $page = $this->actions($request)->page($actor, $submissionId);
         $this->setupTemplate($request);
         $templateMgr = TemplateManager::getManager($request);
+        // A <style> in the template would be dropped by the Vue compiler of backend.tpl.
+        $templateMgr->addStyleSheet(
+            'xmlEditorComments',
+            $request->getBaseUrl() . '/' . $this->plugin->getPluginPath() . '/css/comments.css',
+            ['contexts' => 'backend']
+        );
         $templateMgr->assign([
             'pageTitle' => __('plugins.generic.xmlEditor.comments.title'),
             'submissionId' => $submissionId,
