@@ -1,0 +1,249 @@
+<?php
+
+/**
+ * @file plugins/generic/xmlEditor/controllers/PubreadyCommentsHandler.php
+ *
+ * @class PubreadyCommentsHandler
+ *
+ * @brief The pubReady comments page of one submission
+ * ({journal}/xmlEditor/pubreadyComments/{submissionId}) and the open count for
+ * the workflow entry ({journal}/xmlEditor/pubreadyCommentsCount/{submissionId}).
+ * A server-side proxy: the browser never talks to pubReady, and pubReady is
+ * only called after this handler has authorised the user on the submission.
+ */
+
+namespace APP\plugins\generic\xmlEditor\controllers;
+
+use APP\core\Application;
+use APP\facades\Repo;
+use APP\handler\Handler;
+use APP\plugins\generic\xmlEditor\GuzzlePubreadyTransport;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsAccess;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsClient;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsConfig;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsInput;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsSettings;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsView;
+use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
+use APP\submission\Submission;
+use APP\template\TemplateManager;
+use PKP\core\JSONMessage;
+use PKP\core\PKPRequest;
+use PKP\security\authorization\ContextAccessPolicy;
+use PKP\security\Role;
+use PKP\stageAssignment\StageAssignment;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+class PubreadyCommentsHandler extends Handler
+{
+    /** The workflow entry must not hold the page up; on timeout the count is hidden. */
+    public const COUNT_TIMEOUT = 2.0;
+
+    /** Success notices after a redirect; only these keys are ever shown. */
+    private const DONE_KEYS = [
+        'reply' => 'plugins.generic.xmlEditor.pubreadyComments.done.reply',
+        'resolve' => 'plugins.generic.xmlEditor.pubreadyComments.done.resolve',
+        'reopen' => 'plugins.generic.xmlEditor.pubreadyComments.done.reopen',
+    ];
+
+    public $_isBackendPage = true;
+
+    public function __construct(private XmlEditorPlugin $plugin)
+    {
+        parent::__construct();
+        // The per-submission rule (author of it, or its editor) is applied in
+        // authorise(); these roles only let the request reach it.
+        $this->addRoleAssignment(
+            [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
+            ['pubreadyComments', 'pubreadyCommentsCount']
+        );
+    }
+
+    public function authorize($request, &$args, $roleAssignments)
+    {
+        $this->addPolicy(new ContextAccessPolicy($request, $roleAssignments));
+        return parent::authorize($request, $args, $roleAssignments);
+    }
+
+    /** GET shows the comments; POST runs reply / resolve / reopen. */
+    public function pubreadyComments(array $args, PKPRequest $request): void
+    {
+        [$submission, $actor] = $this->authorise($args, $request);
+        $this->setupTemplate($request);
+        $submissionId = (int) $submission->getId();
+        $config = $this->config($request);
+
+        $view = ['error' => null, 'keptCommentId' => null, 'keptAction' => null, 'keptText' => null];
+
+        if ($request->isPost()) {
+            if (!$request->checkCSRF()) {
+                throw new AccessDeniedHttpException();
+            }
+            if ($config === null) {
+                $view['error'] = 'plugins.generic.xmlEditor.pubreadyComments.unavailable';
+            } else {
+                // Raw POST, not getUserVar(): that trims, and the contract keeps texts unchanged.
+                $post = [
+                    'action' => $request->getUserVar('action'),
+                    'commentId' => $request->getUserVar('commentId'),
+                    'content' => $_POST['content'] ?? null,
+                    'note' => $_POST['note'] ?? null,
+                ];
+                $input = PubreadyCommentsInput::parse($post);
+                if ($input['ok']) {
+                    $error = $this->runAction($this->client($config), $submissionId, $actor, $input);
+                    if ($error === null) {
+                        $request->redirectUrl($request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId], ['done' => $input['action']]));
+                        return;
+                    }
+                    $view['error'] = $error;
+                } else {
+                    $view['error'] = $input['errorKey'];
+                }
+                $view['keptCommentId'] = is_string($post['commentId']) ? $post['commentId'] : null;
+                $view['keptAction'] = is_string($post['action']) ? $post['action'] : null;
+                $view['keptText'] = is_string($post['content']) ? $post['content'] : (is_string($post['note']) ? $post['note'] : null);
+            }
+        }
+
+        $list = null;
+        $unavailable = false;
+        if ($config !== null) {
+            $result = $this->client($config)->listComments($submissionId, $actor);
+            if ($result['ok']) {
+                $list = PubreadyCommentsView::fromList($result['data']);
+            } else {
+                error_log(PubreadyCommentsClient::logLine('list', $submissionId, $result));
+                $unavailable = true;
+            }
+        }
+
+        $done = $request->getUserVar('done');
+        $templateMgr = TemplateManager::getManager($request);
+        // A <style> in the template would be dropped by the Vue compiler of backend.tpl.
+        $templateMgr->addStyleSheet(
+            'xmlEditorPubreadyComments',
+            $request->getBaseUrl() . '/' . $this->plugin->getPluginPath() . '/css/pubreadyComments.css',
+            ['contexts' => 'backend']
+        );
+        $templateMgr->assign([
+            'pageTitle' => __('plugins.generic.xmlEditor.pubreadyComments.title'),
+            'submissionId' => $submissionId,
+            'submissionTitle' => (string) $submission->getCurrentPublication()?->getLocalizedFullTitle(null, 'text'),
+            'configured' => $config !== null,
+            'unavailable' => $unavailable,
+            'openCount' => $list['openCount'] ?? 0,
+            'comments' => $list['comments'] ?? [],
+            'actionUrl' => $request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId]),
+            'doneKey' => is_string($done) ? (self::DONE_KEYS[$done] ?? null) : null,
+            'errorKey' => $view['error'],
+            'keptCommentId' => $view['keptCommentId'],
+            'keptAction' => $view['keptAction'],
+            'keptText' => $view['keptText'],
+            'maxContent' => PubreadyCommentsInput::MAX_CONTENT,
+            'maxNote' => PubreadyCommentsInput::MAX_NOTE,
+        ]);
+        $templateMgr->display($this->plugin->getTemplateResource('pubreadyComments.tpl'));
+    }
+
+    /**
+     * {show, openCount} for the workflow entry. Never an error status: no
+     * access or no settings = show:false; pubReady down = no count.
+     */
+    public function pubreadyCommentsCount(array $args, PKPRequest $request): JSONMessage
+    {
+        try {
+            [$submission, $actor] = $this->authorise($args, $request);
+        } catch (AccessDeniedHttpException|NotFoundHttpException) {
+            return new JSONMessage(true, ['show' => false]);
+        }
+        $config = $this->config($request);
+        if ($config === null) {
+            return new JSONMessage(true, ['show' => false]);
+        }
+
+        $submissionId = (int) $submission->getId();
+        $result = $this->client($config)->listComments($submissionId, $actor, self::COUNT_TIMEOUT);
+        if (!$result['ok']) {
+            error_log(PubreadyCommentsClient::logLine('count', $submissionId, $result));
+        }
+        return new JSONMessage(true, [
+            'show' => true,
+            'openCount' => $result['ok'] ? PubreadyCommentsView::openCount($result['data']) : null,
+            'url' => $request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId]),
+        ]);
+    }
+
+    /**
+     * The submission (in this journal) and the actor, or 404 / 403. Must run
+     * before anything is sent to pubReady: pubReady trusts this decision.
+     *
+     * @return array{0: Submission, 1: array{ojsUserId: int, name: string, role: string}}
+     */
+    private function authorise(array $args, PKPRequest $request): array
+    {
+        $submissionId = PubreadyCommentsInput::submissionId($args);
+        $context = $request->getContext();
+        $user = $request->getUser();
+        if ($submissionId === null || !$context || !$user) {
+            throw new NotFoundHttpException();
+        }
+        $submission = Repo::submission()->get($submissionId);
+        if (!$submission || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            throw new NotFoundHttpException();
+        }
+
+        $contextRoleIds = array_map(fn ($role) => (int) $role->getId(), $user->getRoles((int) $context->getId()));
+        $assignedRoleIds = StageAssignment::withSubmissionIds([$submissionId])
+            ->withUserId((int) $user->getId())
+            ->withRoleIds([Role::ROLE_ID_AUTHOR, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT])
+            ->pluck('ug.role_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        $role = PubreadyCommentsAccess::roleFor(
+            $user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::SITE_CONTEXT_ID),
+            $contextRoleIds,
+            $assignedRoleIds
+        );
+        if ($role === null) {
+            throw new AccessDeniedHttpException();
+        }
+        return [$submission, PubreadyCommentsAccess::actor((int) $user->getId(), $user->getFullName(), $role)];
+    }
+
+    /** @return ?string null on success, else the locale key of the message to show. */
+    private function runAction(PubreadyCommentsClient $client, int $submissionId, array $actor, array $input): ?string
+    {
+        $result = match ($input['action']) {
+            'reply' => $client->reply($submissionId, $input['commentId'], $actor, $input['text']),
+            'resolve' => $client->resolve($submissionId, $input['commentId'], $actor, $input['text']),
+            'reopen' => $client->reopen($submissionId, $input['commentId'], $actor),
+        };
+        if ($result['ok']) {
+            return null;
+        }
+        error_log(PubreadyCommentsClient::logLine($input['action'], $submissionId, $result));
+        return match ($result['error']) {
+            'invalid_content' => 'plugins.generic.xmlEditor.pubreadyComments.error.content',
+            'invalid_note' => 'plugins.generic.xmlEditor.pubreadyComments.error.note',
+            'comment_not_open', 'comment_not_closed', 'not_found' => 'plugins.generic.xmlEditor.pubreadyComments.error.changed',
+            default => 'plugins.generic.xmlEditor.pubreadyComments.unavailable',
+        };
+    }
+
+    private function config(PKPRequest $request): ?PubreadyCommentsConfig
+    {
+        $contextId = (int) $request->getContext()->getId();
+        return PubreadyCommentsSettings::config(
+            $this->plugin->getSetting($contextId, PubreadyCommentsSettings::BASE_URL),
+            $this->plugin->getSetting($contextId, PubreadyCommentsSettings::JOURNAL_ID),
+            $this->plugin->getSetting($contextId, PubreadyCommentsSettings::SECRET)
+        );
+    }
+
+    private function client(PubreadyCommentsConfig $config): PubreadyCommentsClient
+    {
+        return new PubreadyCommentsClient($config, new GuzzlePubreadyTransport(Application::get()->getHttpClient()));
+    }
+}
