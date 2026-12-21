@@ -1,19 +1,9 @@
 <?php
 
-/**
- * @file plugins/generic/xmlEditor/index.php
- *
- * Copyright (c) 2003-2019 Simon Fraser University
- * Copyright (c) 2003-2019 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
- *
- * @ingroup plugins_generic_xmleditor
- * @brief Wrapper for XML Editor plugin.
- *
- */
+require_once(__DIR__ . '/vendor/autoload.php');
 
-require_once('XmlEditorPlugin.inc.php');
+use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
+
+require_once('XmlEditorPlugin.php');
 
 return new XmlEditorPlugin();
-
-?>
