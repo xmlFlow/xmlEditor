@@ -32,6 +32,8 @@ Plugin settings available under Settings > Website > Plugins > XML Editor Settin
 - Publishing agreement notice (off by default): tells authors on the last
   step of the submission form that the publishing agreement follows by e-mail
   for electronic signature
+- pubReady comments for authors (off until set up): see
+  [pubReady comments for authors](#pubready-comments-for-authors)
 
 ## Branch Compatibility
 
@@ -185,6 +187,49 @@ Dependent (17), query (18) and note (3) files are never listed or served.
   the journal or a file of another submission. Both POSTs answer the file's
   row in the list shape.
 - A proof (10) uploaded here is not attached to a galley.
+
+## pubReady comments for authors
+
+Comments that pubReady editors share with the authors ("Share with author" in
+pubReady) can be read and answered in OJS. Authors of the submission and its
+editors can reply, mark a comment as resolved (with an optional note) and
+reopen it. Authors cannot start new comments. Everything they send is shown in
+pubReady with a "via OJS" mark.
+
+**Setup** (Settings > Website > Plugins > XML Editor > Settings, per journal):
+
+- *pubReady address*: the https address of the pubReady installation, without a
+  path, e.g. `https://www.pubready.app`.
+- *pubReady journal ID*: shown in pubReady in the journal's OJS settings.
+- *pubReady comments key*: created in the same place in pubReady and shown there
+  once. Paste it here; it is never shown again. Leaving the field empty keeps the
+  saved key; pasting a new one replaces it (pubReady stops accepting the old
+  key as soon as it is rotated there).
+
+Leave all three empty to turn the feature off.
+
+**Where it appears**: on OJS 3.5 the workflow (author and editor view) shows
+"pubReady comments (N open)" in its header, next to the library button. The
+link opens `{journal}/xmlEditor/pubreadyComments/{submissionId}`, which lists
+the shared comments (quoted passage, section, comment, replies, status) with
+Reply, Resolve and Reopen. The entry is added through the workflow store's
+`getHeaderItems` extension point by `js/pubreadyCommentsEntry.js` (no build
+step).
+
+**Who**: an author with a stage assignment on the submission, an editor or
+assistant assigned to it, or a journal manager / editor of the journal (and the
+site administrator). Anyone else gets 403 and nothing is sent to pubReady.
+
+**How it talks to pubReady**: the plugin calls pubReady from the server; the
+browser never does. Every request is signed with HMAC-SHA256 over the method,
+path, time, a one-time nonce, the acting OJS user and the body (pubReady
+`docs/ojs-author-comments-contract.md`), with a 5 s timeout (2 s for the count
+in the workflow header), no redirects and TLS verification. If pubReady cannot
+be reached, the page says "Comments are not available right now. Please try
+again later." and a typed reply stays in the form; the reason goes to the PHP
+error log (submission id and status only, never the key or any text). A 404 on
+the list is logged as "check the pubReady journal id and secret"; a time error
+as "check the server clock".
 
 ## License
 
