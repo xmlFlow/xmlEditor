@@ -34,18 +34,16 @@ final class PubreadyCommentsAccess
         $stage = array_map('intval', $stageRoleIds);
         $context = array_map('intval', $contextRoleIds);
 
-        // Same order as FileApi::uploaderRole: an editorial assignment names
-        // the user before an author assignment does.
-        if (array_intersect($stage, self::ASSIGNED_EDITORIAL)) {
+        // Same rule on every plugin line (3.3, 3.4, 3.5, main): editorial
+        // rights win, so a journal manager who co-wrote the submission acts as
+        // editor. Section editors and assistants see only what they are
+        // assigned to; a journal manager sees every submission of the journal.
+        if ($isSiteAdmin || in_array(self::MANAGER, $context, true) || in_array(self::SITE_ADMIN, $context, true)
+            || array_intersect($stage, self::ASSIGNED_EDITORIAL)) {
             return PubreadyActor::ROLE_EDITOR;
         }
         if (in_array(self::AUTHOR, $stage, true)) {
             return PubreadyActor::ROLE_AUTHOR;
-        }
-        // Section editors and assistants see only what they are assigned to;
-        // a journal manager sees every submission of the journal.
-        if ($isSiteAdmin || in_array(self::MANAGER, $context, true) || in_array(self::SITE_ADMIN, $context, true)) {
-            return PubreadyActor::ROLE_EDITOR;
         }
         return null;
     }
