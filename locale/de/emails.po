@@ -1,0 +1,80 @@
+# Comment e-mails of the xmlEditor plugin (OJS main / 3.6).
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "plugins.generic.xmlEditor.commentMail.shared.name"
+msgstr "Kommentare für die Autor/innen freigegeben"
+
+msgid "plugins.generic.xmlEditor.commentMail.shared.description"
+msgstr ""
+"Geht an die Autor/innen eines Beitrags, wenn die Redaktion Kommentare zum "
+"Manuskript für sie freigibt."
+
+msgid "emails.xmlEditorCommentsShared.subject"
+msgstr "{$commentCount} Kommentar(e) zu Ihrem Beitrag warten auf Sie"
+
+msgid "emails.xmlEditorCommentsShared.body"
+msgstr ""
+"Guten Tag {$recipientName},<br />\n"
+"<br />\n"
+"die Redaktion hat {$commentCount} Kommentar(e) zu Ihrem Beitrag "
+"&quot;{$submissionTitle}&quot; für Sie freigegeben.<br />\n"
+"<br />\n"
+"Bitte lesen Sie sie und antworten Sie oder markieren Sie sie als erledigt:"
+"<br />\n"
+"<a href=\"{$commentsUrl}\">{$commentsUrl}</a><br />\n"
+"<br />\n"
+"Vielen Dank<br />\n"
+"{$contextSignature}"
+
+msgid "plugins.generic.xmlEditor.commentMail.authorAction.name"
+msgstr "Autor/in hat auf einen Kommentar reagiert"
+
+msgid "plugins.generic.xmlEditor.commentMail.authorAction.description"
+msgstr ""
+"Geht an die dem Beitrag zugewiesenen Redakteur/innen, wenn ein/e Autor/in "
+"einen Kommentar beantwortet, als erledigt markiert oder wieder öffnet. Ist "
+"niemand zugewiesen, wird keine E-Mail verschickt."
+
+msgid "emails.xmlEditorCommentsAuthorAction.subject"
+msgstr ""
+"{$commentActorName} hat einen Kommentar zu {$submissionTitle} "
+"{$commentAction}"
+
+msgid "emails.xmlEditorCommentsAuthorAction.body"
+msgstr ""
+"Guten Tag {$recipientName},<br />\n"
+"<br />\n"
+"{$commentActorName} hat einen Kommentar zum Beitrag "
+"&quot;{$submissionTitle}&quot; {$commentAction}.<br />\n"
+"<br />\n"
+"Die Kommentare finden Sie hier:<br />\n"
+"<a href=\"{$commentsUrl}\">{$commentsUrl}</a><br />\n"
+"<br />\n"
+"{$contextSignature}"
+
+msgid "plugins.generic.xmlEditor.commentMail.action.replied"
+msgstr "beantwortet"
+
+msgid "plugins.generic.xmlEditor.commentMail.action.resolved"
+msgstr "als erledigt markiert"
+
+msgid "plugins.generic.xmlEditor.commentMail.action.reopened"
+msgstr "wieder geöffnet"
+
+msgid "emailTemplate.variable.xmlEditor.commentCount"
+msgstr "Die Zahl der für die Autor/innen freigegebenen Kommentare"
+
+msgid "emailTemplate.variable.xmlEditor.commentsUrl"
+msgstr "Der Link zur Kommentarseite des Beitrags"
+
+msgid "emailTemplate.variable.xmlEditor.commentActorName"
+msgstr "Der Name der Autorin oder des Autors, die/der reagiert hat"
+
+msgid "emailTemplate.variable.xmlEditor.commentAction"
+msgstr "Was die Autorin oder der Autor getan hat: beantwortet, als erledigt markiert oder wieder geöffnet"

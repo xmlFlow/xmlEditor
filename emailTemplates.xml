@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE emails SYSTEM "../../../lib/pkp/dtd/emailTemplates.dtd">
+<!--
+  * plugins/generic/xmlEditor/emailTemplates.xml
+  *
+  * Distributed under the GNU GPL v3. For full terms see the file LICENSE.
+  *
+  * Default e-mail templates of the comment e-mails (texts in locale/<code>/emails.po).
+  -->
+<emails>
+	<email key="XMLEDITOR_COMMENTS_SHARED" name="plugins.generic.xmlEditor.commentMail.shared.name" subject="emails.xmlEditorCommentsShared.subject" body="emails.xmlEditorCommentsShared.body"/>
+	<email key="XMLEDITOR_COMMENTS_AUTHOR_ACTION" name="plugins.generic.xmlEditor.commentMail.authorAction.name" subject="emails.xmlEditorCommentsAuthorAction.subject" body="emails.xmlEditorCommentsAuthorAction.body"/>
+</emails>
