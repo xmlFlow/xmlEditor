@@ -22,25 +22,22 @@ class PubreadyCommentsAccess
     /**
      * @param array $contextRoleIds the user's roles in the submission's context
      * @param array $stageRoleIds roles of the user's stage assignments on the submission
+     * @param bool $isSiteAdmin the user is a site administrator
      * @return string|null 'editor', 'author', or null = no access
      */
-    public static function roleFor(array $contextRoleIds, array $stageRoleIds)
+    public static function roleFor(array $contextRoleIds, array $stageRoleIds, $isSiteAdmin = false)
     {
         $stage = array_map('intval', $stageRoleIds);
         $context = array_map('intval', $contextRoleIds);
 
-        // The part the user plays on this very submission comes first, so a
-        // manager who wrote the submission answers as its author.
-        if (array_intersect($stage, self::EDITORIAL_ROLES)) {
+        // Same rule on every plugin line (3.3, 3.4, 3.5, main): editorial
+        // rights win, so a manager who co-wrote the submission acts as editor.
+        // Sub-editors and assistants need an assignment.
+        if ($isSiteAdmin || in_array(self::ROLE_MANAGER, $context, true) || array_intersect($stage, self::EDITORIAL_ROLES)) {
             return 'editor';
         }
         if (in_array(self::ROLE_AUTHOR, $stage, true)) {
             return 'author';
-        }
-        // Context-wide managers see every submission of their journal in OJS.
-        // Sub-editors and assistants need an assignment.
-        if (in_array(self::ROLE_MANAGER, $context, true)) {
-            return 'editor';
         }
         return null;
     }
