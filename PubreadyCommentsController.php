@@ -28,10 +28,18 @@ final class PubreadyCommentsController
     /** @var \Closure(string): void */
     private \Closure $log;
 
+    /** @var (\Closure(string): void)|null */
+    private ?\Closure $notifyEditors;
+
+    /** Action => the activity word of XMLEDITOR_COMMENTS_AUTHOR_ACTION (CommentMailer::ACTIONS). */
+    private const ACTIVITIES = ['reply' => 'replied', 'resolve' => 'resolved', 'reopen' => 'reopened'];
+
     /**
      * @param PubreadyCommentsClient|null $client null when the plugin is not set up for pubReady comments
      * @param \Closure(): ?string $role 'author'|'editor' of the current user on the submission, null = no access
      * @param \Closure(string): void|null $log defaults to error_log
+     * @param \Closure(string): void|null $notifyEditors e-mails the assigned editors,
+     *  given 'replied'|'resolved'|'reopened'; null = no e-mail
      */
     public function __construct(
         private ?PubreadyCommentsClient $client,
@@ -39,8 +47,10 @@ final class PubreadyCommentsController
         private int $userId,
         private string $userName,
         ?\Closure $log = null,
+        ?\Closure $notifyEditors = null,
     ) {
         $this->role = $role;
+        $this->notifyEditors = $notifyEditors;
         $this->log = $log ?? function (string $line): void {
             error_log($line);
         };
@@ -128,6 +138,7 @@ final class PubreadyCommentsController
         }
 
         if ($result->ok) {
+            $this->maybeNotifyEditors($submissionId, $action, $role, $result);
             return ['state' => 'done', 'messageKey' => null];
         }
         if ($result->error === 'invalid_content') {
@@ -141,5 +152,23 @@ final class PubreadyCommentsController
         }
         ($this->log)(PubreadyCommentsClient::logLine($action, $submissionId, $result));
         return ['state' => 'failed', 'messageKey' => self::MSG_UNAVAILABLE];
+    }
+
+    /**
+     * pubReady answers notifyEditors=true only for an author actor; both are
+     * checked here so an editor's own action never mails the editors. The
+     * author's action is already saved: a failing mail is logged (class
+     * only, the text may quote an address) and never changes the result.
+     */
+    private function maybeNotifyEditors(int $submissionId, string $action, string $role, PubreadyResult $result): void
+    {
+        if ($this->notifyEditors === null || $role !== PubreadyActor::ROLE_AUTHOR || ($result->data['notifyEditors'] ?? null) !== true) {
+            return;
+        }
+        try {
+            ($this->notifyEditors)(self::ACTIVITIES[$action]);
+        } catch (\Throwable $e) {
+            ($this->log)('xmlEditor pubReady comments: editors e-mail after ' . $action . ' failed (submission ' . $submissionId . '): ' . get_class($e));
+        }
     }
 }

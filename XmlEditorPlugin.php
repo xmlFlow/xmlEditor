@@ -4,6 +4,8 @@ namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
 use APP\plugins\generic\xmlEditor\controllers\PubreadyCommentsHandler;
+use APP\plugins\generic\xmlEditor\mailables\CommentsAuthorActionMail;
+use APP\plugins\generic\xmlEditor\mailables\CommentsSharedMail;
 use Illuminate\Support\Facades\DB;
 use PKP\context\LibraryFile;
 use PKP\core\JSONMessage;
@@ -36,6 +38,7 @@ class XmlEditorPlugin extends GenericPlugin
                 Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
                 Hook::add('Template::Workflow', [$this, 'addAgreementStatus']);
                 Hook::add('Template::Workflow', [$this, 'addPubreadyCommentsEntry']);
+                Hook::add('Mailer::Mailables', [$this, 'addMailables']);
 
                 $this->ensureApiSymlink();
 
@@ -80,6 +83,29 @@ class XmlEditorPlugin extends GenericPlugin
             $this->metadataService = new JournalMetadataService($this);
         }
         return $this->metadataService;
+    }
+
+    /**
+     * Fresh installs and OJS upgrades install the comment e-mail templates
+     * from this file (core Installer::postInstall hook).
+     */
+    public function getInstallEmailTemplatesFile()
+    {
+        return $this->getPluginPath() . '/emailTemplates.xml';
+    }
+
+    /**
+     * Lists the comment e-mails under Workflow > Emails. An install that
+     * already ran gets the default templates here, the first time the list
+     * is built, since the installer hook does not run again for it.
+     */
+    public function addMailables(string $hookName, array $args): bool
+    {
+        CommentMailer::ensureEmailTemplates();
+        foreach ([CommentsSharedMail::class, CommentsAuthorActionMail::class] as $mailable) {
+            $args[0]->push($mailable);
+        }
+        return Hook::CONTINUE;
     }
 
     public function getCanEnable(): bool
@@ -150,8 +176,8 @@ class XmlEditorPlugin extends GenericPlugin
         $op = $args[1];
 
         switch ("$page/$op") {
-            case 'xmlEditor/comments':
-            case 'xmlEditor/commentAction':
+            case PubreadyCommentsPage::PAGE . '/' . PubreadyCommentsPage::OP_COMMENTS:
+            case PubreadyCommentsPage::PAGE . '/' . PubreadyCommentsPage::OP_ACTION:
                 $args[3] = new PubreadyCommentsHandler($this);
                 break;
             case 'xmlEditor/diagnostic':
@@ -280,7 +306,7 @@ class XmlEditorPlugin extends GenericPlugin
             $label,
             __('plugins.generic.xmlEditor.comments.tabText'),
             __('plugins.generic.xmlEditor.comments.open'),
-            $request->url(null, 'xmlEditor', 'comments', [(int) $submission->getId()])
+            PubreadyCommentsPage::url($request, null, (int) $submission->getId())
         );
         return Hook::CONTINUE;
     }
@@ -318,11 +344,17 @@ class XmlEditorPlugin extends GenericPlugin
             }
             return $role;
         };
+        $userName = $user ? (string) $user->getFullName() : '';
         return new PubreadyCommentsController(
             $this->pubreadyCommentsClient($contextId),
             $roleOf,
             $user ? (int) $user->getId() : 0,
-            $user ? (string) $user->getFullName() : ''
+            $userName,
+            null,
+            // The controller calls this only for an author's action that pubReady answered notifyEditors=true.
+            function (string $activity) use ($submission, $userName): void {
+                (new CommentMailer())->notifyEditorsAuthorAction($submission, $userName, $activity);
+            }
         );
     }
 
