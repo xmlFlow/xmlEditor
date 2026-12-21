@@ -43,7 +43,7 @@ class AuthorComments
      */
     public static function loadHandler(Plugin $plugin, array $args): bool
     {
-        if ($args[0] !== 'xmlEditor' || !in_array($args[1], CommentsHandler::OPS, true)) {
+        if ($args[0] !== CommentsPage::PAGE || !in_array($args[1], CommentsHandler::OPS, true)) {
             return Hook::CONTINUE;
         }
         $handler = &$args[3];

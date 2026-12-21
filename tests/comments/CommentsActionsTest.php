@@ -22,12 +22,22 @@ class CommentsActionsTest extends TestCase
     /** @var string[] */
     private array $log = [];
 
-    private function actions(?FakePubreadyHttp $http): CommentsActions
+    /** @var array<int, array{int, string, string}> calls of the editor notifier */
+    private array $notified = [];
+
+    private function actions(?FakePubreadyHttp $http, ?callable $notifyEditors = null): CommentsActions
     {
         $client = $http === null ? null : new PubreadyCommentsClient($http, 'https://p.example', 'j1', str_repeat('k', 32));
         return new CommentsActions($client, function (string $line): void {
             $this->log[] = $line;
-        });
+        }, $notifyEditors);
+    }
+
+    private function notifier(): callable
+    {
+        return function (int $submissionId, string $actorName, string $mailAction): void {
+            $this->notified[] = [$submissionId, $actorName, $mailAction];
+        };
     }
 
     private static function listBody(?array $comments = null): string
@@ -190,5 +200,64 @@ class CommentsActionsTest extends TestCase
     {
         $this->assertSame(['visible' => true, 'openCount' => 1], $this->actions(new FakePubreadyHttp(200, self::listBody()))->summary(self::ACTOR, 42));
         $this->assertSame(['visible' => true, 'openCount' => null], $this->actions(new FakePubreadyHttp(0, '', new \RuntimeException('x')))->summary(self::ACTOR, 42));
+    }
+
+    public function testAnAuthorActionMailsTheEditorsWhenPubreadySaysSo(): void
+    {
+        $cases = [
+            ['reply', 201, ['content' => 'Fixed.'], 'replied'],
+            ['resolve', 200, ['note' => ''], 'resolved'],
+            ['reopen', 200, [], 'reopened'],
+        ];
+        foreach ($cases as [$action, $status, $input, $mailAction]) {
+            $http = new FakePubreadyHttp($status, '{"comment":{"id":"x"},"notifyEditors":true}');
+            $result = $this->actions($http, $this->notifier())->act($action, self::ACTOR, true, 42, self::COMMENT_ID, $input);
+            $this->assertSame('done', $result['state']);
+        }
+        $this->assertSame([[42, 'Jana Novak', 'replied'], [42, 'Jana Novak', 'resolved'], [42, 'Jana Novak', 'reopened']], $this->notified);
+    }
+
+    public function testNoEditorMailWithoutAnExplicitTrue(): void
+    {
+        foreach (['{"comment":{"id":"x"},"notifyEditors":false}', '{"comment":{"id":"x"}}', '{"comment":{"id":"x"},"notifyEditors":"true"}', '{"comment":{"id":"x"},"notifyEditors":1}'] as $body) {
+            $result = $this->actions(new FakePubreadyHttp(200, $body), $this->notifier())->act('reopen', self::ACTOR, true, 42, self::COMMENT_ID, []);
+            $this->assertSame('done', $result['state']);
+        }
+        $this->assertSame([], $this->notified);
+    }
+
+    public function testAnEditorsOwnActionNeverMailsTheEditors(): void
+    {
+        $editor = ['ojsUserId' => 3, 'name' => 'Dr. Petra Weber', 'role' => 'editor'];
+        $http = new FakePubreadyHttp(200, '{"comment":{"id":"x"},"notifyEditors":true}');
+        $this->assertSame('done', $this->actions($http, $this->notifier())->act('resolve', $editor, true, 42, self::COMMENT_ID, ['note' => ''])['state']);
+        $this->assertSame([], $this->notified);
+    }
+
+    public function testAFailedActionMailsNobody(): void
+    {
+        $result = $this->actions(new FakePubreadyHttp(409, '{"error":"comment_not_open","notifyEditors":true}'), $this->notifier())
+            ->act('resolve', self::ACTOR, true, 42, self::COMMENT_ID, ['note' => '']);
+        $this->assertSame('conflict', $result['state']);
+        $this->assertSame([], $this->notified);
+    }
+
+    public function testAMailFailureNeverFailsTheAuthorsAction(): void
+    {
+        $throwing = function (): void {
+            throw new \RuntimeException('smtp to editor@example.org refused');
+        };
+        $http = new FakePubreadyHttp(201, '{"comment":{"id":"x"},"notifyEditors":true}');
+        $result = $this->actions($http, $throwing)->act('reply', self::ACTOR, true, 42, self::COMMENT_ID, ['content' => 'Fixed.']);
+        $this->assertSame('done', $result['state']);
+        $this->assertCount(1, $this->log);
+        $this->assertStringContainsString('submission 42', $this->log[0]);
+        $this->assertStringNotContainsString('editor@example.org', $this->log[0], 'no exception text');
+    }
+
+    public function testWithoutANotifierTheActionStillSucceeds(): void
+    {
+        $http = new FakePubreadyHttp(200, '{"comment":{"id":"x"},"notifyEditors":true}');
+        $this->assertSame('done', $this->actions($http)->act('reopen', self::ACTOR, true, 42, self::COMMENT_ID, [])['state']);
     }
 }

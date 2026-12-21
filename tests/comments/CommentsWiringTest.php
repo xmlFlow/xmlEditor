@@ -104,4 +104,24 @@ class CommentsWiringTest extends TestCase
         $this->assertStringContainsString('AuthorComments::actions($this, $request)', self::methodBody($plugin, 'getActions'));
         $this->assertStringContainsString('AuthorComments::manage($this, $request)', self::methodBody($plugin, 'manage'));
     }
+
+    public function testTheMailLinkAndTheEntryUseTheOnePageUrlHelper(): void
+    {
+        require_once self::ROOT . '/comments/CommentsPage.php';
+        $page = self::NS . 'CommentsPage';
+        $this->assertSame('xmlEditor', $page::PAGE);
+        $this->assertSame('comments', $page::OP);
+        $this->assertMatchesRegularExpression("/const OPS = \\[CommentsPage::OP, /", self::source('comments/CommentsHandler.php'), 'the handler serves the op the link points at');
+        $this->assertStringContainsString('CommentsPage::PAGE', self::methodBody(self::source('comments/AuthorComments.php'), 'loadHandler'));
+        $this->assertStringContainsString('CommentsPage::url(', self::methodBody(self::source('comments/CommentMailer.php'), 'commentsUrl'));
+        $this->assertStringContainsString('CommentsPage::url(', self::methodBody(self::source('comments/CommentsHandler.php'), 'commentsSummary'));
+    }
+
+    public function testTheActionProxyMailsTheEditorsThroughTheCommentMailer(): void
+    {
+        $body = self::methodBody(self::source('comments/CommentsHandler.php'), 'editorNotifier');
+        $this->assertStringContainsString('new CommentMailer(', $body);
+        $this->assertStringContainsString('->notifyEditorsAuthorAction(', $body);
+        $this->assertStringContainsString('$this->editorNotifier()', self::methodBody(self::source('comments/CommentsHandler.php'), 'commentAction'));
+    }
 }

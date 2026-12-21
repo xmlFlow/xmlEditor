@@ -31,7 +31,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class CommentsHandler extends Handler
 {
-    public const OPS = ['comments', 'commentAction', 'commentsSummary'];
+    public const OPS = [CommentsPage::OP, 'commentAction', 'commentsSummary'];
 
     /** The summary feeds a page that is already loading: fail fast. */
     private const SUMMARY_TIMEOUT_SECONDS = 2.0;
@@ -86,7 +86,7 @@ class CommentsHandler extends Handler
         }
         $actor = $this->actorFor($request, $submissionId);
         $action = (string) $request->getUserVar('commentAction');
-        $result = $this->actions($request)->act(
+        $result = $this->actions($request, PubreadyCommentsClient::TIMEOUT_SECONDS, $this->editorNotifier())->act(
             $action,
             $actor,
             $request->checkCSRF(),
@@ -123,7 +123,7 @@ class CommentsHandler extends Handler
         $actor = $this->actorFor($request, $submissionId);
         $summary = $this->actions($request, self::SUMMARY_TIMEOUT_SECONDS)->summary($actor, $submissionId);
         if ($summary['visible']) {
-            $summary['url'] = $request->getDispatcher()->url($request, Application::ROUTE_PAGE, null, 'xmlEditor', 'comments', [(string) $submissionId]);
+            $summary['url'] = CommentsPage::url($request, null, $submissionId);
         }
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
@@ -202,7 +202,22 @@ class CommentsHandler extends Handler
         return $publication ? (string) $publication->getLocalizedFullTitle() : '';
     }
 
-    private function actions($request, float $timeout = PubreadyCommentsClient::TIMEOUT_SECONDS): CommentsActions
+    /**
+     * The editors' e-mail after an author's reply/resolve/reopen. CommentsActions
+     * decides whether to call it (notifyEditors === true, role author);
+     * CommentMailer never throws.
+     */
+    private function editorNotifier(): callable
+    {
+        return function (int $submissionId, string $actorName, string $mailAction): void {
+            $submission = Repo::submission()->get($submissionId);
+            if ($submission) {
+                (new CommentMailer())->notifyEditorsAuthorAction($submission, $actorName, $mailAction);
+            }
+        };
+    }
+
+    private function actions($request, float $timeout = PubreadyCommentsClient::TIMEOUT_SECONDS, ?callable $notifyEditors = null): CommentsActions
     {
         $contextId = (int) $request->getContext()->getId();
         $baseUrl = (string) $this->plugin->getSetting($contextId, CommentsSettings::BASE_URL);
@@ -220,6 +235,6 @@ class CommentsHandler extends Handler
                 $timeout
             );
         }
-        return new CommentsActions($client, fn (string $line) => error_log($line));
+        return new CommentsActions($client, fn (string $line) => error_log($line), $notifyEditors);
     }
 }

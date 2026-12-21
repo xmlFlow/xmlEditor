@@ -32,6 +32,7 @@ use PKP\log\SubmissionEmailLogEventType;
 use PKP\stageAssignment\StageAssignment;
 
 require_once __DIR__ . '/CommentMailRules.php';
+require_once __DIR__ . '/CommentsPage.php';
 
 class CommentMailer
 {
@@ -43,8 +44,7 @@ class CommentMailer
 
     /**
      * @param null|callable(object $submission): string $commentsUrlBuilder
-     *  absolute URL of the plugin comments page; the default builds
-     *  page `xmlEditor`, op `comments`, path [submissionId] with the dispatcher.
+     *  absolute URL of the plugin comments page; the default is CommentsPage::url().
      */
     public function __construct(?callable $commentsUrlBuilder = null)
     {
@@ -166,15 +166,10 @@ class CommentMailer
         if ($this->commentsUrlBuilder) {
             return (string) ($this->commentsUrlBuilder)($submission);
         }
-        $request = Application::get()->getRequest();
-        $context = $this->contextOf($submission);
-        return $request->getDispatcher()->url(
-            $request,
-            Application::ROUTE_PAGE,
-            $context->getPath(),
-            'xmlEditor',
-            'comments',
-            [(string) $submission->getId()]
+        return CommentsPage::url(
+            Application::get()->getRequest(),
+            (string) $this->contextOf($submission)->getPath(),
+            (int) $submission->getId()
         );
     }
 

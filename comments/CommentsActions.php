@@ -24,16 +24,25 @@ class CommentsActions
 
     private const STATUSES = ['open', 'resolved', 'wont_fix'];
 
+    /** The verb the editors' e-mail uses for each action. */
+    private const MAIL_ACTIONS = ['reply' => 'replied', 'resolve' => 'resolved', 'reopen' => 'reopened'];
+
     /** @var callable(string): void */
     private $log;
+
+    /** @var null|callable(int, string, string): void */
+    private $notifyEditors;
 
     /**
      * @param ?PubreadyCommentsClient $client null when the plugin is not configured
      * @param callable(string): void $log one line for the PHP error log
+     * @param null|callable(int $submissionId, string $actorName, string $mailAction): void $notifyEditors
+     *  sends XMLEDITOR_COMMENTS_AUTHOR_ACTION (CommentMailer); null = no e-mails
      */
-    public function __construct(private ?PubreadyCommentsClient $client, callable $log)
+    public function __construct(private ?PubreadyCommentsClient $client, callable $log, ?callable $notifyEditors = null)
     {
         $this->log = $log;
+        $this->notifyEditors = $notifyEditors;
     }
 
     /**
@@ -109,6 +118,7 @@ class CommentsActions
         }
 
         if ($result['ok']) {
+            $this->maybeNotifyEditors($action, $actor, $submissionId, $result['data']);
             return ['state' => 'done', 'commentId' => $commentId];
         }
         $this->logFailure($action, $submissionId, $result);
@@ -116,6 +126,26 @@ class CommentsActions
             return ['state' => 'conflict', 'commentId' => $commentId, 'keep' => $keep];
         }
         return ['state' => 'unavailable', 'commentId' => $commentId, 'keep' => $keep];
+    }
+
+    /**
+     * Mail the editors only when pubReady answered notifyEditors === true (it
+     * holds the per-journal switch and the 15-minute throttle) AND the actor
+     * acted as an author: an editor is never mailed about their own action.
+     * The action is already done: a mail problem is logged, never raised.
+     */
+    private function maybeNotifyEditors(string $action, array $actor, int $submissionId, mixed $data): void
+    {
+        if ($this->notifyEditors === null || ($actor['role'] ?? null) !== 'author'
+            || !is_array($data) || ($data['notifyEditors'] ?? null) !== true) {
+            return;
+        }
+        try {
+            ($this->notifyEditors)($submissionId, (string) $actor['name'], self::MAIL_ACTIONS[$action]);
+        } catch (\Throwable $e) {
+            // Mail errors can carry addresses: the class only.
+            ($this->log)(sprintf('xmlEditor: editor e-mail after comment %s failed for submission %d (%s)', $action, $submissionId, get_class($e)));
+        }
     }
 
     /** Status and error code only: never the secret, a body or comment text. */
