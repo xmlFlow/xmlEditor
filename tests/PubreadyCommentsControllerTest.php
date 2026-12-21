@@ -190,15 +190,27 @@ class PubreadyCommentsControllerTest extends TestCase
         $this->assertSame('plugins.generic.xmlEditor.comments.error.changed', $result['messageKey']);
     }
 
-    public function testAnyOtherFailureSaysUnavailableAndIsLogged(): void
+    /** A comment the user may not see (private, unshared) is "not found", not "try again later". */
+    public function testANotFoundCommentSaysNotFoundAndIsLogged(): void
     {
         $t = new RecordingPubreadyTransport(404, '{"error":"not_found"}');
         $result = $this->controller($t, 'author')->act(42, 'reply', 'c1', 'Hi');
 
         $this->assertSame('failed', $result['state']);
-        $this->assertSame('plugins.generic.xmlEditor.comments.unavailable', $result['messageKey']);
+        $this->assertSame('plugins.generic.xmlEditor.comments.error.notFound', $result['messageKey']);
         $this->assertCount(1, $this->logged);
         $this->assertStringContainsString('not_found', $this->logged[0]);
+        $this->assertStringNotContainsString('Hi', $this->logged[0]);
+    }
+
+    public function testAnyOtherFailureSaysUnavailableAndIsLogged(): void
+    {
+        $t = new RecordingPubreadyTransport(500, '{"error":"internal"}');
+        $result = $this->controller($t, 'author')->act(42, 'reply', 'c1', 'Hi');
+
+        $this->assertSame('failed', $result['state']);
+        $this->assertSame('plugins.generic.xmlEditor.comments.unavailable', $result['messageKey']);
+        $this->assertCount(1, $this->logged);
         $this->assertStringNotContainsString('Hi', $this->logged[0]);
     }
 

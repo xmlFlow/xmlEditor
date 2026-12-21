@@ -21,6 +21,7 @@ final class PubreadyCommentsController
     private const MSG_CONTENT = 'plugins.generic.xmlEditor.comments.error.content';
     private const MSG_NOTE = 'plugins.generic.xmlEditor.comments.error.note';
     private const MSG_CHANGED = 'plugins.generic.xmlEditor.comments.error.changed';
+    private const MSG_NOT_FOUND = 'plugins.generic.xmlEditor.comments.error.notFound';
 
     /** @var \Closure(): ?string */
     private \Closure $role;
@@ -159,6 +160,9 @@ final class PubreadyCommentsController
             return ['state' => 'failed', 'messageKey' => self::MSG_CHANGED];
         }
         ($this->log)(PubreadyCommentsClient::logLine($action, $submissionId, $result));
+        if ($result->error === 'not_found') {
+            return ['state' => 'failed', 'messageKey' => self::MSG_NOT_FOUND];
+        }
         return ['state' => 'failed', 'messageKey' => self::MSG_UNAVAILABLE];
     }
 

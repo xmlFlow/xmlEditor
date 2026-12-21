@@ -206,6 +206,9 @@ msgstr "The note can have at most 2000 characters and cannot be only spaces."
 msgid "plugins.generic.xmlEditor.comments.error.changed"
 msgstr "Someone changed this comment in the meantime. The list shows its current state."
 
+msgid "plugins.generic.xmlEditor.comments.error.notFound"
+msgstr "This comment could not be found. The list shows the current comments."
+
 msgid "plugins.generic.xmlEditor.comments.error.expired"
 msgstr "This form has expired. Please reload the page and try again."
 
