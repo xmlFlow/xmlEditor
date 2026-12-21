@@ -130,7 +130,13 @@ class PubreadyCommentsAccessTest extends TestCase
         ];
     }
 
-    /** @dataProvider sameRuleOnEveryLine */
+    /**
+     * The attribute is what PHPUnit 10-12 read (12 ignores the annotation
+     * and ran this with no arguments); the annotation is for PHPUnit 9.
+     *
+     * @dataProvider sameRuleOnEveryLine
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('sameRuleOnEveryLine')]
     public function testTheSameRuleAsEveryOtherLine(bool $isSiteAdmin, array $context, array $stage, ?string $expected): void
     {
         $this->assertSame($expected, PubreadyCommentsAccess::roleFor($context, $stage, $isSiteAdmin));
