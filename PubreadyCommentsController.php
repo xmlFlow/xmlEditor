@@ -62,6 +62,14 @@ final class PubreadyCommentsController
         return ($this->role)() !== null;
     }
 
+    /** The dashboard tab's text: an author is spoken to, an editor told what the author sees. */
+    public function entryTextKey(): string
+    {
+        return ($this->role)() === 'editor'
+            ? 'plugins.generic.xmlEditor.comments.tabTextEditor'
+            : 'plugins.generic.xmlEditor.comments.tabText';
+    }
+
     /**
      * @return array{status: int, state: 'ok'|'forbidden'|'off'|'unavailable', role: ?string, openCount: int, comments: list<array>}
      */

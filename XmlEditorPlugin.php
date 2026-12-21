@@ -307,7 +307,7 @@ class XmlEditorPlugin extends GenericPlugin
                 : __('plugins.generic.xmlEditor.comments.tabWithCount', ['count' => $count]);
             $output .= PubreadyCommentsEntry::tab(
                 $label,
-                __('plugins.generic.xmlEditor.comments.tabText'),
+                __($controller->entryTextKey()),
                 __('plugins.generic.xmlEditor.comments.open'),
                 PubreadyCommentsPage::url($request, null, (int) $submission->getId())
             );
