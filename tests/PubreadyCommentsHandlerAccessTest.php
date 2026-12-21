@@ -86,4 +86,15 @@ class PubreadyCommentsHandlerAccessTest extends TestCase
         $this->assertStringContainsString("['contexts' => 'backend']", $render);
         $this->assertLessThan(strpos($render, '->display('), $add);
     }
+
+    /**
+     * Without it PKPHandler::setupTemplate() never calls setupBackendPage():
+     * the page came without the backend scripts and styles and rendered as a
+     * blank "Loading" page (found once the 404 was fixed).
+     */
+    public function testTheCommentsPageIsABackendPage(): void
+    {
+        $source = (string) file_get_contents(dirname(__FILE__) . '/../controllers/PubreadyCommentsHandler.php');
+        $this->assertMatchesRegularExpression('/\n    public \$_isBackendPage = true;/', $source);
+    }
 }

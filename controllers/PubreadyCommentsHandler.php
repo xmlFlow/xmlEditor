@@ -29,6 +29,9 @@ use PKP\security\Role;
 
 class PubreadyCommentsHandler extends Handler
 {
+    /** Loads the backend scripts and styles (PKPHandler::setupTemplate). */
+    public $_isBackendPage = true;
+
     public function __construct(private XmlEditorPlugin $plugin)
     {
         parent::__construct();
