@@ -230,6 +230,15 @@
 		{/fbvFormSection}
 	{/fbvFormArea}
 
+	{fbvFormArea id="xmlEditorPubreadyComments" title="plugins.generic.xmlEditor.settings.pubready"}
+		{fbvFormSection description="plugins.generic.xmlEditor.settings.pubready.description"}
+			{fbvElement type="text" id="pubreadyBaseUrl" value=$pubreadyBaseUrl label="plugins.generic.xmlEditor.settings.pubready.baseUrl" maxlength="255"}
+			{fbvElement type="text" id="pubreadyJournalId" value=$pubreadyJournalId label="plugins.generic.xmlEditor.settings.pubready.journalId" maxlength="64"}
+			{fbvElement type="text" password="true" id="pubreadyCommentsSecret" value="" label="plugins.generic.xmlEditor.settings.pubready.secret" maxlength="43" autocomplete="off"}
+			<p>{if $pubreadyHasSecret}{translate key="plugins.generic.xmlEditor.settings.pubready.secret.stored"}{else}{translate key="plugins.generic.xmlEditor.settings.pubready.secret.none"}{/if}</p>
+		{/fbvFormSection}
+	{/fbvFormArea}
+
 	{fbvFormButtons}
 </form>
 

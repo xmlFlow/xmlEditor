@@ -1,0 +1,282 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2025-01-17T00:00:00-00:00\n"
+"PO-Revision-Date: 2025-01-17T00:00:00-00:00\n"
+"Language: \n"
+
+msgid "plugins.generic.xmlEditor.displayName"
+msgstr "XML Editor Plugin"
+
+msgid "plugins.generic.xmlEditor.description"
+msgstr "JATS XML editing, galley creation and an editorial API for OJS."
+
+msgid "plugins.generic.xmlEditor.name"
+msgstr "XML Editor"
+
+msgid "plugins.generic.xmlEditor.galley.created"
+msgstr "Galley created successfully"
+
+msgid "plugins.generic.xmlEditor.settings.sync"
+msgstr "OJS Metadata Synchronization"
+
+msgid "plugins.generic.xmlEditor.settings.ojsSynced"
+msgstr "OJS Synced"
+
+msgid "plugins.generic.xmlEditor.settings.notSynced"
+msgstr "Not Synced"
+
+msgid "plugins.generic.xmlEditor.settings.lastSynced"
+msgstr "Last synchronized"
+
+msgid "plugins.generic.xmlEditor.settings.syncNow"
+msgstr "Sync Now"
+
+msgid "plugins.generic.xmlEditor.settings.syncedMetadata"
+msgstr "Synced Journal Metadata"
+
+msgid "plugins.generic.xmlEditor.settings.conversion"
+msgstr "JATS Conversion Options"
+
+msgid "plugins.generic.xmlEditor.settings.reorderReferences"
+msgstr "Reorder references by citation order"
+
+msgid "plugins.generic.xmlEditor.settings.splitReferences"
+msgstr "Split combined references into individual entries"
+
+msgid "plugins.generic.xmlEditor.settings.processBrackets"
+msgstr "Add brackets to inline reference citations"
+
+msgid "plugins.generic.xmlEditor.metadata.name"
+msgstr "Journal Name"
+
+msgid "plugins.generic.xmlEditor.metadata.slug"
+msgstr "Slug"
+
+msgid "plugins.generic.xmlEditor.metadata.urlPath"
+msgstr "URL Path"
+
+msgid "plugins.generic.xmlEditor.metadata.primaryLocale"
+msgstr "Primary Language"
+
+msgid "plugins.generic.xmlEditor.metadata.onlineIssn"
+msgstr "Online ISSN"
+
+msgid "plugins.generic.xmlEditor.metadata.printIssn"
+msgstr "Print ISSN"
+
+msgid "plugins.generic.xmlEditor.metadata.publisher"
+msgstr "Publisher"
+
+msgid "plugins.generic.xmlEditor.metadata.contactEmail"
+msgstr "Contact Email"
+
+msgid "plugins.generic.xmlEditor.settings.signing"
+msgstr "Publishing agreement"
+
+msgid "plugins.generic.xmlEditor.settings.signingNoticeEnabled"
+msgstr "Tell authors in the submission wizard that the publishing agreement follows by e-mail"
+
+msgid "plugins.generic.xmlEditor.settings.signingNoticeEnabled.description"
+msgstr "The notice appears on the review step. It does not block the submission."
+
+msgid "plugins.generic.xmlEditor.signing.wizardNotice"
+msgstr "After you submit, the publisher will send you the publishing agreement for electronic signature by e-mail."
+
+msgid "plugins.generic.xmlEditor.contract.libraryName"
+msgstr "Publishing agreement (signed)"
+
+msgid "plugins.generic.xmlEditor.signing.agreementTab"
+msgstr "Publishing agreement"
+
+msgid "plugins.generic.xmlEditor.signing.agreementStatus"
+msgstr "Publishing agreement: signed on {$date}, filed in the submission library."
+
+msgid "plugins.generic.xmlEditor.settings.pubready"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.description"
+msgstr "Let authors and editors read, answer and resolve the comments shared from pubReady, without a pubReady account. Copy the pubReady address, the pubReady journal ID and the secret from the journal's OJS settings in pubReady. Leave all three empty to turn this off."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.baseUrl"
+msgstr "pubReady address (for example https://www.pubready.app)"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.journalId"
+msgstr "pubReady journal ID"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret"
+msgstr "Secret"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.stored"
+msgstr "A secret is saved. Leave the field empty to keep it, or paste a new one to replace it."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.none"
+msgstr "No secret is saved yet."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.baseUrl.invalid"
+msgstr "Enter the pubReady address as https://host, without a path."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.journalId.invalid"
+msgstr "Enter the pubReady journal ID: letters, digits, - and _, at most 64 characters."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.invalid"
+msgstr "Paste the 43-character secret shown by pubReady."
+
+msgid "plugins.generic.xmlEditor.comments.title"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.comments.heading"
+msgstr "Comments from the production team"
+
+msgid "plugins.generic.xmlEditor.comments.fromPubready"
+msgstr "from pubReady"
+
+msgid "plugins.generic.xmlEditor.comments.backTo"
+msgstr "Back to submission {$id}"
+
+msgid "plugins.generic.xmlEditor.comments.filter"
+msgstr "Filter comments"
+
+msgid "plugins.generic.xmlEditor.comments.empty.open"
+msgstr "Nothing left to answer. Thank you!"
+
+msgid "plugins.generic.xmlEditor.comments.empty.resolved"
+msgstr "No resolved comments yet."
+
+msgid "plugins.generic.xmlEditor.comments.number"
+msgstr "Comment {$number} of {$total}"
+
+msgid "plugins.generic.xmlEditor.comments.role"
+msgstr "Production team"
+
+msgid "plugins.generic.xmlEditor.comments.progress.title"
+msgstr "Your progress"
+
+msgid "plugins.generic.xmlEditor.comments.progress"
+msgstr "{$resolved} of {$total} comments resolved"
+
+msgid "plugins.generic.xmlEditor.comments.progress.open"
+msgstr "{$waiting} still need your answer"
+
+msgid "plugins.generic.xmlEditor.comments.progress.done"
+msgstr "all done"
+
+msgid "plugins.generic.xmlEditor.comments.progress.label"
+msgstr "Comments resolved"
+
+msgid "plugins.generic.xmlEditor.comments.help.title"
+msgstr "How this works"
+
+msgid "plugins.generic.xmlEditor.comments.help.ask"
+msgstr "The production team marks passages in your article and asks questions here. Your replies go straight back to them."
+
+msgid "plugins.generic.xmlEditor.comments.help.resolve"
+msgstr "Mark a comment as resolved when nothing more is needed. You can reopen it at any time."
+
+msgid "plugins.generic.xmlEditor.comments.forbidden"
+msgstr "You are not allowed to see the comments on this submission."
+
+msgid "plugins.generic.xmlEditor.comments.off"
+msgstr "pubReady comments are not set up for this journal."
+
+msgid "plugins.generic.xmlEditor.comments.unavailable"
+msgstr "Comments are not available right now. Please try again later."
+
+msgid "plugins.generic.xmlEditor.comments.none"
+msgstr "There are no comments for you on this submission."
+
+msgid "plugins.generic.xmlEditor.comments.openCount"
+msgstr "Open comments: {$openCount}"
+
+msgid "plugins.generic.xmlEditor.comments.status.open"
+msgstr "Open"
+
+msgid "plugins.generic.xmlEditor.comments.status.resolved"
+msgstr "Resolved"
+
+msgid "plugins.generic.xmlEditor.comments.status.wont_fix"
+msgstr "Won't fix"
+
+msgid "plugins.generic.xmlEditor.comments.quoted"
+msgstr "Passage in your article"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedBy"
+msgstr "Resolved by {$name} on {$at}"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedAt"
+msgstr "Resolved on {$at}"
+
+msgid "plugins.generic.xmlEditor.comments.viaOjs"
+msgstr "via OJS"
+
+msgid "plugins.generic.xmlEditor.comments.note"
+msgstr "Note"
+
+msgid "plugins.generic.xmlEditor.comments.replies"
+msgstr "Replies"
+
+msgid "plugins.generic.xmlEditor.comments.reply"
+msgstr "Your reply"
+
+msgid "plugins.generic.xmlEditor.comments.reply.open"
+msgstr "Reply"
+
+msgid "plugins.generic.xmlEditor.comments.reply.placeholder"
+msgstr "Answer the question or explain what you changed"
+
+msgid "plugins.generic.xmlEditor.comments.reply.submit"
+msgstr "Send reply"
+
+msgid "plugins.generic.xmlEditor.comments.resolveNote"
+msgstr "What did you change? (optional)"
+
+msgid "plugins.generic.xmlEditor.comments.resolve"
+msgstr "Mark as resolved"
+
+msgid "plugins.generic.xmlEditor.comments.reopen"
+msgstr "Reopen"
+
+msgid "plugins.generic.xmlEditor.comments.error.content"
+msgstr "Write a reply of at most 5000 characters."
+
+msgid "plugins.generic.xmlEditor.comments.error.note"
+msgstr "The note can have at most 2000 characters and cannot be only spaces."
+
+msgid "plugins.generic.xmlEditor.comments.error.changed"
+msgstr "Someone changed this comment in the meantime. The list shows its current state."
+
+msgid "plugins.generic.xmlEditor.comments.error.notFound"
+msgstr "This comment could not be found. The list shows the current comments."
+
+msgid "plugins.generic.xmlEditor.comments.error.expired"
+msgstr "This form has expired. Please reload the page and try again."
+
+msgid "plugins.generic.xmlEditor.comments.saved.reply"
+msgstr "Your reply was sent to the production team."
+
+msgid "plugins.generic.xmlEditor.comments.saved.resolve"
+msgstr "Comment marked as resolved. You find it under “Resolved”."
+
+msgid "plugins.generic.xmlEditor.comments.saved.reopen"
+msgstr "Comment reopened."
+
+msgid "plugins.generic.xmlEditor.comments.tab"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.comments.tabWithCount"
+msgstr "pubReady comments ({$count} open)"
+
+msgid "plugins.generic.xmlEditor.comments.tabText"
+msgstr "Comments the editorial team shared with you from pubReady. You can reply to them and mark them as resolved."
+
+msgid "plugins.generic.xmlEditor.comments.tabTextEditor"
+msgstr "Comments shared with the authors from pubReady, with their replies. You can reply to them and mark them as resolved."
+
+msgid "plugins.generic.xmlEditor.comments.open"
+msgstr "Open the comments"

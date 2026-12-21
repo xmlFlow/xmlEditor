@@ -6,6 +6,7 @@ use APP\core\Application;
 use APP\core\Services;
 use APP\facades\Repo;
 use APP\file\LibraryFileManager;
+use APP\plugins\generic\xmlEditor\CommentMailer;
 use APP\plugins\generic\xmlEditor\ContractFilingRequest;
 use APP\plugins\generic\xmlEditor\FileApi;
 use APP\plugins\generic\xmlEditor\JournalMetadataService;
@@ -222,6 +223,12 @@ class XmlEditorAPIHandler extends APIHandler
                     'pattern' => $this->getEndpointPattern() . '/submissions/{submissionId}/contracts',
                     'handler' => [$this, 'fileContract'],
                     'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR],
+                ],
+                // pubReady: tell the authors that comments were shared with them.
+                [
+                    'pattern' => $this->getEndpointPattern() . '/submissions/{submissionId}/comment-notice',
+                    'handler' => [$this, 'sendCommentNotice'],
+                    'roles' => [Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
                 ],
             ],
             'DELETE' => [
@@ -2936,6 +2943,35 @@ class XmlEditorAPIHandler extends APIHandler
             'logged' => $logged,
             'alreadyFiled' => false,
         ], 201);
+    }
+
+    // ---------------------------------------------------------------------
+    // Author comment e-mails (pubReady comments)
+    // ---------------------------------------------------------------------
+
+    /**
+     * POST submissions/{submissionId}/comment-notice
+     * Body: { kind: 'shared', count: 1..500 }
+     *
+     * Mails the submission's authors that comments wait for them. pubReady
+     * sends no addresses: CommentMailer reads the recipients from the
+     * submission's stage assignments. Answers { sent: n } (0 when the
+     * submission has no author to write to or the mail failed).
+     */
+    public function sendCommentNotice($slimRequest, $response, $args)
+    {
+        $submission = $this->editorialFileSubmission($args, $denied);
+        if (!$submission) {
+            return $response->withJson(['error' => $denied['error']], $denied['status']);
+        }
+
+        $notice = CommentMailer::validateNotice($slimRequest->getParsedBody());
+        if (!$notice['ok']) {
+            return $response->withJson(['error' => $notice['error']], $notice['status']);
+        }
+
+        $sent = (new CommentMailer())->notifyAuthorsShared($submission, $notice['value']['count']);
+        return $response->withJson(['sent' => $sent], 200);
     }
 
     private function contractError($response, int $status, string $error, string $errorMessage)

@@ -1,0 +1,120 @@
+{
+  "description": "HMAC-SHA256 request-signing vectors for the pubReady OJS plugin comments API (docs/ojs-author-comments-contract.md). TEST-ONLY keys (sha256 of a label); never use them anywhere real.",
+  "emptyBodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "vectors": [
+    {
+      "name": "GET list, author, empty body",
+      "journalId": "jrnl-test-0001",
+      "secret": "B6cNFdr_OOaR9aBoKOvuitQ2e1anaSg8_CpRm5WnaSQ",
+      "method": "GET",
+      "path": "/api/ojs-plugin/v1/submissions/42/comments/",
+      "timestamp": "1766309400",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "actor": {
+        "ojsUserId": 17,
+        "name": "Jana Novak",
+        "role": "author"
+      },
+      "actorHeader": "eyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSmFuYSBOb3ZhayIsInJvbGUiOiJhdXRob3IifQ",
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "canonical": "GET\n/api/ojs-plugin/v1/submissions/42/comments/\n1766309400\n00112233445566778899aabbccddeeff\neyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSmFuYSBOb3ZhayIsInJvbGUiOiJhdXRob3IifQ\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "dc461d5e4cc4f9955c68e7b8432418bbd69eda0e09657d3856c7ddab72e1ea55"
+    },
+    {
+      "name": "POST reply, non-ASCII content (umlaut, sharp s, en dash, micro sign)",
+      "journalId": "jrnl-test-0001",
+      "secret": "ekEa8YrO33F-mknIW9BlaHcxAkspLTsogieqOo7tfJ4",
+      "method": "POST",
+      "path": "/api/ojs-plugin/v1/submissions/42/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/replies/",
+      "timestamp": "1766309460",
+      "nonce": "a3f1c9e07b2d4e5f8a6b1c0d9e8f7a6b",
+      "actor": {
+        "ojsUserId": 17,
+        "name": "Jürgen Müller",
+        "role": "author"
+      },
+      "actorHeader": "eyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSsO8cmdlbiBNw7xsbGVyIiwicm9sZSI6ImF1dGhvciJ9",
+      "body": "{\"content\":\"Danke für den Hinweis – die Größe ist jetzt 5 µm.\"}",
+      "bodySha256": "e105a12c4063353391a2134c2fa2a16fe7ce87525583c81edb946c5f126a2d7f",
+      "canonical": "POST\n/api/ojs-plugin/v1/submissions/42/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/replies/\n1766309460\na3f1c9e07b2d4e5f8a6b1c0d9e8f7a6b\neyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSsO8cmdlbiBNw7xsbGVyIiwicm9sZSI6ImF1dGhvciJ9\ne105a12c4063353391a2134c2fa2a16fe7ce87525583c81edb946c5f126a2d7f",
+      "signature": "b20de543138ad61d0c54e3774ad6b2d6ad37bb290ce46d11d0d872750733582d"
+    },
+    {
+      "name": "POST resolve, empty note",
+      "journalId": "jrnl-test-0001",
+      "secret": "FJvzjrP73gnWL26f170D414AG3EorYVVM2c41WiDu9o",
+      "method": "POST",
+      "path": "/api/ojs-plugin/v1/submissions/42/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/resolve/",
+      "timestamp": "1766309520",
+      "nonce": "ffffffffffffffffffffffffffffffff",
+      "actor": {
+        "ojsUserId": 17,
+        "name": "Jana Novak",
+        "role": "author"
+      },
+      "actorHeader": "eyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSmFuYSBOb3ZhayIsInJvbGUiOiJhdXRob3IifQ",
+      "body": "{\"note\":\"\"}",
+      "bodySha256": "c275a7593429639563e6599ebbac55412bdb7d6a76ca799cf4eada09fa80f18f",
+      "canonical": "POST\n/api/ojs-plugin/v1/submissions/42/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/resolve/\n1766309520\nffffffffffffffffffffffffffffffff\neyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSmFuYSBOb3ZhayIsInJvbGUiOiJhdXRob3IifQ\nc275a7593429639563e6599ebbac55412bdb7d6a76ca799cf4eada09fa80f18f",
+      "signature": "cf89aef124468ebfd8f03a5324b0557c7de21474005c0a3429657b0d0a6a14a1"
+    },
+    {
+      "name": "POST reply, body ends with a newline",
+      "journalId": "jrnl-test-0001",
+      "secret": "Ip4iWiL-uitjGIpOUuAFezr96Mv-t6R7mAceyuqrdaw",
+      "method": "POST",
+      "path": "/api/ojs-plugin/v1/submissions/42/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/replies/",
+      "timestamp": "1766309580",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "actor": {
+        "ojsUserId": 17,
+        "name": "Jana Novak",
+        "role": "author"
+      },
+      "actorHeader": "eyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSmFuYSBOb3ZhayIsInJvbGUiOiJhdXRob3IifQ",
+      "body": "{\"content\":\"Fixed.\"}\n",
+      "bodySha256": "bf941ed18a010988a8a35a2db78d984c9ee46718c80660762cd19543040a8788",
+      "canonical": "POST\n/api/ojs-plugin/v1/submissions/42/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/replies/\n1766309580\n0123456789abcdef0123456789abcdef\neyJvanNVc2VySWQiOjE3LCJuYW1lIjoiSmFuYSBOb3ZhayIsInJvbGUiOiJhdXRob3IifQ\nbf941ed18a010988a8a35a2db78d984c9ee46718c80660762cd19543040a8788",
+      "signature": "f3d5f09c284dbaa13adfa7f3fb813908eaf316bb1e19c9ded2f240474f2480fd"
+    },
+    {
+      "name": "POST reopen, editor whose name has double and single quotes",
+      "journalId": "jrnl-test-0001",
+      "secret": "9_N7i9gQGptfa9X1t9AkpygreAlIOofM3EVUw7F_Nxc",
+      "method": "POST",
+      "path": "/api/ojs-plugin/v1/submissions/1907/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/reopen/",
+      "timestamp": "1766309640",
+      "nonce": "9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+      "actor": {
+        "ojsUserId": 3,
+        "name": "Anna \"Ann\" O'Brien",
+        "role": "editor"
+      },
+      "actorHeader": "eyJvanNVc2VySWQiOjMsIm5hbWUiOiJBbm5hIFwiQW5uXCIgTydCcmllbiIsInJvbGUiOiJlZGl0b3IifQ",
+      "body": "{}",
+      "bodySha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "canonical": "POST\n/api/ojs-plugin/v1/submissions/1907/comments/7f3c2a10-4b5e-4c8d-9a1f-2e6b8d0c4a11/reopen/\n1766309640\n9f8e7d6c5b4a39281706f5e4d3c2b1a0\neyJvanNVc2VySWQiOjMsIm5hbWUiOiJBbm5hIFwiQW5uXCIgTydCcmllbiIsInJvbGUiOiJlZGl0b3IifQ\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "signature": "60a833fe677ceedd24a716f61814c7e5f1c724364640610542ed6bc939ec86b6"
+    },
+    {
+      "name": "GET list, editor, non-ASCII name",
+      "journalId": "jrnl-test-0001",
+      "secret": "8vrZTDJhoIZZTfMdtttbk0mX16-S-Od8j9-o1WrASNs",
+      "method": "GET",
+      "path": "/api/ojs-plugin/v1/submissions/1907/comments/",
+      "timestamp": "1766309700",
+      "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+      "actor": {
+        "ojsUserId": 3,
+        "name": "Zoë Ångström",
+        "role": "editor"
+      },
+      "actorHeader": "eyJvanNVc2VySWQiOjMsIm5hbWUiOiJab8OrIMOFbmdzdHLDtm0iLCJyb2xlIjoiZWRpdG9yIn0",
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "canonical": "GET\n/api/ojs-plugin/v1/submissions/1907/comments/\n1766309700\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\neyJvanNVc2VySWQiOjMsIm5hbWUiOiJab8OrIMOFbmdzdHLDtm0iLCJyb2xlIjoiZWRpdG9yIn0\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "ca551d2da690ef723e3d7a9c49254563b9fb43817087d6d3ea7ec4f9812273bb"
+    }
+  ]
+}

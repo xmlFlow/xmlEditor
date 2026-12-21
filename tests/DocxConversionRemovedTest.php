@@ -57,7 +57,7 @@ class DocxConversionRemovedTest extends TestCase
 
     public function testConvertWordToXmlLocaleKeyIsGone(): void
     {
-        $po = file_get_contents(self::ROOT . '/locale/en_US/locale.po');
+        $po = file_get_contents(self::ROOT . '/locale/en/locale.po');
         $this->assertStringNotContainsString('links.convertWordToXml', $po);
     }
 }
