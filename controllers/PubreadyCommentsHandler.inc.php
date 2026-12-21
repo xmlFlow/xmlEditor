@@ -18,6 +18,9 @@ import('plugins.generic.xmlEditor.classes.AgreementStatus');
 
 class PubreadyCommentsHandler extends Handler
 {
+    /** ?done= after a successful action: the success notice to show. */
+    private const DONE = ['reply', 'resolve', 'reopen'];
+
     /** @var bool the page uses the OJS backend layout */
     public $_isBackendPage = true;
 
@@ -50,7 +53,11 @@ class PubreadyCommentsHandler extends Handler
         if ($access === null) {
             return;
         }
-        $this->render($request, $service, $access, null, null);
+        $done = $request->getUserVar('done');
+        $this->render($request, $service, $access, null, null, [
+            'show' => $request->getUserVar('show'),
+            'done' => in_array($done, self::DONE, true) ? $done : null,
+        ]);
     }
 
     /** POST: reply, resolve or reopen one comment, then back to the list. */
@@ -91,13 +98,21 @@ class PubreadyCommentsHandler extends Handler
             $access['actor'],
             $notifyEditors
         );
+        $action = $request->getUserVar('commentAction');
+        $action = in_array($action, self::DONE, true) ? $action : null;
         if ($result['ok']) {
             // Post/redirect/get: a reload does not send the reply twice.
-            $request->redirectUrl($this->pageUrl($request, (int) $access['submission']->getId()) . '#comment-' . rawurlencode($result['keep']['commentId']));
+            // A resolved comment leaves the Open tab, so it gets no anchor.
+            $request->redirectUrl($this->pageUrl(
+                $request,
+                (int) $access['submission']->getId(),
+                $action === null ? null : ['done' => $action],
+                $action === 'resolve' ? null : 'comment-' . $result['keep']['commentId']
+            ));
             return;
         }
         // Failure: render the page again, keeping what the user typed.
-        $this->render($request, $service, $access, $result['messageKey'], $result['keep']);
+        $this->render($request, $service, $access, $result['messageKey'], $result['keep'], ['action' => $action]);
     }
 
     /** @return array|null the access answer, null when the response is already sent */
@@ -116,7 +131,11 @@ class PubreadyCommentsHandler extends Handler
         return $access;
     }
 
-    private function render($request, $service, array $access, $errorKey, $keep)
+    /**
+     * @param array $page show: the tab asked for; done: a successful action;
+     *        action: the failed action whose form opens again with the kept text
+     */
+    private function render($request, $service, array $access, $errorKey, $keep, array $page = [])
     {
         $submission = $access['submission'];
         $config = $service->config((int) $request->getContext()->getId());
@@ -130,6 +149,18 @@ class PubreadyCommentsHandler extends Handler
             }
         }
 
+        $keep = is_array($keep) ? $keep : ['commentId' => '', 'content' => '', 'note' => ''];
+        $show = isset($page['show']) ? $page['show'] : null;
+        if ($keep['commentId'] !== '') {
+            // After a failed action the tab is the one the comment is on.
+            foreach ($view['comments'] as $comment) {
+                if ($comment['id'] === $keep['commentId']) {
+                    $show = $comment['isOpen'] ? 'open' : 'resolved';
+                }
+            }
+        }
+        $tab = PubreadyCommentsView::page($view['comments'], $show);
+
         $isAuthor = $access['actor']['role'] === 'author';
         $templateMgr = TemplateManager::getManager($request);
         // A <style> inside the page would be dropped by the backend's Vue app.
@@ -138,8 +169,14 @@ class PubreadyCommentsHandler extends Handler
             $request->getBaseUrl() . '/' . $this->plugin->getPluginPath() . '/css/pubreadyComments.css',
             ['contexts' => 'backend']
         );
+        // Progressive enhancement only (Cancel, one open form); the page works without it.
+        $templateMgr->addJavaScript(
+            'xmlEditorPubreadyComments',
+            $request->getBaseUrl() . '/' . $this->plugin->getPluginPath() . '/js/pubreadyComments.js',
+            ['contexts' => 'backend']
+        );
         $templateMgr->assign([
-            'pageTitle' => __('plugins.generic.xmlEditor.comments.title'),
+            'pageTitle' => __('plugins.generic.xmlEditor.comments.heading'),
             'submissionId' => (int) $submission->getId(),
             'submissionTitle' => (string) $submission->getLocalizedTitle(),
             'backUrl' => $isAuthor
@@ -148,15 +185,24 @@ class PubreadyCommentsHandler extends Handler
             'unavailable' => $unavailable,
             'openCount' => $view['openCount'],
             'comments' => $view['comments'],
+            'shownComments' => $tab['shown'],
+            'show' => $tab['show'],
+            'openTotal' => $tab['openTotal'],
+            'closedTotal' => $tab['closedTotal'],
+            'total' => $tab['total'],
+            'percentResolved' => $tab['percent'],
+            'done' => $errorKey === null && isset($page['done']) ? $page['done'] : null,
             'errorKey' => $errorKey,
-            'keep' => is_array($keep) ? $keep : ['commentId' => '', 'content' => '', 'note' => ''],
+            'keep' => $keep,
+            'keepAction' => isset($page['action']) ? $page['action'] : null,
         ]);
         $templateMgr->display($this->plugin->getTemplateResource('pubreadyComments.tpl'));
     }
 
-    private function pageUrl($request, $submissionId)
+    /** The anchor is cleaned by OJS's page router (only [a-zA-Z0-9-_/.~] stay). */
+    private function pageUrl($request, $submissionId, $params = null, $anchor = null)
     {
-        return $request->url(null, 'xmlEditor', 'comments', [(int) $submissionId]);
+        return $request->url(null, 'xmlEditor', 'comments', [(int) $submissionId], $params, $anchor);
     }
 
     private function deny($status)

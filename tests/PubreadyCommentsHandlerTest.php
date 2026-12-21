@@ -309,7 +309,7 @@ class PubreadyCommentsHandlerTest extends TestCase
 
         $this->assertSame('redirect', $outcome);
         $this->assertSame(
-            'https://ojs.example/index.php/j/xmlEditor/comments/42#comment-' . PubreadyCommentsWorld::COMMENT_ID,
+            'https://ojs.example/index.php/j/xmlEditor/comments/42?done=reply#comment-' . PubreadyCommentsWorld::COMMENT_ID,
             OjsStub::$request->redirectedTo
         );
         $this->assertSame(['POST /api/ojs-plugin/v1/submissions/42/comments/' . PubreadyCommentsWorld::COMMENT_ID . '/replies/'], $this->w->pubreadyCalls());

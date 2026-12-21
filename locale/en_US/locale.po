@@ -129,10 +129,10 @@ msgid "plugins.generic.xmlEditor.comments.status.resolved"
 msgstr "Resolved"
 
 msgid "plugins.generic.xmlEditor.comments.status.wont_fix"
-msgstr "Closed without change"
+msgstr "Won't fix"
 
 msgid "plugins.generic.xmlEditor.comments.resolvedBy"
-msgstr "Closed by {$name} on {$date}"
+msgstr "Resolved by {$name} on {$date}"
 
 msgid "plugins.generic.xmlEditor.comments.resolvedNote"
 msgstr "Note"
@@ -153,7 +153,7 @@ msgid "plugins.generic.xmlEditor.comments.resolve"
 msgstr "Mark as resolved"
 
 msgid "plugins.generic.xmlEditor.comments.noteLabel"
-msgstr "Note (optional)"
+msgstr "What did you change?"
 
 msgid "plugins.generic.xmlEditor.comments.reopen"
 msgstr "Reopen"
@@ -169,6 +169,93 @@ msgstr "The note can have at most 2000 characters."
 
 msgid "plugins.generic.xmlEditor.comments.error.changed"
 msgstr "This comment was changed in the meantime. The list below shows its current state."
+
+msgid "plugins.generic.xmlEditor.comments.heading"
+msgstr "Comments from the production team"
+
+msgid "plugins.generic.xmlEditor.comments.backTo"
+msgstr "Back to submission {$id}"
+
+msgid "plugins.generic.xmlEditor.comments.fromPubready"
+msgstr "from pubReady"
+
+msgid "plugins.generic.xmlEditor.comments.tabs"
+msgstr "Filter comments"
+
+msgid "plugins.generic.xmlEditor.comments.tab.open"
+msgstr "Open"
+
+msgid "plugins.generic.xmlEditor.comments.tab.resolved"
+msgstr "Resolved"
+
+msgid "plugins.generic.xmlEditor.comments.emptyOpen"
+msgstr "Nothing left to answer. Thank you!"
+
+msgid "plugins.generic.xmlEditor.comments.emptyResolved"
+msgstr "No resolved comments yet."
+
+msgid "plugins.generic.xmlEditor.comments.position"
+msgstr "Comment {$number} of {$total}"
+
+msgid "plugins.generic.xmlEditor.comments.passage"
+msgstr "Passage in your article"
+
+msgid "plugins.generic.xmlEditor.comments.authorRole"
+msgstr "Production team"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedOn"
+msgstr "Resolved on {$date}"
+
+msgid "plugins.generic.xmlEditor.comments.closedBy"
+msgstr "Closed without change by {$name} on {$date}"
+
+msgid "plugins.generic.xmlEditor.comments.closedOn"
+msgstr "Closed without change on {$date}"
+
+msgid "plugins.generic.xmlEditor.comments.replyOpen"
+msgstr "Reply"
+
+msgid "plugins.generic.xmlEditor.comments.replyHint"
+msgstr "Answer the question or explain what you changed"
+
+msgid "plugins.generic.xmlEditor.comments.optional"
+msgstr "(optional)"
+
+msgid "plugins.generic.xmlEditor.comments.cancel"
+msgstr "Cancel"
+
+msgid "plugins.generic.xmlEditor.comments.done.reply"
+msgstr "Your reply was sent to the production team."
+
+msgid "plugins.generic.xmlEditor.comments.done.resolve"
+msgstr "Comment marked as resolved. You can find it under “Resolved”."
+
+msgid "plugins.generic.xmlEditor.comments.done.reopen"
+msgstr "Comment reopened."
+
+msgid "plugins.generic.xmlEditor.comments.progress"
+msgstr "Your progress"
+
+msgid "plugins.generic.xmlEditor.comments.progressCount"
+msgstr "{$resolved} of {$total} comments resolved"
+
+msgid "plugins.generic.xmlEditor.comments.progressOpen"
+msgstr "{$open} still need your answer"
+
+msgid "plugins.generic.xmlEditor.comments.progressDone"
+msgstr "all done"
+
+msgid "plugins.generic.xmlEditor.comments.progressLabel"
+msgstr "Comments resolved"
+
+msgid "plugins.generic.xmlEditor.comments.howTitle"
+msgstr "How this works"
+
+msgid "plugins.generic.xmlEditor.comments.howText1"
+msgstr "The production team marks passages in your article and asks questions here. Your replies go straight back to them."
+
+msgid "plugins.generic.xmlEditor.comments.howText2"
+msgstr "Mark a comment as resolved when nothing more is needed. You can reopen it at any time."
 
 msgid "plugins.generic.xmlEditor.settings.pubready"
 msgstr "pubReady comments"
