@@ -66,7 +66,9 @@ class CommentNoticeEndpointTest extends TestCase
     public function testAnswersTheContractShapes(): void
     {
         $body = $this->methodBody('sendCommentNotice');
-        $this->assertStringContainsString("contractError(404, 'submission_not_found'", $body);
+        // Comment-mails contract §2.4: both 404 paths answer {"error":"not_found"}, as on 3.3, 3.4 and main.
+        $this->assertSame(2, substr_count($body, "contractError(404, 'not_found'"));
+        $this->assertStringNotContainsString("'submission_not_found'", $body);
         $this->assertStringContainsString("contractError(403, 'forbidden'", $body);
         $this->assertStringContainsString("contractError(\$parsed['status'], \$parsed['error']", $body);
         $this->assertStringContainsString("response()->json(['sent' => \$sent], 200)", $body);
