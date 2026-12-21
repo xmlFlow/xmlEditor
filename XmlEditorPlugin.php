@@ -3,6 +3,8 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
+use APP\plugins\generic\xmlEditor\mailables\CommentsAuthorActionMail;
+use APP\plugins\generic\xmlEditor\mailables\CommentsSharedMail;
 use PKP\context\LibraryFile;
 use PKP\core\JSONMessage;
 use PKP\db\DAORegistry;
@@ -32,6 +34,7 @@ class XmlEditorPlugin extends GenericPlugin
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
                 Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
                 Hook::add('Template::Workflow', [$this, 'addAgreementStatus']);
+                Hook::add('Mailer::Mailables', [$this, 'addMailables']);
 
                 $this->ensureApiSymlink();
 
@@ -76,6 +79,29 @@ class XmlEditorPlugin extends GenericPlugin
             $this->metadataService = new JournalMetadataService($this);
         }
         return $this->metadataService;
+    }
+
+    /**
+     * Fresh installs and OJS upgrades install the comment e-mail templates
+     * from this file (core Installer::postInstall hook).
+     */
+    public function getInstallEmailTemplatesFile()
+    {
+        return $this->getPluginPath() . '/emailTemplates.xml';
+    }
+
+    /**
+     * Lists the comment e-mails under Workflow > Emails. An install that
+     * already ran gets the default templates here, the first time the list
+     * is built, since the installer hook does not run again for it.
+     */
+    public function addMailables(string $hookName, array $args): bool
+    {
+        CommentMailer::ensureEmailTemplates();
+        foreach ([CommentsSharedMail::class, CommentsAuthorActionMail::class] as $mailable) {
+            $args[0]->push($mailable);
+        }
+        return Hook::CONTINUE;
     }
 
     public function getCanEnable(): bool
