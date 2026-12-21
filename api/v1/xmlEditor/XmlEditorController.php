@@ -2042,12 +2042,12 @@ class XmlEditorController extends PKPBaseController
     {
         $submission = Repo::submission()->get((int) $illuminateRequest->route('submissionId'));
         if (!$submission) {
-            return $this->contractError(404, 'submission_not_found', 'Submission not found.');
+            return $this->contractError(404, 'not_found', 'Submission not found.');
         }
 
         if ($denied = $this->denySubmissionAccess($submission, write: true)) {
             return $denied->getStatusCode() === 404
-                ? $this->contractError(404, 'submission_not_found', 'Submission not found.')
+                ? $this->contractError(404, 'not_found', 'Submission not found.')
                 : $this->contractError(403, 'forbidden', 'You are not allowed to notify the authors of this submission.');
         }
 

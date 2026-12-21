@@ -21,12 +21,13 @@ final class PubreadyCommentsSettings
     public static function normalizeBaseUrl(string $url): ?string
     {
         $url = trim($url, " \t");
-        if (preg_match('#^(https?)://([A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$#D', $url, $m) !== 1) {
+        if (preg_match('#^(https?)://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]{1,5})?/?$#D', $url, $m) !== 1) {
             return null;
         }
         [, $scheme, $host] = $m;
         $port = $m[3] ?? '';
-        if ($scheme === 'http' && strtolower($host) !== 'localhost') {
+        // Plain http only for this machine; the same local hosts on every plugin line.
+        if ($scheme === 'http' && !in_array(strtolower($host), ['localhost', '127.0.0.1', '[::1]'], true)) {
             return null;
         }
         return strtolower($scheme) . '://' . strtolower($host) . $port;

@@ -18,6 +18,11 @@ class PubreadyCommentsSettingsTest extends TestCase
         $this->assertSame('https://www.pubready.app', PubreadyCommentsSettings::normalizeBaseUrl(' https://www.pubready.app/ '));
         $this->assertSame('https://pubready.example:8443', PubreadyCommentsSettings::normalizeBaseUrl('https://pubready.example:8443'));
         $this->assertSame('http://localhost:3000', PubreadyCommentsSettings::normalizeBaseUrl('http://localhost:3000'));
+        // The same local hosts as the 3.3, 3.4 and main lines.
+        $this->assertSame('http://127.0.0.1:3000', PubreadyCommentsSettings::normalizeBaseUrl('http://127.0.0.1:3000'));
+        $this->assertSame('http://[::1]:3000', PubreadyCommentsSettings::normalizeBaseUrl('http://[::1]:3000'));
+        $this->assertNull(PubreadyCommentsSettings::normalizeBaseUrl('http://[::2]:3000'));
+        $this->assertNull(PubreadyCommentsSettings::normalizeBaseUrl('http://127.0.0.2'));
     }
 
     public function testBaseUrlRefusals(): void
