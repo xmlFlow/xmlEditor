@@ -184,6 +184,53 @@ Editors then see a "Publishing agreement" tab in the workflow with the signing
 date. The plugin setting "Tell authors in the submission wizard..." adds a
 notice to the review step of the submission wizard. It is off by default.
 
+## pubReady comments for authors
+
+Authors and editors read, answer and resolve the comments an editor shared
+with the author in pubReady, inside OJS and without a pubReady account. OJS
+talks to pubReady server to server; the browser never sees a pubReady token.
+Only comments marked "Share with author" in pubReady are shown.
+
+**Set up** (Settings > Website > Plugins > XML Editor > Settings, section
+"pubReady comments"; values from the journal's OJS settings in pubReady):
+
+- pubReady address: the `https://` origin, e.g. `https://www.pubready.app`,
+  no path. Plain `http://` only for `localhost`.
+- pubReady journal ID.
+- Secret: the 43-character secret pubReady shows once. It is never shown
+  again here; leave the field empty to keep it, paste a new one after a
+  rotation in pubReady. It is stored as a plugin setting.
+
+Leave all three empty to turn the feature off.
+
+**Who sees it**: an author with a stage assignment on the submission, an
+editor or assistant assigned to it, a journal manager or a site admin.
+Everyone else gets 403, and the plugin asks pubReady nothing for them.
+
+**Where**:
+
+- A "pubReady comments (N open)" tab on the author dashboard and the editor
+  workflow page (through `Template::Workflow`). The count waits at most 2 s;
+  without an answer the tab shows no count.
+- `{journal}/xmlEditor/comments/{submissionId}`: every shared comment with its
+  quoted passage, section, replies and status, open ones first, with Reply,
+  Mark as resolved (optional note) and Reopen. The actions are POSTs to
+  `{journal}/xmlEditor/commentAction/{submissionId}` with the OJS CSRF token.
+
+**Calls to pubReady**: `GET /api/ojs-plugin/v1/submissions/{id}/comments/`
+and `POST …/comments/{commentId}/replies/ | resolve/ | reopen/`, each signed
+with HMAC-SHA256 over method, path, timestamp, a fresh nonce, the acting user
+(OJS user id, name, `author` or `editor`) and the body hash, as the pubReady
+contract defines (test vectors in `tests/fixtures/`). OJS's HTTP client is
+used with a 5 s timeout, no redirects and TLS verification on.
+
+When pubReady cannot be reached or refuses a call, the page says "Comments are
+not available right now. Please try again later." and the OJS page itself
+still works; typed text stays in the form. The PHP error log gets one line
+with the submission id, the HTTP status and pubReady's error code (never the
+secret, a signature or comment text), with a hint for a wrong clock or a
+wrong journal id / secret.
+
 ## License
 
 This plugin is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
