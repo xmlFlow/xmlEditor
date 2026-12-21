@@ -126,7 +126,7 @@ msgid "plugins.generic.xmlEditor.pubreadyComments.submission"
 msgstr "Submission"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.openCount"
-msgstr "Open comments: {$count}"
+msgstr "Open comments: {$openCount}"
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.none"
 msgstr "There are no comments for you on this submission."

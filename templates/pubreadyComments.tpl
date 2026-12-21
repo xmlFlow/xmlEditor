@@ -34,7 +34,7 @@
 	{elseif !$comments}
 		<p>{translate key="plugins.generic.xmlEditor.pubreadyComments.none"}</p>
 	{else}
-		<p>{translate key="plugins.generic.xmlEditor.pubreadyComments.openCount" count=$openCount}</p>
+		<p>{translate key="plugins.generic.xmlEditor.pubreadyComments.openCount" openCount=$openCount}</p>
 		{foreach from=$comments item=comment}
 			<section class="xpc__comment" aria-labelledby="xpc-{$comment.id|escape}">
 				<h2 id="xpc-{$comment.id|escape}" class="xpc__meta">
