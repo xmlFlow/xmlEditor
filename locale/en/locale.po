@@ -131,11 +131,53 @@ msgstr "Paste the 43-character secret shown by pubReady."
 msgid "plugins.generic.xmlEditor.comments.title"
 msgstr "pubReady comments"
 
-msgid "plugins.generic.xmlEditor.comments.forSubmission"
-msgstr "Submission {$id}:"
+msgid "plugins.generic.xmlEditor.comments.heading"
+msgstr "Comments from the production team"
 
-msgid "plugins.generic.xmlEditor.comments.back"
-msgstr "Back to the submission"
+msgid "plugins.generic.xmlEditor.comments.fromPubready"
+msgstr "from pubReady"
+
+msgid "plugins.generic.xmlEditor.comments.backTo"
+msgstr "Back to submission {$id}"
+
+msgid "plugins.generic.xmlEditor.comments.filter"
+msgstr "Filter comments"
+
+msgid "plugins.generic.xmlEditor.comments.empty.open"
+msgstr "Nothing left to answer. Thank you!"
+
+msgid "plugins.generic.xmlEditor.comments.empty.resolved"
+msgstr "No resolved comments yet."
+
+msgid "plugins.generic.xmlEditor.comments.number"
+msgstr "Comment {$number} of {$total}"
+
+msgid "plugins.generic.xmlEditor.comments.role"
+msgstr "Production team"
+
+msgid "plugins.generic.xmlEditor.comments.progress.title"
+msgstr "Your progress"
+
+msgid "plugins.generic.xmlEditor.comments.progress"
+msgstr "{$resolved} of {$total} comments resolved"
+
+msgid "plugins.generic.xmlEditor.comments.progress.open"
+msgstr "{$waiting} still need your answer"
+
+msgid "plugins.generic.xmlEditor.comments.progress.done"
+msgstr "all done"
+
+msgid "plugins.generic.xmlEditor.comments.progress.label"
+msgstr "Comments resolved"
+
+msgid "plugins.generic.xmlEditor.comments.help.title"
+msgstr "How this works"
+
+msgid "plugins.generic.xmlEditor.comments.help.ask"
+msgstr "The production team marks passages in your article and asks questions here. Your replies go straight back to them."
+
+msgid "plugins.generic.xmlEditor.comments.help.resolve"
+msgstr "Mark a comment as resolved when nothing more is needed. You can reopen it at any time."
 
 msgid "plugins.generic.xmlEditor.comments.forbidden"
 msgstr "You are not allowed to see the comments on this submission."
@@ -159,22 +201,19 @@ msgid "plugins.generic.xmlEditor.comments.status.resolved"
 msgstr "Resolved"
 
 msgid "plugins.generic.xmlEditor.comments.status.wont_fix"
-msgstr "Closed without change"
-
-msgid "plugins.generic.xmlEditor.comments.section"
-msgstr "Section"
+msgstr "Won't fix"
 
 msgid "plugins.generic.xmlEditor.comments.quoted"
-msgstr "Commented passage:"
+msgstr "Passage in your article"
 
 msgid "plugins.generic.xmlEditor.comments.resolvedBy"
-msgstr "Resolved by {$name} on {$at} UTC"
+msgstr "Resolved by {$name} on {$at}"
 
 msgid "plugins.generic.xmlEditor.comments.resolvedAt"
-msgstr "Resolved on {$at} UTC"
+msgstr "Resolved on {$at}"
 
 msgid "plugins.generic.xmlEditor.comments.viaOjs"
-msgstr "in OJS"
+msgstr "via OJS"
 
 msgid "plugins.generic.xmlEditor.comments.note"
 msgstr "Note"
@@ -185,11 +224,17 @@ msgstr "Replies"
 msgid "plugins.generic.xmlEditor.comments.reply"
 msgstr "Your reply"
 
+msgid "plugins.generic.xmlEditor.comments.reply.open"
+msgstr "Reply"
+
+msgid "plugins.generic.xmlEditor.comments.reply.placeholder"
+msgstr "Answer the question or explain what you changed"
+
 msgid "plugins.generic.xmlEditor.comments.reply.submit"
 msgstr "Send reply"
 
 msgid "plugins.generic.xmlEditor.comments.resolveNote"
-msgstr "Note (optional)"
+msgstr "What did you change? (optional)"
 
 msgid "plugins.generic.xmlEditor.comments.resolve"
 msgstr "Mark as resolved"
@@ -213,13 +258,13 @@ msgid "plugins.generic.xmlEditor.comments.error.expired"
 msgstr "This form has expired. Please reload the page and try again."
 
 msgid "plugins.generic.xmlEditor.comments.saved.reply"
-msgstr "Your reply was sent."
+msgstr "Your reply was sent to the production team."
 
 msgid "plugins.generic.xmlEditor.comments.saved.resolve"
-msgstr "The comment is marked as resolved."
+msgstr "Comment marked as resolved. You find it under “Resolved”."
 
 msgid "plugins.generic.xmlEditor.comments.saved.reopen"
-msgstr "The comment is open again."
+msgstr "Comment reopened."
 
 msgid "plugins.generic.xmlEditor.comments.tab"
 msgstr "pubReady comments"

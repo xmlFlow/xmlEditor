@@ -41,6 +41,55 @@ final class PubreadyCommentsView
         return self::fromList($data)['openCount'];
     }
 
+    /**
+     * What the comments page shows beyond the list: each comment's number in
+     * the whole list, initials for the avatars, display dates and the counts
+     * of the Open and Resolved tabs.
+     *
+     * @param list<array<string, mixed>> $comments from fromList()
+     * @param \Closure(string): string $formatDate a "Y-m-d H:i" UTC date → the text shown
+     * @return array{comments: list<array<string, mixed>>, openTotal: int, resolvedTotal: int, total: int, progressPct: int}
+     */
+    public static function forPage(array $comments, \Closure $formatDate): array
+    {
+        $label = fn (string $date): string => $date === '' ? '' : $formatDate($date);
+        $shown = [];
+        foreach (array_values($comments) as $i => $comment) {
+            $comment['number'] = $i + 1;
+            $comment['initials'] = self::initials($comment['authorName']);
+            $comment['createdAtLabel'] = $label($comment['createdAt']);
+            if ($comment['resolved'] !== null) {
+                $comment['resolved']['atLabel'] = $label($comment['resolved']['at']);
+            }
+            foreach ($comment['replies'] as $r => $reply) {
+                $comment['replies'][$r]['initials'] = self::initials($reply['authorName']);
+                $comment['replies'][$r]['createdAtLabel'] = $label($reply['createdAt']);
+            }
+            $shown[] = $comment;
+        }
+        $total = count($shown);
+        $open = count(array_filter($shown, fn (array $c) => $c['isOpen']));
+        return [
+            'comments' => $shown,
+            'openTotal' => $open,
+            'resolvedTotal' => $total - $open,
+            'total' => $total,
+            'progressPct' => $total === 0 ? 0 : (int) round(($total - $open) / $total * 100),
+        ];
+    }
+
+    /** "Valentina Arros" → "VA"; one name → its first letter; no name → "?". */
+    public static function initials(string $name): string
+    {
+        $words = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($words === []) {
+            return '?';
+        }
+        $first = mb_substr($words[0], 0, 1);
+        $last = count($words) > 1 ? mb_substr($words[count($words) - 1], 0, 1) : '';
+        return mb_strtoupper($first . $last);
+    }
+
     private static function comment(array $raw): ?array
     {
         $id = $raw['id'] ?? null;

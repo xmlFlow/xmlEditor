@@ -44,11 +44,53 @@ msgstr "Fügen Sie den 43 Zeichen langen Schlüssel aus pubReady ein."
 msgid "plugins.generic.xmlEditor.comments.title"
 msgstr "pubReady-Kommentare"
 
-msgid "plugins.generic.xmlEditor.comments.forSubmission"
-msgstr "Einreichung {$id}:"
+msgid "plugins.generic.xmlEditor.comments.heading"
+msgstr "Kommentare des Produktionsteams"
 
-msgid "plugins.generic.xmlEditor.comments.back"
-msgstr "Zurück zur Einreichung"
+msgid "plugins.generic.xmlEditor.comments.fromPubready"
+msgstr "aus pubReady"
+
+msgid "plugins.generic.xmlEditor.comments.backTo"
+msgstr "Zurück zur Einreichung {$id}"
+
+msgid "plugins.generic.xmlEditor.comments.filter"
+msgstr "Kommentare filtern"
+
+msgid "plugins.generic.xmlEditor.comments.empty.open"
+msgstr "Nichts mehr zu beantworten. Vielen Dank!"
+
+msgid "plugins.generic.xmlEditor.comments.empty.resolved"
+msgstr "Noch keine erledigten Kommentare."
+
+msgid "plugins.generic.xmlEditor.comments.number"
+msgstr "Kommentar {$number} von {$total}"
+
+msgid "plugins.generic.xmlEditor.comments.role"
+msgstr "Produktionsteam"
+
+msgid "plugins.generic.xmlEditor.comments.progress.title"
+msgstr "Ihr Fortschritt"
+
+msgid "plugins.generic.xmlEditor.comments.progress"
+msgstr "{$resolved} von {$total} Kommentaren erledigt"
+
+msgid "plugins.generic.xmlEditor.comments.progress.open"
+msgstr "{$waiting} warten noch auf Ihre Antwort"
+
+msgid "plugins.generic.xmlEditor.comments.progress.done"
+msgstr "alles erledigt"
+
+msgid "plugins.generic.xmlEditor.comments.progress.label"
+msgstr "Erledigte Kommentare"
+
+msgid "plugins.generic.xmlEditor.comments.help.title"
+msgstr "So funktioniert es"
+
+msgid "plugins.generic.xmlEditor.comments.help.ask"
+msgstr "Das Produktionsteam markiert Stellen in Ihrem Artikel und stellt hier Fragen. Ihre Antworten gehen direkt an das Team zurück."
+
+msgid "plugins.generic.xmlEditor.comments.help.resolve"
+msgstr "Markieren Sie einen Kommentar als erledigt, wenn nichts mehr zu tun ist. Sie können ihn jederzeit wieder öffnen."
 
 msgid "plugins.generic.xmlEditor.comments.forbidden"
 msgstr "Sie dürfen die Kommentare zu dieser Einreichung nicht sehen."
@@ -72,22 +114,19 @@ msgid "plugins.generic.xmlEditor.comments.status.resolved"
 msgstr "Erledigt"
 
 msgid "plugins.generic.xmlEditor.comments.status.wont_fix"
-msgstr "Ohne Änderung geschlossen"
-
-msgid "plugins.generic.xmlEditor.comments.section"
-msgstr "Abschnitt"
+msgstr "Wird nicht geändert"
 
 msgid "plugins.generic.xmlEditor.comments.quoted"
-msgstr "Kommentierte Stelle:"
+msgstr "Stelle in Ihrem Artikel"
 
 msgid "plugins.generic.xmlEditor.comments.resolvedBy"
-msgstr "Erledigt von {$name} am {$at} UTC"
+msgstr "Erledigt von {$name} am {$at}"
 
 msgid "plugins.generic.xmlEditor.comments.resolvedAt"
-msgstr "Erledigt am {$at} UTC"
+msgstr "Erledigt am {$at}"
 
 msgid "plugins.generic.xmlEditor.comments.viaOjs"
-msgstr "in OJS"
+msgstr "über OJS"
 
 msgid "plugins.generic.xmlEditor.comments.note"
 msgstr "Notiz"
@@ -98,11 +137,17 @@ msgstr "Antworten"
 msgid "plugins.generic.xmlEditor.comments.reply"
 msgstr "Ihre Antwort"
 
+msgid "plugins.generic.xmlEditor.comments.reply.open"
+msgstr "Antworten"
+
+msgid "plugins.generic.xmlEditor.comments.reply.placeholder"
+msgstr "Beantworten Sie die Frage oder erklären Sie, was Sie geändert haben"
+
 msgid "plugins.generic.xmlEditor.comments.reply.submit"
 msgstr "Antwort senden"
 
 msgid "plugins.generic.xmlEditor.comments.resolveNote"
-msgstr "Notiz (optional)"
+msgstr "Was haben Sie geändert? (optional)"
 
 msgid "plugins.generic.xmlEditor.comments.resolve"
 msgstr "Als erledigt markieren"
@@ -126,13 +171,13 @@ msgid "plugins.generic.xmlEditor.comments.error.expired"
 msgstr "Das Formular ist abgelaufen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal."
 
 msgid "plugins.generic.xmlEditor.comments.saved.reply"
-msgstr "Ihre Antwort wurde gesendet."
+msgstr "Ihre Antwort wurde an das Produktionsteam gesendet."
 
 msgid "plugins.generic.xmlEditor.comments.saved.resolve"
-msgstr "Der Kommentar ist als erledigt markiert."
+msgstr "Kommentar als erledigt markiert. Sie finden ihn unter „Erledigt“."
 
 msgid "plugins.generic.xmlEditor.comments.saved.reopen"
-msgstr "Der Kommentar ist wieder offen."
+msgstr "Kommentar wieder geöffnet."
 
 msgid "plugins.generic.xmlEditor.comments.tab"
 msgstr "pubReady-Kommentare"

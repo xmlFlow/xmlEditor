@@ -688,7 +688,7 @@ class PubreadyCommentsPluginWiringTest extends TestCase
         $this->assertSame([], $this->pubreadyCalls);
     }
 
-    public function testADoneActionNotifiesAndRedirectsToTheComment(): void
+    public function testADoneActionRedirectsToTheCommentAndThePageSaysWhatHappened(): void
     {
         $this->assignedAs(65536);
         $this->pubreadyStatus = 201;
@@ -699,7 +699,8 @@ class PubreadyCommentsPluginWiringTest extends TestCase
         $this->handler()->commentAction(['42'], $this->request);
 
         $this->assertSame(['https://ojs.example/index.php/current/xmlEditor/comments/42#comment-c1'], $this->request->redirects);
-        $this->assertSame([[17, 1, ['contents' => 'plugins.generic.xmlEditor.comments.saved.reply']]], \APP\notification\NotificationManager::$created);
+        // The page's own notice (done=reply) says it, not an OJS notification.
+        $this->assertSame([], \APP\notification\NotificationManager::$created);
         // The text goes to pubReady untrimmed.
         $this->assertSame('{"content":"  Kept as typed \n"}', $this->pubreadyCalls[0][2]['body']);
         $this->assertSame([], TemplateManager::getManager()->displayed);

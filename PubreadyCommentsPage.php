@@ -26,8 +26,9 @@ final class PubreadyCommentsPage
      * (the comment-notice route) the request's own router is the API router.
      *
      * @param string|null $contextPath the journal's path; null = the request's journal
+     * @param array<string, string>|null $params query parameters (show, done)
      */
-    public static function url($request, ?string $contextPath, int $submissionId, string $op = self::OP_COMMENTS, ?string $anchor = null): string
+    public static function url($request, ?string $contextPath, int $submissionId, string $op = self::OP_COMMENTS, ?string $anchor = null, ?array $params = null): string
     {
         return (string) Application::get()->getDispatcher()->url(
             $request,
@@ -36,7 +37,7 @@ final class PubreadyCommentsPage
             self::PAGE,
             $op,
             [$submissionId],
-            null,
+            $params,
             $anchor
         );
     }

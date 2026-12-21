@@ -18,12 +18,15 @@ namespace APP\plugins\generic\xmlEditor\controllers;
 
 use APP\facades\Repo;
 use APP\handler\Handler;
-use APP\notification\NotificationManager;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsClient;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsController;
 use APP\plugins\generic\xmlEditor\PubreadyCommentsPage;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsView;
 use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
 use APP\template\TemplateManager;
-use PKP\notification\PKPNotification;
+use Carbon\Carbon;
+use PKP\core\PKPString;
+use PKP\facades\Locale;
 use PKP\security\authorization\ContextAccessPolicy;
 use PKP\security\Role;
 
@@ -52,7 +55,10 @@ class PubreadyCommentsHandler extends Handler
         $submission = $this->submissionOf($args, $request);
         $controller = $this->plugin->pubreadyCommentsController($request, $submission);
         $this->refuseWithoutAccess($request, $controller);
-        $this->render($request, $submission, $controller->page((int) $submission->getId()), null, null);
+        // Whitelisted: only these words reach the template.
+        $show = $request->getUserVar('show') === 'resolved' ? 'resolved' : 'open';
+        $done = in_array($request->getUserVar('done'), PubreadyCommentsController::ACTIONS, true) ? (string) $request->getUserVar('done') : null;
+        $this->render($request, $submission, $controller->page((int) $submission->getId()), null, null, $show, $done);
     }
 
     public function commentAction($args, $request)
@@ -75,13 +81,17 @@ class PubreadyCommentsHandler extends Handler
         $result = $controller->act((int) $submission->getId(), $action, $commentId, $text);
 
         if ($result['state'] === 'done') {
-            (new NotificationManager())->createTrivialNotification(
-                (int) $request->getUser()->getId(),
-                PKPNotification::NOTIFICATION_TYPE_SUCCESS,
-                ['contents' => __('plugins.generic.xmlEditor.comments.saved.' . $action)]
-            );
-            // Post/redirect/get, so a reload does not send the action twice.
-            $request->redirectUrl(PubreadyCommentsPage::url($request, null, (int) $submission->getId(), PubreadyCommentsPage::OP_COMMENTS, $this->anchor($commentId)));
+            // Post/redirect/get, so a reload does not send the action twice. The
+            // page says what happened (done=); a resolved comment has left the
+            // Open tab, so that redirect lands on the notice, not on an anchor.
+            $request->redirectUrl(PubreadyCommentsPage::url(
+                $request,
+                null,
+                (int) $submission->getId(),
+                PubreadyCommentsPage::OP_COMMENTS,
+                $action === 'resolve' ? null : $this->anchor($commentId),
+                ['done' => $action]
+            ));
             return;
         }
 
@@ -89,7 +99,9 @@ class PubreadyCommentsHandler extends Handler
         $page = $result['state'] === 'forbidden'
             ? ['status' => 403, 'state' => 'forbidden', 'role' => null, 'openCount' => 0, 'comments' => []]
             : $controller->page((int) $submission->getId());
-        $this->render($request, $submission, $page, $result['messageKey'], ['commentId' => $commentId, 'action' => $action, 'text' => $text]);
+        // The tab the acted-on comment was in, so the kept text is on screen.
+        $show = $action === 'reopen' ? 'resolved' : 'open';
+        $this->render($request, $submission, $page, $result['messageKey'], ['commentId' => $commentId, 'action' => $action, 'text' => $text], $show);
     }
 
     /** The submission of the path, in this journal; else a 404. */
@@ -123,7 +135,37 @@ class PubreadyCommentsHandler extends Handler
         return preg_match('/^[A-Za-z0-9-]{1,36}$/D', $commentId) ? 'comment-' . $commentId : null;
     }
 
-    private function render($request, $submission, array $page, ?string $messageKey, ?array $kept): void
+    /**
+     * A "Y-m-d H:i" UTC date in the journal's short date-time format, the
+     * user's language and OJS's time zone, as OJS prints its own dates; the
+     * UTC text when that cannot be done.
+     *
+     * @return \Closure(string): string
+     */
+    private function dateFormatter($request): \Closure
+    {
+        try {
+            $format = PKPString::convertStrftimeFormat((string) $request->getContext()->getLocalizedDateTimeFormatShort());
+            $locale = (string) Locale::getLocale();
+        } catch (\Throwable) {
+            $format = '';
+            $locale = '';
+        }
+        return function (string $utc) use ($format, $locale): string {
+            if ($format !== '') {
+                try {
+                    $date = Carbon::createFromFormat('Y-m-d H:i', $utc, 'UTC');
+                    if ($date) {
+                        return $date->setTimezone(date_default_timezone_get())->locale($locale)->translatedFormat($format);
+                    }
+                } catch (\Throwable) {
+                }
+            }
+            return $utc . ' UTC';
+        };
+    }
+
+    private function render($request, $submission, array $page, ?string $messageKey, ?array $kept, string $show = 'open', ?string $done = null): void
     {
         if ($page['status'] !== 200) {
             http_response_code($page['status']);
@@ -141,11 +183,20 @@ class PubreadyCommentsHandler extends Handler
             $request->getBaseUrl() . '/' . $this->plugin->getPluginPath() . '/css/pubreadyComments.css',
             ['contexts' => 'backend']
         );
+        $shown = PubreadyCommentsView::forPage($page['comments'], $this->dateFormatter($request));
         $templateMgr->assign([
             'pageTitle' => __('plugins.generic.xmlEditor.comments.title'),
             'pubreadyState' => $page['state'],
-            'pubreadyComments' => $page['comments'],
+            'pubreadyComments' => $shown['comments'],
             'pubreadyOpenCount' => $page['openCount'],
+            'pubreadyOpenTotal' => $shown['openTotal'],
+            'pubreadyResolvedTotal' => $shown['resolvedTotal'],
+            'pubreadyTotal' => $shown['total'],
+            'pubreadyProgressPct' => $shown['progressPct'],
+            'pubreadyShow' => $show,
+            'pubreadyDone' => $done,
+            'pubreadyOpenTabUrl' => PubreadyCommentsPage::url($request, null, $submissionId),
+            'pubreadyResolvedTabUrl' => PubreadyCommentsPage::url($request, null, $submissionId, PubreadyCommentsPage::OP_COMMENTS, null, ['show' => 'resolved']),
             'pubreadyMessageKey' => $messageKey,
             'pubreadyKept' => $kept ?? ['commentId' => '', 'action' => '', 'text' => ''],
             'pubreadySubmissionId' => $submissionId,
