@@ -174,6 +174,91 @@ class CommentMailerTest extends TestCase
         }
     }
 
+    /** The real logError writes to the PHP error log; the line carries no address. */
+    public function testTheDefaultLogWritesOneLineToThePhpErrorLog(): void
+    {
+        $mailer = new class () extends CommentMailer {
+            public function __construct()
+            {
+            }
+            protected function commentsUrl(object $submission): string
+            {
+                return 'https://ojs.example/j/xmlEditor/pubreadyComments/42';
+            }
+            protected function stageAssignmentRows(int $submissionId): array
+            {
+                throw new RuntimeException('db down for a@example.org');
+            }
+        };
+        $log = tempnam(sys_get_temp_dir(), 'xpc');
+        $previous = ini_set('error_log', $log);
+        try {
+            $this->assertSame(0, $mailer->notifyAuthorsShared($this->submission, 1));
+        } finally {
+            ini_set('error_log', (string) $previous);
+        }
+        $written = (string) file_get_contents($log);
+        unlink($log);
+        $this->assertStringContainsString('xmlEditor CommentMailer: XMLEDITOR_COMMENTS_SHARED for submission 42 failed (RuntimeException)', $written);
+        $this->assertStringNotContainsString('@', $written);
+    }
+
+    public function testASubmissionWhoseIdCannotBeReadIsLoggedAsZero(): void
+    {
+        $this->mailer->rowsThrow = true;
+        $broken = new class () {
+            public function getId(): int
+            {
+                throw new LogicException('x@example.org');
+            }
+        };
+        $this->assertSame(0, $this->mailer->notifyEditorsAuthorAction($broken, 'Jana', 'replied'));
+        $this->assertSame(['xmlEditor CommentMailer: XMLEDITOR_COMMENTS_AUTHOR_ACTION for submission 0 failed (LogicException)'], $this->mailer->logged);
+    }
+
+    /** contract: assistants, reviewers and unassigned journal editors are never mailed. */
+    public function testOnlyAssignedManagersAndSectionEditorsHearOfAnAuthorAction(): void
+    {
+        $this->mailer->rows = [
+            ['userId' => 1, 'roleId' => 0x10000],
+            ['userId' => 5, 'roleId' => 0x1001],
+            ['userId' => 7, 'roleId' => 0x1000],
+        ];
+        $this->mailer->users[7] = $this->user(7, 'rev@example.org');
+        $this->assertSame(0, $this->mailer->notifyEditorsAuthorAction($this->submission, 'Jana', 'replied'));
+        $this->assertSame([], $this->mailer->sent);
+
+        $this->mailer->rows[] = ['userId' => 4, 'roleId' => 0x10];
+        $this->assertSame(1, $this->mailer->notifyEditorsAuthorAction($this->submission, 'Jana', 'reopened'));
+        $this->assertSame([4], array_column($this->mailer->sent, 'userId'));
+    }
+
+    public function testNoAssignedAuthorSendsNoSharedMail(): void
+    {
+        $this->mailer->rows = [['userId' => 3, 'roleId' => 0x11], ['userId' => 4, 'roleId' => 0x10]];
+        $this->assertSame(0, $this->mailer->notifyAuthorsShared($this->submission, 2));
+        $this->assertSame([], $this->mailer->sent);
+    }
+
+    /** A blank actor name gets the translated "an author", never an empty greeting. */
+    public function testABlankActorNameFallsBackToAnAuthor(): void
+    {
+        $this->assertSame(2, $this->mailer->notifyEditorsAuthorAction($this->submission, " \r\n ", 'reopened'));
+        $this->assertSame('[plugins.generic.xmlEditor.commentMail.anAuthor]', $this->mailer->sent[0]['variables']['commentActorName']);
+        $this->assertSame('[plugins.generic.xmlEditor.commentMail.action.reopened]', $this->mailer->sent[0]['variables']['commentAction']);
+    }
+
+    public function testEveryRecipientFailingSendsZeroAndLogsEach(): void
+    {
+        $this->mailer->failFor = [3, 4];
+        $this->assertSame(0, $this->mailer->notifyEditorsAuthorAction($this->submission, 'Jana', 'replied'));
+        $this->assertCount(2, $this->mailer->logged);
+        foreach ($this->mailer->logged as $line) {
+            $this->assertStringNotContainsString('@', $line);
+            $this->assertStringNotContainsString('Jana', $line);
+        }
+    }
+
     public function testPublicSignaturesStayAsTheReplyProxyExpects(): void
     {
         $method = new ReflectionMethod(CommentMailer::class, 'notifyEditorsAuthorAction');
