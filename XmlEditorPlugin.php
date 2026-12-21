@@ -3,7 +3,12 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
+use APP\facades\Repo;
+use APP\plugins\generic\xmlEditor\controllers\PubreadyCommentsHandler;
 use APP\plugins\generic\xmlEditor\controllers\XmlEditorHandler;
+use APP\plugins\generic\xmlEditor\mailables\CommentAuthorActionNotifyEditors;
+use APP\plugins\generic\xmlEditor\mailables\CommentsSharedNotifyAuthors;
+use APP\template\TemplateManager;
 use PKP\core\JSONMessage;
 use PKP\handler\APIHandler;
 use PKP\linkAction\LinkAction;
@@ -32,6 +37,8 @@ class XmlEditorPlugin extends GenericPlugin
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
                 Hook::add('APIHandler::endpoints::plugin', [$this, 'addApiRoutes']);
                 Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
+                Hook::add('TemplateManager::setupBackendPage', [$this, 'addPubreadyCommentsEntry']);
+                Hook::add('Mailer::Mailables', [$this, 'addCommentMailables']);
 
                 // OJS lists no CONTRACT library category; the submission
                 // library grid builds its categories from these maps, so a
@@ -63,6 +70,49 @@ class XmlEditorPlugin extends GenericPlugin
     }
 
     /**
+     * The author-comment e-mails, listed under Workflow → Emails.
+     *
+     * @hook Mailer::Mailables [[$mailables, $context]]
+     */
+    public function addCommentMailables(string $hookName, array $args): bool
+    {
+        $this->ensureCommentMailTemplates();
+        $args[0]->push(CommentsSharedNotifyAuthors::class);
+        $args[0]->push(CommentAuthorActionNotifyEditors::class);
+        return Hook::CONTINUE;
+    }
+
+    /**
+     * Install the default comment-mail templates if they are missing. Fresh
+     * installs get them from Installer::postInstall; an install that only
+     * updated the plugin files never runs it, and the Emails page fails on a
+     * mailable without its default template. Edited templates are kept.
+     */
+    public function ensureCommentMailTemplates(): void
+    {
+        $dao = Repo::emailTemplate()->dao;
+        if ($dao->defaultTemplateIsInstalled(CommentMailer::TEMPLATE_SHARED)
+            && $dao->defaultTemplateIsInstalled(CommentMailer::TEMPLATE_AUTHOR_ACTION)) {
+            return;
+        }
+        $locales = [];
+        foreach (Application::get()->getRequest()->getSite()->getInstalledLocales() as $locale) {
+            if (file_exists($this->getPluginPath() . "/locale/{$locale}/emails.po")) {
+                $locales[] = $locale;
+            }
+        }
+        $dao->installEmailTemplates($this->getInstallEmailTemplatesFile(), $locales ?: ['en'], null, true);
+    }
+
+    /**
+     * @copydoc Plugin::getInstallEmailTemplatesFile()
+     */
+    public function getInstallEmailTemplatesFile()
+    {
+        return $this->getPluginPath() . '/emailTemplates.xml';
+    }
+
+    /**
      * Tell the author, on the last review step, that the publishing agreement
      * follows by e-mail. Off unless the journal turns signingNoticeEnabled on.
      *
@@ -83,6 +133,49 @@ class XmlEditorPlugin extends GenericPlugin
             (bool) $this->getSetting($context->getId(), SigningNotice::SETTING),
             $step,
             SigningNotice::text(__(SigningNotice::LOCALE_KEY))
+        );
+        return Hook::CONTINUE;
+    }
+
+    /**
+     * The "pubReady comments (N open)" entry in the header of the 3.5 workflow
+     * (Vue; the workflow store's getHeaderItems). Only when the journal has
+     * the pubReady comments settings; the count endpoint checks the user.
+     *
+     * @hook TemplateManager::setupBackendPage
+     */
+    public function addPubreadyCommentsEntry(string $hookName): bool
+    {
+        $request = Application::get()->getRequest();
+        $context = $request->getContext();
+        if (!$context || !$request->getUser()) {
+            return Hook::CONTINUE;
+        }
+        $contextId = (int) $context->getId();
+        $config = PubreadyCommentsSettings::config(
+            $this->getSetting($contextId, PubreadyCommentsSettings::BASE_URL),
+            $this->getSetting($contextId, PubreadyCommentsSettings::JOURNAL_ID),
+            $this->getSetting($contextId, PubreadyCommentsSettings::SECRET)
+        );
+        if ($config === null) {
+            return Hook::CONTINUE;
+        }
+
+        $templateMgr = TemplateManager::getManager($request);
+        $templateMgr->addJavaScript(
+            'xmlEditorPubreadyCommentsConfig',
+            PubreadyCommentsEntry::inlineConfig(
+                $request->url(null, 'xmlEditor', 'pubreadyCommentsCount', ['__SUBMISSION_ID__']),
+                $request->url(null, 'xmlEditor', 'pubreadyComments', ['__SUBMISSION_ID__']),
+                __('plugins.generic.xmlEditor.pubreadyComments.entry'),
+                __('plugins.generic.xmlEditor.pubreadyComments.entryCount', ['count' => '__COUNT__'])
+            ),
+            ['inline' => true, 'contexts' => 'backend']
+        );
+        $templateMgr->addJavaScript(
+            'xmlEditorPubreadyCommentsEntry',
+            $request->getBaseUrl() . '/' . $this->getPluginPath() . '/js/pubreadyCommentsEntry.js',
+            ['contexts' => 'backend', 'priority' => TemplateManager::STYLE_SEQUENCE_LAST]
         );
         return Hook::CONTINUE;
     }
@@ -174,6 +267,10 @@ class XmlEditorPlugin extends GenericPlugin
             case 'xmlEditor/deleteIssueGalley':
             case 'xmlEditor/listIssueGalleys':
                 $handler = new XmlEditorHandler($this);
+                return true;
+            case 'xmlEditor/pubreadyComments':
+            case 'xmlEditor/pubreadyCommentsCount':
+                $handler = new PubreadyCommentsHandler($this);
                 return true;
         }
 

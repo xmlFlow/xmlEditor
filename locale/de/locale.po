@@ -1,0 +1,189 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-21T00:00:00-00:00\n"
+"PO-Revision-Date: 2026-12-21T00:00:00-00:00\n"
+"Language: de\n"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyComments"
+msgstr "pubReady-Kommentare für Autorinnen und Autoren"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyComments.description"
+msgstr "Zeigt die Kommentare, die pubReady-Redakteure mit den Autorinnen und Autoren geteilt haben, auf der Workflow-Seite der Einreichung. Autorinnen, Autoren und Redaktion können dort antworten, sie erledigen und wieder öffnen. Alle drei Felder leer lassen, um die Funktion auszuschalten."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl"
+msgstr "pubReady-Adresse"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl.description"
+msgstr "Die https-Adresse Ihrer pubReady-Installation, ohne Pfad."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl.placeholder"
+msgstr "https://www.pubready.app"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl.invalid"
+msgstr "Bitte eine https-Adresse ohne Pfad eingeben, zum Beispiel https://www.pubready.app."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyJournalId"
+msgstr "pubReady-Zeitschriften-ID"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyJournalId.description"
+msgstr "Steht in pubReady in den OJS-Einstellungen der Zeitschrift."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyJournalId.invalid"
+msgstr "Bitte die Zeitschriften-ID genau so eingeben, wie pubReady sie zeigt (nur Buchstaben, Ziffern, - und _)."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret"
+msgstr "pubReady-Kommentarschlüssel"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.description"
+msgstr "Den Schlüssel einfügen, den pubReady beim Erstellen angezeigt hat. Er wird hier nicht wieder angezeigt."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.stored"
+msgstr "Ein Schlüssel ist gespeichert. Feld leer lassen, um ihn zu behalten, oder einen neuen Schlüssel einfügen, um ihn zu ersetzen."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.invalid"
+msgstr "Das ist kein gültiger pubReady-Schlüssel. Bitte den ganzen Schlüssel (43 Zeichen) aus pubReady kopieren."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.title"
+msgstr "pubReady-Kommentare"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.entry"
+msgstr "pubReady-Kommentare"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.entryCount"
+msgstr "pubReady-Kommentare ({$count} offen)"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.heading"
+msgstr "Kommentare des Produktionsteams"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.fromPubready"
+msgstr "aus pubReady"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.backTo"
+msgstr "Zurück zur Einreichung {$id}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.filter"
+msgstr "Kommentare filtern"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.empty.open"
+msgstr "Nichts mehr zu beantworten. Vielen Dank!"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.empty.resolved"
+msgstr "Noch keine erledigten Kommentare."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.number"
+msgstr "Kommentar {$number} von {$total}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.role"
+msgstr "Produktionsteam"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.quoted"
+msgstr "Stelle in Ihrem Artikel"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.title"
+msgstr "Ihr Fortschritt"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress"
+msgstr "{$resolved} von {$total} Kommentaren erledigt"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.open"
+msgstr "{$waiting} warten noch auf Ihre Antwort"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.done"
+msgstr "alles erledigt"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.progress.label"
+msgstr "Erledigte Kommentare"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.title"
+msgstr "So funktioniert es"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.ask"
+msgstr "Das Produktionsteam markiert Stellen in Ihrem Artikel und stellt hier Fragen. Ihre Antworten gehen direkt an das Team zurück."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.help.resolve"
+msgstr "Markieren Sie einen Kommentar als erledigt, wenn nichts mehr zu tun ist. Sie können ihn jederzeit wieder öffnen."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.openCount"
+msgstr "Offene Kommentare: {$openCount}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.none"
+msgstr "Zu dieser Einreichung gibt es keine Kommentare für Sie."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.notConfigured"
+msgstr "pubReady-Kommentare sind für diese Zeitschrift nicht eingerichtet."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.unavailable"
+msgstr "Kommentare sind gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.yourText"
+msgstr "Ihr Text (nicht gesendet)"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.status.open"
+msgstr "Offen"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.status.resolved"
+msgstr "Erledigt"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.status.wontFix"
+msgstr "Wird nicht geändert"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.closedBy"
+msgstr "Geschlossen von"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.viaOjs"
+msgstr "über OJS"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.replies"
+msgstr "Antworten"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.reply"
+msgstr "Ihre Antwort"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.replyOpen"
+msgstr "Antworten"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.replyPlaceholder"
+msgstr "Beantworten Sie die Frage oder erklären Sie, was Sie geändert haben"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.sendReply"
+msgstr "Antwort senden"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.note"
+msgstr "Was haben Sie geändert? (optional)"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.resolve"
+msgstr "Als erledigt markieren"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.reopen"
+msgstr "Wieder öffnen"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.done.reply"
+msgstr "Ihre Antwort wurde an das Produktionsteam gesendet."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.done.resolve"
+msgstr "Kommentar als erledigt markiert. Sie finden ihn unter „Erledigt“."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.done.reopen"
+msgstr "Kommentar wieder geöffnet."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.request"
+msgstr "Diese Aktion war nicht möglich. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.content"
+msgstr "Bitte schreiben Sie eine Antwort mit höchstens 5000 Zeichen."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.note"
+msgstr "Die Notiz darf höchstens 2000 Zeichen haben und nicht nur aus Leerzeichen bestehen."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.changed"
+msgstr "Dieser Kommentar wurde inzwischen geändert. Die Liste zeigt den aktuellen Stand."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.notFound"
+msgstr "Dieser Kommentar wurde nicht gefunden. Die Liste zeigt die aktuellen Kommentare."

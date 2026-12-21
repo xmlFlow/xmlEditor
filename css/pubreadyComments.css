@@ -1,0 +1,111 @@
+/**
+ * css/pubreadyComments.css
+ *
+ * The pubReady comments page (templates/pubreadyComments.tpl). Loaded with
+ * addStyleSheet: a <style> inside the page would be dropped by the Vue
+ * compiler of backend.tpl.
+ *
+ * Colours follow the OJS backend (#006798 links, #222 text); every text and
+ * badge pair keeps at least 4.5:1, and no state is shown by colour alone.
+ */
+.xmlEditor__pubreadyComments { color: #222; max-width: 77.5rem; }
+.xmlEditor__pubreadyComments a { color: #006798; }
+.xmlEditor__pubreadyComments a:hover { color: #004c70; }
+.xmlEditor__pubreadyComments a:focus-visible,
+.xmlEditor__pubreadyComments summary:focus-visible,
+.xmlEditor__pubreadyComments button:focus-visible,
+.xmlEditor__pubreadyComments textarea:focus-visible { outline: 3px solid #f7bc4a; outline-offset: 2px; }
+
+/* Header */
+.xmlEditor__pubreadyComments .xpc__back { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; font-size: 0.875rem; }
+.xmlEditor__pubreadyComments .xpc__titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0 0 0.25rem; }
+.xmlEditor__pubreadyComments .xpc__titleRow .app__pageHeading { margin: 0; }
+.xmlEditor__pubreadyComments .xpc__source { font-size: 0.8125rem; background: #fff; border: 1px solid #ccd3d6; border-radius: 0.75rem; padding: 0.125rem 0.625rem; color: #3d4a50; }
+.xmlEditor__pubreadyComments .xpc__subtitle { margin: 0 0 1.25rem; font-size: 0.9375rem; color: #3d4a50; }
+
+/* Notices */
+.xmlEditor__pubreadyComments .xpc__notice { padding: 0.75rem 1rem; border-radius: 4px; margin: 0 0 1rem; }
+.xmlEditor__pubreadyComments .xpc__notice--ok { display: flex; gap: 0.625rem; align-items: center; background: #e6f4ea; border: 1px solid #8bc59a; color: #1d5c2e; }
+.xmlEditor__pubreadyComments .xpc__tick { font-weight: 700; }
+.xmlEditor__pubreadyComments .xpc__notice--error { background: #fdf3f3; border: 1px solid #d00a0a; border-left-width: 4px; }
+.xmlEditor__pubreadyComments #xpcKeptText { display: block; width: 100%; min-height: 5rem; box-sizing: border-box; }
+.xmlEditor__pubreadyComments .xpc__empty { background: #fff; border: 1px solid #ccd3d6; border-radius: 4px; padding: 2.5rem 1rem; text-align: center; color: #3d4a50; }
+
+/* Layout: list beside the sidebar; the sidebar drops below on narrow screens */
+.xmlEditor__pubreadyComments .xpc__layout { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.xmlEditor__pubreadyComments .xpc__main { flex: 999 1 35rem; min-width: 0; }
+.xmlEditor__pubreadyComments .xpc__sidebar { flex: 1 1 17.5rem; display: flex; flex-direction: column; gap: 1rem; }
+
+/* Open / Resolved tabs (links) */
+.xmlEditor__pubreadyComments .xpc__tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 2px solid #ccd3d6; margin: 0 0 1rem; }
+.xmlEditor__pubreadyComments .xpc__tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.125rem; margin-bottom: -2px; border-bottom: 3px solid transparent; color: #3d4a50; text-decoration: none; font-size: 0.9375rem; }
+.xmlEditor__pubreadyComments .xpc__tab:hover { color: #004c70; border-bottom-color: #9fb3bc; }
+.xmlEditor__pubreadyComments .xpc__tab--current { color: #006798; font-weight: 700; border-bottom-color: #006798; }
+.xmlEditor__pubreadyComments .xpc__tabCount { display: inline-block; min-width: 1.375rem; margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 0.6875rem; font-size: 0.8125rem; text-align: center; background: #dfe4e6; color: #222; }
+.xmlEditor__pubreadyComments .xpc__tab--current .xpc__tabCount { background: #006798; color: #fff; }
+
+/* A comment card */
+.xmlEditor__pubreadyComments .xpc__comment { background: #fff; border: 1px solid #ccd3d6; border-radius: 4px; margin: 0 0 1rem; overflow: hidden; }
+.xmlEditor__pubreadyComments .xpc__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; margin: 0; padding: 0.875rem 1.25rem; border-bottom: 1px solid #e3e7e9; font-size: 0.8125rem; font-weight: 400; }
+.xmlEditor__pubreadyComments .xpc__number { margin-left: auto; color: #3d4a50; }
+.xmlEditor__pubreadyComments .xpc__status { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; padding: 0.1875rem 0.625rem; border-radius: 0.75rem; border: 1px solid currentColor; }
+.xmlEditor__pubreadyComments .xpc__status--open { background: #fff1d6; color: #7a4b00; border-color: #f0c060; }
+.xmlEditor__pubreadyComments .xpc__status--resolved { background: #e6f4ea; color: #1d5c2e; border-color: #8bc59a; }
+.xmlEditor__pubreadyComments .xpc__status--wontFix { background: #eef1f2; color: #3d4a50; border-color: #9fb3bc; }
+.xmlEditor__pubreadyComments .xpc__body { padding: 1rem 1.25rem; }
+.xmlEditor__pubreadyComments .xpc__quote { margin: 0 0 0.875rem; padding: 0.625rem 0.875rem; background: #fdf6e3; border-left: 4px solid #e0c36a; border-radius: 4px; font-size: 0.875rem; line-height: 1.5; color: #3a3320; }
+.xmlEditor__pubreadyComments .xpc__quoteLabel { display: block; font-size: 0.75rem; font-weight: 600; color: #6b5a1e; margin-bottom: 0.25rem; }
+.xmlEditor__pubreadyComments .xpc__entry { display: flex; gap: 0.75rem; }
+.xmlEditor__pubreadyComments .xpc__entryText { min-width: 0; }
+.xmlEditor__pubreadyComments .xpc__avatar { flex: none; display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: #006798; color: #fff; font-size: 0.8125rem; font-weight: 700; }
+.xmlEditor__pubreadyComments .xpc__avatar--reply { width: 1.875rem; height: 1.875rem; background: #5c6b72; font-size: 0.75rem; }
+.xmlEditor__pubreadyComments .xpc__byline { margin: 0; font-size: 0.875rem; }
+.xmlEditor__pubreadyComments .xpc__meta { color: #3d4a50; }
+.xmlEditor__pubreadyComments .xpc__text { margin: 0.25rem 0 0; font-size: 0.9375rem; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.xmlEditor__pubreadyComments .xpc__quote q { white-space: pre-wrap; }
+.xmlEditor__pubreadyComments .xpc__via { display: inline-block; font-size: 0.75rem; border: 1px solid #9fb3bc; border-radius: 0.625rem; padding: 0 0.4375rem; color: #2d4b58; }
+.xmlEditor__pubreadyComments .xpc__replies { list-style: none; margin: 0; padding: 0; }
+.xmlEditor__pubreadyComments .xpc__entry--reply { margin: 0.875rem 0 0 3rem; padding-top: 0.875rem; border-top: 1px solid #eef1f2; }
+.xmlEditor__pubreadyComments .xpc__resolved { margin: 0.875rem 0 0 3rem; font-size: 0.875rem; color: #1d5c2e; }
+.xmlEditor__pubreadyComments .xpc__resolvedNote { margin: 0.25rem 0 0 3rem; font-size: 0.875rem; color: #3d4a50; overflow-wrap: anywhere; }
+
+/* Actions: each form opens in its own <details>, so only one textarea shows */
+.xmlEditor__pubreadyComments .xpc__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1.25rem; background: #f6f8f9; border-top: 1px solid #e3e7e9; }
+.xmlEditor__pubreadyComments .xpc__action[open] { flex: 1 1 100%; }
+.xmlEditor__pubreadyComments .xpc__button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.125rem; border-radius: 4px; border: 1px solid #006798; background: #fff; color: #006798; font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.xmlEditor__pubreadyComments summary.xpc__button { list-style: none; }
+.xmlEditor__pubreadyComments summary.xpc__button::-webkit-details-marker { display: none; }
+.xmlEditor__pubreadyComments .xpc__button--primary { background: #006798; color: #fff; }
+.xmlEditor__pubreadyComments .xpc__button--primary:hover { background: #004c70; border-color: #004c70; }
+.xmlEditor__pubreadyComments .xpc__button--resolve { color: #1d5c2e; border-color: #1d7a3a; }
+.xmlEditor__pubreadyComments .xpc__button--resolve:hover,
+.xmlEditor__pubreadyComments .xpc__button--secondary:hover { background: #eef1f2; }
+.xmlEditor__pubreadyComments .xpc__button--done { background: #1d7a3a; border-color: #1d7a3a; color: #fff; }
+.xmlEditor__pubreadyComments .xpc__button--done:hover { background: #1d5c2e; border-color: #1d5c2e; }
+/* The open summary reads as "pressed": it now closes the form */
+.xmlEditor__pubreadyComments .xpc__action[open] > summary { background: #fff; color: #222; border-color: #5c6b72; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.12); }
+.xmlEditor__pubreadyComments .xpc__action form { margin-top: 0.75rem; }
+.xmlEditor__pubreadyComments .xpc__actions label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.375rem; }
+.xmlEditor__pubreadyComments .xpc__actions textarea { display: block; width: 100%; box-sizing: border-box; border: 1px solid #5c6b72; border-radius: 4px; padding: 0.625rem; font: inherit; font-size: 0.9375rem; margin-bottom: 0.5rem; }
+.xmlEditor__pubreadyComments .xpc__actions textarea::placeholder { color: #5c6b72; opacity: 1; }
+
+/* Sidebar */
+.xmlEditor__pubreadyComments .xpc__panel { background: #fff; border: 1px solid #ccd3d6; border-radius: 4px; padding: 1.125rem 1.25rem; font-size: 0.875rem; line-height: 1.55; color: #3d4a50; }
+.xmlEditor__pubreadyComments .xpc__panelTitle { margin: 0 0 0.5rem; font-size: 1rem; color: #222; }
+.xmlEditor__pubreadyComments .xpc__panelText { margin: 0 0 0.5rem; }
+.xmlEditor__pubreadyComments .xpc__panelText:last-child { margin-bottom: 0; }
+.xmlEditor__pubreadyComments .xpc__progress { height: 0.5rem; background: #e3e7e9; border-radius: 4px; overflow: hidden; }
+.xmlEditor__pubreadyComments .xpc__progressBar { height: 100%; background: #1d7a3a; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.xmlEditor__pubreadyComments .xpc__progressBar { transition: width 0.3s ease; }
+}
+
+@media (max-width: 40rem) {
+	.xmlEditor__pubreadyComments .xpc__entry--reply,
+	.xmlEditor__pubreadyComments .xpc__resolved,
+	.xmlEditor__pubreadyComments .xpc__resolvedNote { margin-left: 1rem; }
+	.xmlEditor__pubreadyComments .xpc__head,
+	.xmlEditor__pubreadyComments .xpc__body,
+	.xmlEditor__pubreadyComments .xpc__actions { padding-left: 1rem; padding-right: 1rem; }
+}

@@ -8,6 +8,8 @@ use APP\file\IssueFileManager;
 use APP\file\LibraryFileManager;
 use APP\issue\Issue;
 use APP\issue\IssueFile;
+use APP\plugins\generic\xmlEditor\CommentMailer;
+use APP\plugins\generic\xmlEditor\CommentMailRules;
 use APP\plugins\generic\xmlEditor\ContractFilingRequest;
 use APP\plugins\generic\xmlEditor\DAR;
 use APP\plugins\generic\xmlEditor\FileApi;
@@ -122,6 +124,7 @@ class XmlEditorController extends PKPBaseController
             Route::put('galleyFile/{submissionId}/{submissionFileId}', $this->updateGalleyFile(...))->name('xmlEditor.updateGalleyFile');
             Route::post('contributors/{submissionId}/{publicationId}', $this->updateContributors(...))->name('xmlEditor.updateContributors');
             Route::post('submissions/{submissionId}/contracts', $this->fileContract(...))->name('xmlEditor.fileContract');
+            Route::post('submissions/{submissionId}/comment-notice', $this->sendCommentNotice(...))->name('xmlEditor.sendCommentNotice');
         });
 
         // Workflow state for the pubReady Editorial Office: editorial roles
@@ -2028,6 +2031,41 @@ class XmlEditorController extends PKPBaseController
         }
 
         return response()->json(['submissions' => $rows, 'notFound' => $notFound], 200);
+    }
+
+    /**
+     * POST submissions/{submissionId}/comment-notice: pubReady asks the plugin
+     * to tell the submission's authors that comments wait for them. pubReady
+     * never sends addresses; the recipients are read here.
+     */
+    public function sendCommentNotice(Request $illuminateRequest): JsonResponse
+    {
+        $submission = Repo::submission()->get((int) $illuminateRequest->route('submissionId'));
+        if (!$submission) {
+            return $this->contractError(404, 'not_found', 'Submission not found.');
+        }
+
+        if ($denied = $this->denySubmissionAccess($submission, write: true)) {
+            return $denied->getStatusCode() === 404
+                ? $this->contractError(404, 'not_found', 'Submission not found.')
+                : $this->contractError(403, 'forbidden', 'You are not allowed to notify the authors of this submission.');
+        }
+
+        $raw = (string) $illuminateRequest->getContent();
+        if (strlen($raw) > CommentMailRules::MAX_BODY_BYTES) {
+            return $this->contractError(400, 'invalid_body', 'The request body is too large.');
+        }
+        $parsed = CommentMailRules::parseNoticeBody(json_decode($raw, true));
+        if (!$parsed['ok']) {
+            return $this->contractError($parsed['status'], $parsed['error'], $parsed['errorMessage']);
+        }
+
+        $plugin = PluginRegistry::getPlugin('generic', 'xmleditorplugin');
+        $sent = $plugin
+            ? (new CommentMailer($plugin))->notifyAuthorsShared($submission, $parsed['value']['count'])
+            : 0;
+
+        return response()->json(['sent' => $sent], 200);
     }
 
     private static function intOrNull(mixed $value): ?int
