@@ -279,35 +279,40 @@ class XmlEditorPlugin extends GenericPlugin
      */
     public function addPubreadyCommentsEntry(string $hookName, array $args): bool
     {
-        $smarty = $args[1];
-        $output = &$args[2];
+        // Contract §5: the OJS workflow page always renders, whatever fails here.
+        try {
+            $smarty = $args[1];
+            $output = &$args[2];
 
-        $request = $this->getRequest();
-        if (!in_array($request->getRequestedPage(), ['workflow', 'authorDashboard'], true)) {
-            return Hook::CONTINUE;
-        }
-        $context = $request->getContext();
-        $submission = $smarty->getTemplateVars('submission');
-        if (!$context || !is_object($submission) || !method_exists($submission, 'getId')
-            || (int) $submission->getData('contextId') !== (int) $context->getId()
-            || $this->pubreadyCommentsClient((int) $context->getId()) === null) {
-            return Hook::CONTINUE;
-        }
-        $controller = $this->pubreadyCommentsController($request, $submission);
-        if (!$controller->mayAccess()) {
-            return Hook::CONTINUE;
-        }
+            $request = $this->getRequest();
+            if (!in_array($request->getRequestedPage(), ['workflow', 'authorDashboard'], true)) {
+                return Hook::CONTINUE;
+            }
+            $context = $request->getContext();
+            $submission = $smarty->getTemplateVars('submission');
+            if (!$context || !is_object($submission) || !method_exists($submission, 'getId')
+                || (int) $submission->getData('contextId') !== (int) $context->getId()
+                || $this->pubreadyCommentsClient((int) $context->getId()) === null) {
+                return Hook::CONTINUE;
+            }
+            $controller = $this->pubreadyCommentsController($request, $submission);
+            if (!$controller->mayAccess()) {
+                return Hook::CONTINUE;
+            }
 
-        $count = $controller->openCount((int) $submission->getId(), self::COMMENTS_COUNT_TIMEOUT);
-        $label = $count === null
-            ? __('plugins.generic.xmlEditor.comments.tab')
-            : __('plugins.generic.xmlEditor.comments.tabWithCount', ['count' => $count]);
-        $output .= PubreadyCommentsEntry::tab(
-            $label,
-            __('plugins.generic.xmlEditor.comments.tabText'),
-            __('plugins.generic.xmlEditor.comments.open'),
-            PubreadyCommentsPage::url($request, null, (int) $submission->getId())
-        );
+            $count = $controller->openCount((int) $submission->getId(), self::COMMENTS_COUNT_TIMEOUT);
+            $label = $count === null
+                ? __('plugins.generic.xmlEditor.comments.tab')
+                : __('plugins.generic.xmlEditor.comments.tabWithCount', ['count' => $count]);
+            $output .= PubreadyCommentsEntry::tab(
+                $label,
+                __('plugins.generic.xmlEditor.comments.tabText'),
+                __('plugins.generic.xmlEditor.comments.open'),
+                PubreadyCommentsPage::url($request, null, (int) $submission->getId())
+            );
+        } catch (\Throwable $e) {
+            error_log('XML Editor pubReady comments entry error: ' . get_class($e));
+        }
         return Hook::CONTINUE;
     }
 
