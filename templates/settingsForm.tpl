@@ -230,6 +230,24 @@
 		{/fbvFormSection}
 	{/fbvFormArea}
 
+	{fbvFormArea id="xmlEditorPubreadySettings" title="plugins.generic.xmlEditor.settings.pubready"}
+		<p>{translate key="plugins.generic.xmlEditor.settings.pubready.description"}</p>
+		{fbvFormSection}
+			{fbvElement type="text" id="pubreadyBaseUrl" value=$pubreadyBaseUrl label="plugins.generic.xmlEditor.settings.pubready.baseUrl" maxlength="255"}
+		{/fbvFormSection}
+		{fbvFormSection}
+			{fbvElement type="text" id="pubreadyJournalId" value=$pubreadyJournalId label="plugins.generic.xmlEditor.settings.pubready.journalId" maxlength="64"}
+		{/fbvFormSection}
+		{fbvFormSection}
+			{* Never pre-filled: a blank field keeps the stored secret. *}
+			<label for="pubreadyCommentsSecret">{translate key="plugins.generic.xmlEditor.settings.pubready.secret"}</label>
+			<input type="password" id="pubreadyCommentsSecret" name="pubreadyCommentsSecret" value="" autocomplete="new-password" maxlength="64" spellcheck="false" />
+			{if $pubreadySecretStored}
+				<p class="description">{translate key="plugins.generic.xmlEditor.settings.pubready.secretStored"}</p>
+			{/if}
+		{/fbvFormSection}
+	{/fbvFormArea}
+
 	{fbvFormButtons}
 </form>
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE emails SYSTEM "../../../lib/pkp/dtd/emailTemplates.dtd">
+<!--
+  * E-mails about pubReady author comments. Texts: locale/<code>/emails.po.
+  * Not disableable: whether they are sent is decided by the journal's
+  * setting in pubReady, which then calls the plugin.
+  -->
+<emails>
+	<email key="XMLEDITOR_COMMENTS_SHARED" can_edit="1" can_disable="0" subject="emails.xmlEditorCommentsShared.subject" description="emails.xmlEditorCommentsShared.description" body="emails.xmlEditorCommentsShared.body"/>
+	<email key="XMLEDITOR_COMMENTS_AUTHOR_ACTION" can_edit="1" can_disable="0" subject="emails.xmlEditorCommentsAuthorAction.subject" description="emails.xmlEditorCommentsAuthorAction.description" body="emails.xmlEditorCommentsAuthorAction.body"/>
+</emails>
