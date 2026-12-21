@@ -1,0 +1,139 @@
+<?php
+
+/**
+ * @file plugins/generic/xmlEditor/PubreadyCommentsController.php
+ *
+ * @class PubreadyCommentsController
+ *
+ * @brief The flow behind the pubReady comments page, its three POST actions
+ *  and the dashboard count, free of OJS so it can be tested. The OJS handler
+ *  supplies the user's role on the submission (PubreadyCommentsAccess) as a
+ *  closure; it is asked FIRST, and without a role nothing goes to pubReady.
+ */
+
+namespace APP\plugins\generic\xmlEditor;
+
+final class PubreadyCommentsController
+{
+    public const ACTIONS = ['reply', 'resolve', 'reopen'];
+
+    private const MSG_UNAVAILABLE = 'plugins.generic.xmlEditor.comments.unavailable';
+    private const MSG_CONTENT = 'plugins.generic.xmlEditor.comments.error.content';
+    private const MSG_NOTE = 'plugins.generic.xmlEditor.comments.error.note';
+    private const MSG_CHANGED = 'plugins.generic.xmlEditor.comments.error.changed';
+
+    /** @var \Closure(): ?string */
+    private \Closure $role;
+
+    /** @var \Closure(string): void */
+    private \Closure $log;
+
+    /**
+     * @param PubreadyCommentsClient|null $client null when the plugin is not set up for pubReady comments
+     * @param \Closure(): ?string $role 'author'|'editor' of the current user on the submission, null = no access
+     * @param \Closure(string): void|null $log defaults to error_log
+     */
+    public function __construct(
+        private ?PubreadyCommentsClient $client,
+        \Closure $role,
+        private int $userId,
+        private string $userName,
+        ?\Closure $log = null,
+    ) {
+        $this->role = $role;
+        $this->log = $log ?? function (string $line): void {
+            error_log($line);
+        };
+    }
+
+    /**
+     * @return array{status: int, state: 'ok'|'forbidden'|'off'|'unavailable', role: ?string, openCount: int, comments: list<array>}
+     */
+    public function page(int $submissionId): array
+    {
+        $role = ($this->role)();
+        if ($role === null) {
+            return ['status' => 403, 'state' => 'forbidden', 'role' => null, 'openCount' => 0, 'comments' => []];
+        }
+        $empty = ['status' => 200, 'role' => $role, 'openCount' => 0, 'comments' => []];
+        if ($this->client === null) {
+            return ['state' => 'off'] + $empty;
+        }
+        $actor = PubreadyActor::create($this->userId, $this->userName, $role);
+        $result = $actor === null ? PubreadyResult::failure(0, 'invalid_actor') : $this->client->listComments($submissionId, $actor);
+        if (!$result->ok) {
+            ($this->log)(PubreadyCommentsClient::logLine('list', $submissionId, $result));
+            return ['state' => 'unavailable'] + $empty;
+        }
+        return ['status' => 200, 'state' => 'ok', 'role' => $role] + PubreadyCommentsView::fromList($result->data);
+    }
+
+    /** Open comments for the dashboard entry; null hides the count (no access, off, or any failure). */
+    public function openCount(int $submissionId, float $timeout): ?int
+    {
+        $role = ($this->role)();
+        if ($role === null || $this->client === null) {
+            return null;
+        }
+        $actor = PubreadyActor::create($this->userId, $this->userName, $role);
+        if ($actor === null) {
+            return null;
+        }
+        $result = $this->client->listComments($submissionId, $actor, $timeout);
+        if (!$result->ok) {
+            ($this->log)(PubreadyCommentsClient::logLine('list', $submissionId, $result));
+            return null;
+        }
+        return PubreadyCommentsView::openCount($result->data);
+    }
+
+    /**
+     * Reply, resolve or reopen. $text is the reply content or the resolve
+     * note ('' = none); reopen ignores it.
+     *
+     * @return array{state: 'done'|'forbidden'|'off'|'invalid'|'failed', messageKey: ?string}
+     */
+    public function act(int $submissionId, string $action, string $commentId, string $text): array
+    {
+        $role = ($this->role)();
+        if ($role === null) {
+            return ['state' => 'forbidden', 'messageKey' => null];
+        }
+        if (!in_array($action, self::ACTIONS, true)) {
+            return ['state' => 'invalid', 'messageKey' => self::MSG_UNAVAILABLE];
+        }
+        if ($this->client === null) {
+            return ['state' => 'off', 'messageKey' => self::MSG_UNAVAILABLE];
+        }
+        $actor = PubreadyActor::create($this->userId, $this->userName, $role);
+        if ($actor === null) {
+            return ['state' => 'failed', 'messageKey' => self::MSG_UNAVAILABLE];
+        }
+
+        switch ($action) {
+            case 'reply':
+                $result = $this->client->reply($submissionId, $commentId, $actor, $text);
+                break;
+            case 'resolve':
+                $result = $this->client->resolve($submissionId, $commentId, $actor, $text === '' ? null : $text);
+                break;
+            default:
+                $result = $this->client->reopen($submissionId, $commentId, $actor);
+        }
+
+        if ($result->ok) {
+            return ['state' => 'done', 'messageKey' => null];
+        }
+        if ($result->error === 'invalid_content') {
+            return ['state' => 'invalid', 'messageKey' => self::MSG_CONTENT];
+        }
+        if ($result->error === 'invalid_note') {
+            return ['state' => 'invalid', 'messageKey' => self::MSG_NOTE];
+        }
+        if ($result->error === 'comment_not_open' || $result->error === 'comment_not_closed') {
+            return ['state' => 'failed', 'messageKey' => self::MSG_CHANGED];
+        }
+        ($this->log)(PubreadyCommentsClient::logLine($action, $submissionId, $result));
+        return ['state' => 'failed', 'messageKey' => self::MSG_UNAVAILABLE];
+    }
+}
