@@ -12,15 +12,16 @@ require_once dirname(__FILE__) . '/../classes/PubreadyRequestSigner.inc.php';
  */
 class PubreadyRequestSignerTest extends TestCase
 {
-    /** @return array<string, array{0: array}> */
-    public static function vectors(): array
+    /**
+     * Loops instead of a data provider: doc-comment metadata is gone in
+     * PHPUnit 12 and attributes need PHP 8, while OJS 3.3 runs on PHP 7.3.
+     *
+     * @return array[]
+     */
+    private static function vectors(): array
     {
         $data = json_decode(file_get_contents(dirname(__FILE__) . '/fixtures/pubready-comments-hmac-vectors.json'), true);
-        $out = [];
-        foreach ($data['vectors'] as $vector) {
-            $out[$vector['name']] = [$vector];
-        }
-        return $out;
+        return $data['vectors'];
     }
 
     public function testTheFixtureHoldsTheSixContractVectors(): void
@@ -28,8 +29,14 @@ class PubreadyRequestSignerTest extends TestCase
         $this->assertCount(6, self::vectors());
     }
 
-    /** @dataProvider vectors */
-    public function testRebuildsEveryPartOfTheVector(array $v): void
+    public function testRebuildsEveryPartOfTheVector(): void
+    {
+        foreach (self::vectors() as $v) {
+            $this->testRebuildsEveryPartOfTheVectorOne($v);
+        }
+    }
+
+    private function testRebuildsEveryPartOfTheVectorOne(array $v): void
     {
         $actor = PubreadyRequestSigner::actorHeader($v['actor']['ojsUserId'], $v['actor']['name'], $v['actor']['role']);
         $this->assertSame($v['actorHeader'], $actor);
@@ -46,8 +53,14 @@ class PubreadyRequestSignerTest extends TestCase
         $this->assertSame($v['signature'], PubreadyRequestSigner::sign($key, $canonical));
     }
 
-    /** @dataProvider vectors */
-    public function testHeadersCarryTheVectorSignature(array $v): void
+    public function testHeadersCarryTheVectorSignature(): void
+    {
+        foreach (self::vectors() as $v) {
+            $this->testHeadersCarryTheVectorSignatureOne($v);
+        }
+    }
+
+    private function testHeadersCarryTheVectorSignatureOne(array $v): void
     {
         $key = PubreadyRequestSigner::decodeSecret($v['secret']);
         $headers = PubreadyRequestSigner::headers(
@@ -70,8 +83,14 @@ class PubreadyRequestSignerTest extends TestCase
         ], $headers);
     }
 
-    /** @dataProvider vectors */
-    public function testOneChangedByteChangesTheSignature(array $v): void
+    public function testOneChangedByteChangesTheSignature(): void
+    {
+        foreach (self::vectors() as $v) {
+            $this->testOneChangedByteChangesTheSignatureOne($v);
+        }
+    }
+
+    private function testOneChangedByteChangesTheSignatureOne(array $v): void
     {
         $key = PubreadyRequestSigner::decodeSecret($v['secret']);
         $sign = function ($path, $actor, $body) use ($v, $key) {
