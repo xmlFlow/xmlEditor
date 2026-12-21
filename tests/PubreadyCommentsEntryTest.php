@@ -33,4 +33,25 @@ class PubreadyCommentsEntryTest extends TestCase
     {
         $this->assertSame('', PubreadyCommentsEntry::tab('L', 'T', 'O', 'javascript:alert(1)'));
     }
+
+    /**
+     * Contract §5: the OJS page always renders. The hook queries the database,
+     * builds the client and the controller and asks the dispatcher for a URL;
+     * any of that may throw, and an exception from a Template::Workflow hook
+     * would break the whole workflow page. The hook needs a running OJS, so
+     * the guard is pinned in its source (3.3 does the same).
+     */
+    public function testTheWorkflowHookNeverThrows(): void
+    {
+        $source = (string) file_get_contents(dirname(__FILE__) . '/../XmlEditorPlugin.php');
+        $start = strpos($source, 'public function addPubreadyCommentsEntry(');
+        $this->assertNotFalse($start);
+        $body = substr($source, $start, strpos($source, "\n    }\n", $start) - $start);
+        $try = strpos($body, 'try {');
+        $this->assertNotFalse($try, 'the hook body is not wrapped in try');
+        $this->assertLessThan(strpos($body, '$this->getRequest()'), $try);
+        $this->assertStringContainsString('} catch (\\Throwable $e) {', $body);
+        $this->assertStringContainsString("error_log('XML Editor pubReady comments entry error: ' . get_class(\$e));", $body);
+        $this->assertStringEndsWith('return Hook::CONTINUE;', rtrim($body));
+    }
 }
