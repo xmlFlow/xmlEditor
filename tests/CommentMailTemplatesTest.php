@@ -84,6 +84,30 @@ class CommentMailTemplatesTest extends TestCase
         }
     }
 
+    public function testEnglishAndGermanUseTheSameVariablesInSubjectAndBody(): void
+    {
+        $en = $this->po('en_US');
+        $de = $this->po('de_DE');
+        foreach ($this->templates() as $key => $attrs) {
+            foreach (['subject', 'body'] as $field) {
+                $this->assertSame(
+                    self::variables($en[$attrs[$field]]),
+                    self::variables($de[$attrs[$field]]),
+                    "$key $field: en_US and de_DE differ"
+                );
+            }
+        }
+    }
+
+    /** @return string[] the {$name} variables of a text, sorted, each once */
+    private static function variables(string $text): array
+    {
+        preg_match_all('/\{\$([A-Za-z]+)\}/', $text, $m);
+        $names = array_values(array_unique($m[1]));
+        sort($names);
+        return $names;
+    }
+
     public function testThePluginInstallsTheTemplatesFile(): void
     {
         $plugin = (string) file_get_contents(self::ROOT . '/XmlEditorPlugin.inc.php');
