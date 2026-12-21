@@ -3,6 +3,8 @@
 namespace APP\plugins\generic\xmlEditor;
 
 use APP\core\Application;
+use APP\plugins\generic\xmlEditor\controllers\PubreadyCommentsHandler;
+use Illuminate\Support\Facades\DB;
 use PKP\context\LibraryFile;
 use PKP\core\JSONMessage;
 use PKP\db\DAORegistry;
@@ -10,6 +12,7 @@ use PKP\linkAction\LinkAction;
 use PKP\linkAction\request\AjaxModal;
 use PKP\plugins\GenericPlugin;
 use PKP\plugins\Hook;
+use PKP\security\Role;
 
 class XmlEditorPlugin extends GenericPlugin
 {
@@ -32,6 +35,7 @@ class XmlEditorPlugin extends GenericPlugin
                 Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
                 Hook::add('Template::SubmissionWizard::Section::Review', [$this, 'addSigningNotice']);
                 Hook::add('Template::Workflow', [$this, 'addAgreementStatus']);
+                Hook::add('Template::Workflow', [$this, 'addPubreadyCommentsEntry']);
 
                 $this->ensureApiSymlink();
 
@@ -146,6 +150,10 @@ class XmlEditorPlugin extends GenericPlugin
         $op = $args[1];
 
         switch ("$page/$op") {
+            case 'xmlEditor/comments':
+            case 'xmlEditor/commentAction':
+                $args[3] = new PubreadyCommentsHandler($this);
+                break;
             case 'xmlEditor/diagnostic':
             case 'xmlEditor/createGalley':
                 // Issue galley endpoints
@@ -232,6 +240,90 @@ class XmlEditorPlugin extends GenericPlugin
             __('plugins.generic.xmlEditor.signing.agreementStatus', ['date' => $date])
         );
         return Hook::CONTINUE;
+    }
+
+    /** How long the dashboard waits for the open count before showing the tab without it. */
+    private const COMMENTS_COUNT_TIMEOUT = 2.0;
+
+    /**
+     * Adds a "pubReady comments (N open)" tab to the author dashboard and the
+     * editor workflow, linking to the comments page. Only when the journal is
+     * set up for pubReady comments and the user is an author or editor of the
+     * submission; the count is left out when pubReady does not answer fast.
+     */
+    public function addPubreadyCommentsEntry(string $hookName, array $args): bool
+    {
+        $smarty = $args[1];
+        $output = &$args[2];
+
+        $request = $this->getRequest();
+        if (!in_array($request->getRequestedPage(), ['workflow', 'authorDashboard'], true)) {
+            return Hook::CONTINUE;
+        }
+        $context = $request->getContext();
+        $submission = $smarty->getTemplateVars('submission');
+        if (!$context || !is_object($submission) || !method_exists($submission, 'getId')
+            || (int) $submission->getData('contextId') !== (int) $context->getId()
+            || $this->pubreadyCommentsClient((int) $context->getId()) === null) {
+            return Hook::CONTINUE;
+        }
+        $controller = $this->pubreadyCommentsController($request, $submission);
+        if (!$controller->mayAccess()) {
+            return Hook::CONTINUE;
+        }
+
+        $count = $controller->openCount((int) $submission->getId(), self::COMMENTS_COUNT_TIMEOUT);
+        $label = $count === null
+            ? __('plugins.generic.xmlEditor.comments.tab')
+            : __('plugins.generic.xmlEditor.comments.tabWithCount', ['count' => $count]);
+        $output .= PubreadyCommentsEntry::tab(
+            $label,
+            __('plugins.generic.xmlEditor.comments.tabText'),
+            __('plugins.generic.xmlEditor.comments.open'),
+            $request->url(null, 'xmlEditor', 'comments', [(int) $submission->getId()])
+        );
+        return Hook::CONTINUE;
+    }
+
+    /** A client for the journal's pubReady settings; null when they are incomplete (feature off). */
+    public function pubreadyCommentsClient(int $contextId): ?PubreadyCommentsClient
+    {
+        $baseUrl = (string) $this->getSetting($contextId, PubreadySettings::BASE_URL);
+        $journalId = (string) $this->getSetting($contextId, PubreadySettings::JOURNAL_ID);
+        $secret = (string) $this->getSetting($contextId, PubreadySettings::SECRET);
+        if (!PubreadySettings::isConfigured($baseUrl, $journalId, $secret)) {
+            return null;
+        }
+        return new PubreadyCommentsClient((string) PubreadySettings::normaliseBaseUrl($baseUrl), $journalId, $secret, new GuzzlePubreadyTransport());
+    }
+
+    /** The comments flow for the current user on $submission; the role is looked up once, on first use. */
+    public function pubreadyCommentsController($request, $submission): PubreadyCommentsController
+    {
+        $user = $request->getUser();
+        $contextId = (int) $submission->getData('contextId');
+        $role = false;
+        $roleOf = function () use (&$role, $user, $submission, $contextId): ?string {
+            if ($role === false) {
+                $role = $user ? PubreadyCommentsAccess::roleFor(
+                    DB::table('stage_assignments as sa')
+                        ->join('user_groups as ug', 'ug.user_group_id', '=', 'sa.user_group_id')
+                        ->where('sa.submission_id', '=', (int) $submission->getId())
+                        ->where('sa.user_id', '=', (int) $user->getId())
+                        ->pluck('ug.role_id')
+                        ->all(),
+                    $user->hasRole([Role::ROLE_ID_MANAGER], $contextId) ? [Role::ROLE_ID_MANAGER] : [],
+                    $user->hasRole([Role::ROLE_ID_SITE_ADMIN], Application::CONTEXT_SITE)
+                ) : null;
+            }
+            return $role;
+        };
+        return new PubreadyCommentsController(
+            $this->pubreadyCommentsClient($contextId),
+            $roleOf,
+            $user ? (int) $user->getId() : 0,
+            $user ? (string) $user->getFullName() : ''
+        );
     }
 
     public function getActions($request, $actionArgs): array

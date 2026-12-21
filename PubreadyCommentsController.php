@@ -46,6 +46,12 @@ final class PubreadyCommentsController
         };
     }
 
+    /** Whether the user may see this submission's comments at all; never calls pubReady. */
+    public function mayAccess(): bool
+    {
+        return ($this->role)() !== null;
+    }
+
     /**
      * @return array{status: int, state: 'ok'|'forbidden'|'off'|'unavailable', role: ?string, openCount: int, comments: list<array>}
      */

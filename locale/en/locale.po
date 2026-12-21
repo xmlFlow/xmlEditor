@@ -97,3 +97,135 @@ msgstr "Publishing agreement"
 
 msgid "plugins.generic.xmlEditor.signing.agreementStatus"
 msgstr "Publishing agreement: signed on {$date}, filed in the submission library."
+
+msgid "plugins.generic.xmlEditor.settings.pubready"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.description"
+msgstr "Let authors and editors read, answer and resolve the comments shared from pubReady, without a pubReady account. Copy the pubReady address, the pubReady journal ID and the secret from the journal's OJS settings in pubReady. Leave all three empty to turn this off."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.baseUrl"
+msgstr "pubReady address (for example https://www.pubready.app)"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.journalId"
+msgstr "pubReady journal ID"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret"
+msgstr "Secret"
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.stored"
+msgstr "A secret is saved. Leave the field empty to keep it, or paste a new one to replace it."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.none"
+msgstr "No secret is saved yet."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.baseUrl.invalid"
+msgstr "Enter the pubReady address as https://host, without a path."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.journalId.invalid"
+msgstr "Enter the pubReady journal ID: letters, digits, - and _, at most 64 characters."
+
+msgid "plugins.generic.xmlEditor.settings.pubready.secret.invalid"
+msgstr "Paste the 43-character secret shown by pubReady."
+
+msgid "plugins.generic.xmlEditor.comments.title"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.comments.forSubmission"
+msgstr "Submission {$id}:"
+
+msgid "plugins.generic.xmlEditor.comments.back"
+msgstr "Back to the submission"
+
+msgid "plugins.generic.xmlEditor.comments.forbidden"
+msgstr "You are not allowed to see the comments on this submission."
+
+msgid "plugins.generic.xmlEditor.comments.off"
+msgstr "pubReady comments are not set up for this journal."
+
+msgid "plugins.generic.xmlEditor.comments.unavailable"
+msgstr "Comments are not available right now. Please try again later."
+
+msgid "plugins.generic.xmlEditor.comments.none"
+msgstr "There are no comments for you on this submission."
+
+msgid "plugins.generic.xmlEditor.comments.openCount"
+msgstr "Open comments: {$count}"
+
+msgid "plugins.generic.xmlEditor.comments.status.open"
+msgstr "Open"
+
+msgid "plugins.generic.xmlEditor.comments.status.resolved"
+msgstr "Resolved"
+
+msgid "plugins.generic.xmlEditor.comments.status.wont_fix"
+msgstr "Closed without change"
+
+msgid "plugins.generic.xmlEditor.comments.section"
+msgstr "Section"
+
+msgid "plugins.generic.xmlEditor.comments.quoted"
+msgstr "Commented passage:"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedBy"
+msgstr "Resolved by {$name} on {$at} UTC"
+
+msgid "plugins.generic.xmlEditor.comments.resolvedAt"
+msgstr "Resolved on {$at} UTC"
+
+msgid "plugins.generic.xmlEditor.comments.viaOjs"
+msgstr "in OJS"
+
+msgid "plugins.generic.xmlEditor.comments.note"
+msgstr "Note"
+
+msgid "plugins.generic.xmlEditor.comments.replies"
+msgstr "Replies"
+
+msgid "plugins.generic.xmlEditor.comments.reply"
+msgstr "Your reply"
+
+msgid "plugins.generic.xmlEditor.comments.reply.submit"
+msgstr "Send reply"
+
+msgid "plugins.generic.xmlEditor.comments.resolveNote"
+msgstr "Note (optional)"
+
+msgid "plugins.generic.xmlEditor.comments.resolve"
+msgstr "Mark as resolved"
+
+msgid "plugins.generic.xmlEditor.comments.reopen"
+msgstr "Reopen"
+
+msgid "plugins.generic.xmlEditor.comments.error.content"
+msgstr "Write a reply of at most 5000 characters."
+
+msgid "plugins.generic.xmlEditor.comments.error.note"
+msgstr "The note can have at most 2000 characters and cannot be only spaces."
+
+msgid "plugins.generic.xmlEditor.comments.error.changed"
+msgstr "Someone changed this comment in the meantime. The list shows its current state."
+
+msgid "plugins.generic.xmlEditor.comments.error.expired"
+msgstr "This form has expired. Please reload the page and try again."
+
+msgid "plugins.generic.xmlEditor.comments.saved.reply"
+msgstr "Your reply was sent."
+
+msgid "plugins.generic.xmlEditor.comments.saved.resolve"
+msgstr "The comment is marked as resolved."
+
+msgid "plugins.generic.xmlEditor.comments.saved.reopen"
+msgstr "The comment is open again."
+
+msgid "plugins.generic.xmlEditor.comments.tab"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.comments.tabWithCount"
+msgstr "pubReady comments ({$count} open)"
+
+msgid "plugins.generic.xmlEditor.comments.tabText"
+msgstr "Comments the editorial team shared with you from pubReady. You can reply to them and mark them as resolved."
+
+msgid "plugins.generic.xmlEditor.comments.open"
+msgstr "Open the comments"

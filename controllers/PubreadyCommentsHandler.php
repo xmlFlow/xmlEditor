@@ -1,0 +1,133 @@
+<?php
+
+/**
+ * @file plugins/generic/xmlEditor/controllers/PubreadyCommentsHandler.php
+ *
+ * @class PubreadyCommentsHandler
+ *
+ * @brief The pubReady comments page of one submission and its POST actions:
+ *  GET  {journal}/xmlEditor/comments/{submissionId}
+ *  POST {journal}/xmlEditor/commentAction/{submissionId}  (action, commentId, text, csrfToken)
+ *
+ * OJS checks the session and that the user has an author or editorial role in
+ * the journal; PubreadyCommentsController then checks the user's role on THIS
+ * submission before anything goes to pubReady.
+ */
+
+namespace APP\plugins\generic\xmlEditor\controllers;
+
+use APP\facades\Repo;
+use APP\handler\Handler;
+use APP\notification\NotificationManager;
+use APP\plugins\generic\xmlEditor\PubreadyCommentsClient;
+use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
+use APP\template\TemplateManager;
+use PKP\notification\PKPNotification;
+use PKP\security\authorization\ContextAccessPolicy;
+use PKP\security\Role;
+
+class PubreadyCommentsHandler extends Handler
+{
+    public function __construct(private XmlEditorPlugin $plugin)
+    {
+        parent::__construct();
+        $this->addRoleAssignment(
+            [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR],
+            ['comments', 'commentAction']
+        );
+    }
+
+    public function authorize($request, &$args, $roleAssignments)
+    {
+        $this->addPolicy(new ContextAccessPolicy($request, $roleAssignments));
+        return parent::authorize($request, $args, $roleAssignments);
+    }
+
+    public function comments($args, $request)
+    {
+        $submission = $this->submissionOf($args, $request);
+        $controller = $this->plugin->pubreadyCommentsController($request, $submission);
+        $this->render($request, $submission, $controller->page((int) $submission->getId()), null, null);
+    }
+
+    public function commentAction($args, $request)
+    {
+        $submission = $this->submissionOf($args, $request);
+        if (!$request->isPost() || !$request->checkCSRF()) {
+            http_response_code(400);
+            $this->render($request, $submission, ['status' => 400, 'state' => 'unavailable', 'role' => null, 'openCount' => 0, 'comments' => []], 'plugins.generic.xmlEditor.comments.error.expired', null);
+            return;
+        }
+        $action = (string) $request->getUserVar('action');
+        $commentId = (string) $request->getUserVar('commentId');
+        $text = $request->getUserVar('text');
+        $text = is_string($text) ? $text : '';
+
+        $controller = $this->plugin->pubreadyCommentsController($request, $submission);
+        $result = $controller->act((int) $submission->getId(), $action, $commentId, $text);
+
+        if ($result['state'] === 'done') {
+            (new NotificationManager())->createTrivialNotification(
+                (int) $request->getUser()->getId(),
+                PKPNotification::NOTIFICATION_TYPE_SUCCESS,
+                ['contents' => __('plugins.generic.xmlEditor.comments.saved.' . $action)]
+            );
+            // Post/redirect/get, so a reload does not send the action twice.
+            $request->redirectUrl($request->url(null, 'xmlEditor', 'comments', [(int) $submission->getId()], null, $this->anchor($commentId)));
+            return;
+        }
+
+        // Show the page again with the typed text kept in its form.
+        $page = $result['state'] === 'forbidden'
+            ? ['status' => 403, 'state' => 'forbidden', 'role' => null, 'openCount' => 0, 'comments' => []]
+            : $controller->page((int) $submission->getId());
+        $this->render($request, $submission, $page, $result['messageKey'], ['commentId' => $commentId, 'action' => $action, 'text' => $text]);
+    }
+
+    /** The submission of the path, in this journal; else a 404. */
+    private function submissionOf(array $args, $request)
+    {
+        $raw = (string) ($args[0] ?? '');
+        $context = $request->getContext();
+        $submission = preg_match('/^[1-9][0-9]{0,9}$/D', $raw) && (int) $raw <= 2147483647 ? Repo::submission()->get((int) $raw) : null;
+        if (!$submission || !$context || (int) $submission->getData('contextId') !== (int) $context->getId()) {
+            $request->getDispatcher()->handle404();
+            exit;
+        }
+        return $submission;
+    }
+
+    private function anchor(string $commentId): ?string
+    {
+        return preg_match('/^[A-Za-z0-9-]{1,36}$/D', $commentId) ? 'comment-' . $commentId : null;
+    }
+
+    private function render($request, $submission, array $page, ?string $messageKey, ?array $kept): void
+    {
+        if ($page['status'] !== 200) {
+            http_response_code($page['status']);
+        }
+        $submissionId = (int) $submission->getId();
+        $backUrl = $page['role'] === 'editor'
+            ? $request->url(null, 'workflow', 'access', [$submissionId])
+            : $request->url(null, 'authorDashboard', 'submission', [$submissionId]);
+
+        $this->setupTemplate($request);
+        $templateMgr = TemplateManager::getManager($request);
+        $templateMgr->assign([
+            'pageTitle' => __('plugins.generic.xmlEditor.comments.title'),
+            'pubreadyState' => $page['state'],
+            'pubreadyComments' => $page['comments'],
+            'pubreadyOpenCount' => $page['openCount'],
+            'pubreadyMessageKey' => $messageKey,
+            'pubreadyKept' => $kept ?? ['commentId' => '', 'action' => '', 'text' => ''],
+            'pubreadySubmissionId' => $submissionId,
+            'pubreadySubmissionTitle' => (string) $submission->getCurrentPublication()?->getLocalizedFullTitle(),
+            'pubreadyBackUrl' => $backUrl,
+            'pubreadyActionUrl' => $request->url(null, 'xmlEditor', 'commentAction', [$submissionId]),
+            'pubreadyMaxContent' => PubreadyCommentsClient::MAX_CONTENT,
+            'pubreadyMaxNote' => PubreadyCommentsClient::MAX_NOTE,
+        ]);
+        $templateMgr->display($this->plugin->getTemplateResource('pubreadyComments.tpl'));
+    }
+}
