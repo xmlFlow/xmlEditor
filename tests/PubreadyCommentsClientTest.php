@@ -76,7 +76,7 @@ class PubreadyCommentsClientTest extends TestCase
 
     private function clientFor(array $v, $baseUrl = 'https://www.pubready.app'): PubreadyCommentsClient
     {
-        $logged =& $this->logged;
+        $logged = & $this->logged;
         return new PubreadyCommentsClient(
             $this->http,
             $baseUrl,
