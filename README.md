@@ -232,6 +232,32 @@ failures are written to the PHP error log with the submission id and status
 only. `tests/fixtures/pubready-comments-hmac-vectors.json` holds the shared
 test vectors (test-only keys).
 
+## Comment e-mails
+
+OJS sends two e-mails about pubReady author comments. Both are templates under
+Settings > Workflow > Emails, in English and German, and every mail sent is
+written to the submission's e-mail log. Each recipient gets their own mail.
+
+- `XMLEDITOR_COMMENTS_SHARED` goes to the submission's authors (stage
+  assignment in the author role) when the editorial team shares comments with
+  them. pubReady triggers it with
+  `POST {journal}/api/v1/xmlEditor/submissions/{submissionId}/comment-notice`,
+  body `{"kind": "shared", "count": 1..500}`. Same access as the agreements
+  route (manager, section editor or assigned assistant). Answers
+  `200 {"sent": n}`; errors `{error, errorMessage}` with 400, 401, 403 or 404.
+  The recipients are always read by OJS, never taken from the request.
+- `XMLEDITOR_COMMENTS_AUTHOR_ACTION` goes to the managers and section editors
+  assigned to the submission when an author replies to, resolves or reopens a
+  comment and pubReady asks for it. No editor assigned means no mail. The
+  comments page sends it after the action succeeded, only when pubReady's
+  answer has `"notifyEditors": true` and the user acted as `author`; a mail
+  failure is logged and never fails the author's action.
+
+Disabled users and users without an e-mail address are skipped. The mails link
+to the plugin's comments page (`xmlEditor/comments/{submissionId}`). A missing
+template is installed the first time it is needed, so an existing installation
+does not need an upgrade.
+
 ## License
 
 This work is licensed under the [Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).

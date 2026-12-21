@@ -72,6 +72,12 @@ class PubreadyCommentsHandler extends Handler
             return;
         }
 
+        $submission = $access['submission'];
+        $actor = $access['actor'];
+        $notifyEditors = function ($action) use ($request, $submission, $actor) {
+            import('plugins.generic.xmlEditor.classes.CommentMailer');
+            (new CommentMailer($request))->notifyEditorsAuthorAction($submission, (string) $actor['name'], $action);
+        };
         $result = PubreadyCommentsActions::perform(
             $service->client($config),
             (int) $access['submission']->getId(),
@@ -81,7 +87,8 @@ class PubreadyCommentsHandler extends Handler
                 'content' => $request->getUserVar('content'),
                 'note' => $request->getUserVar('note'),
             ],
-            $access['actor']
+            $access['actor'],
+            $notifyEditors
         );
         if ($result['ok']) {
             // Post/redirect/get: a reload does not send the reply twice.

@@ -14,6 +14,13 @@ class PubreadyCommentsActions
 {
     public const KEY_UNAVAILABLE = 'plugins.generic.xmlEditor.comments.error.unavailable';
 
+    /** Form action → CommentMailer::notifyEditorsAuthorAction() action. */
+    private const ACTION_WORDS = [
+        'reply' => 'replied',
+        'resolve' => 'resolved',
+        'reopen' => 'reopened',
+    ];
+
     private const ERROR_KEYS = [
         'invalid_content' => 'plugins.generic.xmlEditor.comments.error.content',
         'invalid_note' => 'plugins.generic.xmlEditor.comments.error.note',
@@ -26,9 +33,13 @@ class PubreadyCommentsActions
      * @param int $submissionId
      * @param array $input commentAction, commentId, content, note (raw request values)
      * @param array $actor contract §2.3
+     * @param callable|null $notifyEditors fn(string 'replied'|'resolved'|'reopened'):
+     *        sends the editors' e-mail (CommentMailer). Called only after a
+     *        successful author action that pubReady answered with
+     *        notifyEditors === true (comment-mails contract §3).
      * @return array {ok: bool, messageKey: string|null, keep: {commentId, content, note}}
      */
-    public static function perform($client, $submissionId, array $input, array $actor)
+    public static function perform($client, $submissionId, array $input, array $actor, $notifyEditors = null)
     {
         $action = self::stringOf($input, 'commentAction');
         $commentId = self::stringOf($input, 'commentId');
@@ -55,11 +66,37 @@ class PubreadyCommentsActions
         }
 
         if (!empty($result['ok'])) {
+            self::maybeNotifyEditors($notifyEditors, $action, $result, $actor);
             return ['ok' => true, 'messageKey' => null, 'keep' => $keep];
         }
         $code = isset($result['error']) ? $result['error'] : null;
         $key = is_string($code) && isset(self::ERROR_KEYS[$code]) ? self::ERROR_KEYS[$code] : self::KEY_UNAVAILABLE;
         return self::failed($key, $keep);
+    }
+
+    /**
+     * pubReady only answers true for an author, but the role is checked here
+     * too so an editor is never e-mailed about an editor's own action. The
+     * mail must never fail the author's action that already succeeded.
+     */
+    private static function maybeNotifyEditors($notifyEditors, $action, array $result, array $actor)
+    {
+        if (!is_callable($notifyEditors) || !isset(self::ACTION_WORDS[$action])) {
+            return;
+        }
+        $data = isset($result['data']) && is_array($result['data']) ? $result['data'] : [];
+        if (!array_key_exists('notifyEditors', $data) || $data['notifyEditors'] !== true) {
+            return;
+        }
+        if (!isset($actor['role']) || $actor['role'] !== 'author') {
+            return;
+        }
+        try {
+            $notifyEditors(self::ACTION_WORDS[$action]);
+        } catch (\Throwable $e) {
+            // Only the class: the message may carry addresses.
+            error_log('XML Editor comments: editors notice failed (' . get_class($e) . ')');
+        }
     }
 
     private static function failed($key, array $keep)

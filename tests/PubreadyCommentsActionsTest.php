@@ -128,4 +128,89 @@ class PubreadyCommentsActionsTest extends TestCase
         ], self::ACTOR);
         $this->assertSame(['commentId' => 'c-2', 'content' => '', 'note' => 'my note'], $resolve['keep']);
     }
+
+    // --- editors' e-mail after an author action (comment-mails contract §3) ---
+
+    private function notifier(array &$calls, $throw = false)
+    {
+        return function ($action) use (&$calls, $throw) {
+            $calls[] = $action;
+            if ($throw) {
+                throw new RuntimeException('mail server down');
+            }
+        };
+    }
+
+    private function answer($notifyEditors)
+    {
+        return ['ok' => true, 'status' => 200, 'data' => ['comment' => [], 'notifyEditors' => $notifyEditors], 'error' => null];
+    }
+
+    public function testAnAuthorActionWithNotifyEditorsTrueNotifiesWithTheActionWord(): void
+    {
+        $this->client->next = $this->answer(true);
+        $cases = [
+            'reply' => ['commentAction' => 'reply', 'commentId' => 'c-1', 'content' => 'x'],
+            'resolve' => ['commentAction' => 'resolve', 'commentId' => 'c-1', 'note' => ''],
+            'reopen' => ['commentAction' => 'reopen', 'commentId' => 'c-1'],
+        ];
+        $calls = [];
+        foreach ($cases as $input) {
+            $result = PubreadyCommentsActions::perform($this->client, 42, $input, self::ACTOR, $this->notifier($calls));
+            $this->assertTrue($result['ok']);
+        }
+        $this->assertSame(['replied', 'resolved', 'reopened'], $calls);
+    }
+
+    public function testNoNotificationUnlessNotifyEditorsIsExactlyTrue(): void
+    {
+        foreach ([false, null, 1, 'true'] as $value) {
+            $this->client->next = $this->answer($value);
+            $calls = [];
+            PubreadyCommentsActions::perform($this->client, 42, [
+                'commentAction' => 'reply', 'commentId' => 'c-1', 'content' => 'x',
+            ], self::ACTOR, $this->notifier($calls));
+            $this->assertSame([], $calls, var_export($value, true));
+        }
+        $this->client->next = ['ok' => true, 'status' => 200, 'data' => ['comment' => []], 'error' => null];
+        $calls = [];
+        PubreadyCommentsActions::perform($this->client, 42, [
+            'commentAction' => 'reply', 'commentId' => 'c-1', 'content' => 'x',
+        ], self::ACTOR, $this->notifier($calls));
+        $this->assertSame([], $calls, 'field missing');
+    }
+
+    public function testAnEditorActionNeverNotifiesEvenWhenPubreadySaysTrue(): void
+    {
+        $this->client->next = $this->answer(true);
+        $calls = [];
+        $editor = ['ojsUserId' => 3, 'name' => 'Petra Weber', 'role' => 'editor'];
+        $result = PubreadyCommentsActions::perform($this->client, 42, [
+            'commentAction' => 'reply', 'commentId' => 'c-1', 'content' => 'x',
+        ], $editor, $this->notifier($calls));
+        $this->assertTrue($result['ok']);
+        $this->assertSame([], $calls);
+    }
+
+    public function testAFailedActionNeverNotifies(): void
+    {
+        $this->client->next = ['ok' => false, 'status' => 409, 'data' => ['notifyEditors' => true], 'error' => 'comment_not_open'];
+        $calls = [];
+        PubreadyCommentsActions::perform($this->client, 42, [
+            'commentAction' => 'resolve', 'commentId' => 'c-1',
+        ], self::ACTOR, $this->notifier($calls));
+        $this->assertSame([], $calls);
+    }
+
+    public function testAMailFailureNeverFailsTheAuthorsAction(): void
+    {
+        $this->client->next = $this->answer(true);
+        $calls = [];
+        $result = PubreadyCommentsActions::perform($this->client, 42, [
+            'commentAction' => 'reply', 'commentId' => 'c-1', 'content' => 'x',
+        ], self::ACTOR, $this->notifier($calls, true));
+        $this->assertSame(['replied'], $calls);
+        $this->assertTrue($result['ok']);
+        $this->assertNull($result['messageKey']);
+    }
 }
