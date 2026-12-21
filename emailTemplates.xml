@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE emails SYSTEM "../../../lib/pkp/dtd/emailTemplates.dtd">
+<!--
+  * plugins/generic/xmlEditor/emailTemplates.xml
+  *
+  * Default templates of the author-comment e-mails (texts in locale/*/emails.po).
+  -->
+<emails>
+	<email key="XMLEDITOR_COMMENTS_SHARED" name="emails.xmlEditor.commentsShared.name" subject="emails.xmlEditor.commentsShared.subject" body="emails.xmlEditor.commentsShared.body"/>
+	<email key="XMLEDITOR_COMMENTS_AUTHOR_ACTION" name="emails.xmlEditor.commentsAuthorAction.name" subject="emails.xmlEditor.commentsAuthorAction.subject" body="emails.xmlEditor.commentsAuthorAction.body"/>
+</emails>
