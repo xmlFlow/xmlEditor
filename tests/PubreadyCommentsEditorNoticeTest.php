@@ -153,6 +153,40 @@ class PubreadyCommentsEditorNoticeTest extends TestCase
         $this->assertStringNotContainsString('Jana', $this->logged[0]);
     }
 
+    /** Even a submission whose getId() throws cannot turn a mail failure into a failed action. */
+    public function testAMailFailureOnABrokenSubmissionIsStillOnlyLogged(): void
+    {
+        $this->mailer->throw = true;
+        $this->submission = new class () {
+            public function getId(): int
+            {
+                throw new LogicException('no id for x@example.org');
+            }
+        };
+        $this->assertTrue($this->notice(self::ok(true), self::actor('author'), 'resolve'));
+        $this->assertSame(["xmlEditor: editors' comment e-mail failed for submission 0 (RuntimeException)"], $this->logged);
+    }
+
+    public function testShouldNotifyNeedsASuccessfulResultWithData(): void
+    {
+        $author = self::actor('author');
+        $this->assertTrue(PubreadyCommentsEditorNotice::shouldNotify(self::ok(true), $author));
+        $this->assertFalse(PubreadyCommentsEditorNotice::shouldNotify(['ok' => 1, 'data' => ['notifyEditors' => true]], $author));
+        $this->assertFalse(PubreadyCommentsEditorNotice::shouldNotify(['ok' => true, 'data' => null], $author));
+        $this->assertFalse(PubreadyCommentsEditorNotice::shouldNotify(['ok' => true, 'data' => 'notifyEditors'], $author));
+        $this->assertFalse(PubreadyCommentsEditorNotice::shouldNotify([], $author));
+        $this->assertFalse(PubreadyCommentsEditorNotice::shouldNotify(self::ok(true), []));
+        $this->assertFalse(PubreadyCommentsEditorNotice::shouldNotify(self::ok(true), ['role' => 'Author']));
+    }
+
+    /** A successful action that mails nobody logs nothing either. */
+    public function testNoMailMeansNoLogLine(): void
+    {
+        $this->notice(self::ok(false), self::actor('author'), 'reply');
+        $this->notice(self::ok(true), self::actor('editor'), 'reply');
+        $this->assertSame([], $this->logged);
+    }
+
     /** The proxy itself wires the notice after a successful action, inside the handler. */
     public function testTheCommentsPageHandlerCallsTheNoticeAfterTheAction(): void
     {

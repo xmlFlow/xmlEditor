@@ -77,6 +77,64 @@ class CommentMailTemplatesTest extends TestCase
         }
     }
 
+    /** A translation that drops or adds a placeholder sends a different mail per locale. */
+    public function testEnglishAndGermanUseTheSamePlaceholders(): void
+    {
+        $en = $this->po('en');
+        $de = $this->po('de');
+        $vars = function (string $text): array {
+            preg_match_all('/\{\$([A-Za-z0-9_]+)\}/', $text, $m);
+            $names = array_unique($m[1]);
+            sort($names);
+            return $names;
+        };
+        foreach (['commentsShared', 'commentsAuthorAction'] as $id) {
+            foreach (['subject', 'body'] as $part) {
+                $msgid = "emails.xmlEditor.$id.$part";
+                $this->assertSame($vars($en[$msgid]), $vars($de[$msgid]), $msgid);
+                $this->assertSame(substr_count($en[$msgid], '<a href="{$commentsUrl}">'), substr_count($de[$msgid], '<a href="{$commentsUrl}">'), $msgid);
+            }
+        }
+        $this->assertSame(array_keys($en), array_keys($de), 'en and de emails.po hold the same msgids');
+    }
+
+    /** Every link in the shipped bodies is the plugin's own comments page; no other href. */
+    public function testTheOnlyLinkInTheBodiesIsTheCommentsPage(): void
+    {
+        foreach (['en', 'de'] as $locale) {
+            $po = $this->po($locale);
+            foreach (['commentsShared', 'commentsAuthorAction'] as $id) {
+                preg_match_all('/href="([^"]*)"/', $po["emails.xmlEditor.$id.body"], $m);
+                $this->assertNotEmpty($m[1]);
+                $this->assertSame(['{$commentsUrl}'], array_values(array_unique($m[1])), "$locale $id");
+            }
+        }
+    }
+
+    /** OJS pastes the values into the HTML as they are; hostile ones must stay inert in both languages. */
+    public function testRenderedAuthorActionMailsKeepHostileValuesInert(): void
+    {
+        require_once self::ROOT . '/CommentMailRules.php';
+        $vars = \APP\plugins\generic\xmlEditor\CommentMailRules::authorActionVariables(
+            "<img src=x onerror=alert(1)>\r\nBcc: x@evil.example",
+            '<b>replied</b>',
+            'https://ojs.example/j/xmlEditor/pubreadyComments/42?a=1&b="2"',
+            'an author'
+        );
+        foreach (['en', 'de'] as $locale) {
+            $po = $this->po($locale);
+            foreach (['subject', 'body'] as $part) {
+                $html = \APP\plugins\generic\xmlEditor\CommentMailRules::render($po["emails.xmlEditor.commentsAuthorAction.$part"], $vars);
+                $this->assertStringNotContainsString('<img', $html, "$locale $part");
+                $this->assertStringNotContainsString('<b>', $html, "$locale $part");
+                $this->assertStringNotContainsString("\n" . 'Bcc:', $html, "$locale $part");
+                $this->assertStringNotContainsString('{$commentActorName}', $html);
+            }
+            $body = \APP\plugins\generic\xmlEditor\CommentMailRules::render($po['emails.xmlEditor.commentsAuthorAction.body'], $vars);
+            $this->assertStringContainsString('href="https://ojs.example/j/xmlEditor/pubreadyComments/42?a=1&amp;b=&quot;2&quot;"', $body);
+        }
+    }
+
     public function testMailablesCarryTheTemplateKeysAndAreConfigurable(): void
     {
         $files = [

@@ -45,6 +45,63 @@ class PubreadyCommentsSettingsTest extends TestCase
         }
     }
 
+    public function testMoreBaseUrlsThatAreNotAPlainOrigin(): void
+    {
+        foreach ([
+            "https://www.pubready.app\r",
+            "https://www.pubready.app\r\nX-Evil: 1",
+            'https://evil.example\\@www.pubready.app',
+            'https://evil.example%2F@www.pubready.app',
+            'https://www.pubready.app:99999x',
+            'https://www.pubready.app:',
+            'https://www.pubready.app//',
+            'https:/www.pubready.app',
+            '//www.pubready.app',
+            'data:text/html,<script>alert(1)</script>',
+            'file:///etc/passwd',
+            'gopher://www.pubready.app',
+            'HTTP://www.pubready.app',
+            'http://localhost@evil.example',
+            'http://[::1]@evil.example',
+            'https://www.pubready.app /x',
+        ] as $url) {
+            $this->assertNull(PubreadyCommentsSettings::normalizeBaseUrl($url), $url);
+        }
+        $this->assertSame('https://www.pubready.app', PubreadyCommentsSettings::normalizeBaseUrl('https://WWW.PubReady.App'));
+        $this->assertSame('http://localhost', PubreadyCommentsSettings::normalizeBaseUrl("\thttp://LOCALHOST/\t"));
+        $this->assertSame('https://[::1]:8443', PubreadyCommentsSettings::normalizeBaseUrl('https://[::1]:8443'));
+    }
+
+    /** The journal id is sent as a header value: no CR/LF or anything outside the contract set. */
+    public function testJournalIdCannotInjectAHeader(): void
+    {
+        foreach (["j1\r\nX-Evil: 1", "j1\n", "j1\r", 'j1:x', 'jö', ' j1', 'j1 ', "j1\x00", 'j1/..'] as $id) {
+            $this->assertFalse(PubreadyCommentsSettings::validJournalId($id), var_export($id, true));
+        }
+    }
+
+    /** config() reads stored, already trimmed values and trims nothing itself. */
+    public function testConfigRefusesUntrimmedStoredValues(): void
+    {
+        $this->assertNull(PubreadyCommentsSettings::config('https://pubready.example', ' j1', self::SECRET));
+        $this->assertNull(PubreadyCommentsSettings::config('https://pubready.example', 'j1', ' ' . self::SECRET));
+        $this->assertNotNull(PubreadyCommentsSettings::config('https://pubready.example/', 'j1', self::SECRET));
+    }
+
+    /** The save form trims the journal id and secret before storing, so it accepts them padded. */
+    public function testSaveAcceptsPaddedValuesAndFlagsEachBadField(): void
+    {
+        $this->assertSame([], PubreadyCommentsSettings::saveErrors(' https://pubready.example/ ', ' j1 ', ' ' . self::SECRET . ' ', false));
+        $this->assertSame(
+            ['pubreadyBaseUrl', 'pubreadyJournalId', 'pubreadyCommentsSecret'],
+            PubreadyCommentsSettings::saveErrors('javascript:alert(1)', "j1\r\nX: y", 'B6cNFdr_OOaR9aBoKOvuitQ2e1anaSg8_CpRm5WnaSQ=', true)
+        );
+        // Any one field set means all three are needed.
+        $this->assertSame(['pubreadyBaseUrl', 'pubreadyJournalId'], PubreadyCommentsSettings::saveErrors('', '', self::SECRET, false));
+        $this->assertSame(['pubreadyJournalId', 'pubreadyCommentsSecret'], PubreadyCommentsSettings::saveErrors('https://pubready.example', '', '', false));
+        $this->assertSame(['pubreadyBaseUrl', 'pubreadyCommentsSecret'], PubreadyCommentsSettings::saveErrors('', 'j1', '', false));
+    }
+
     public function testJournalId(): void
     {
         $this->assertTrue(PubreadyCommentsSettings::validJournalId('jrnl-test_0001'));

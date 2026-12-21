@@ -61,6 +61,39 @@ class GuzzlePubreadyTransportTest extends TestCase
         $this->assertCount(2, $history, 'the redirect must not be followed');
     }
 
+    public function testAGetSendsNoBodyAndEveryHeaderAsGiven(): void
+    {
+        $history = [];
+        $transport = $this->transport([new \GuzzleHttp\Psr7\Response(200, [], '{}')], $history);
+        $headers = ['Accept' => 'application/json', 'X-Pubready-Journal' => 'j1', 'X-Pubready-Signature' => str_repeat('a', 64)];
+        $transport->send('GET', 'https://pubready.example/api/ojs-plugin/v1/submissions/1/comments/', $headers, '', 2.0);
+        $this->assertArrayNotHasKey('body', $history[0]['options']);
+        $this->assertSame('', (string) $history[0]['request']->getBody());
+        foreach ($headers as $name => $value) {
+            $this->assertSame($value, $history[0]['request']->getHeaderLine($name));
+        }
+        $this->assertSame(2.0, $history[0]['options']['timeout']);
+        $this->assertSame(2.0, $history[0]['options']['connect_timeout']);
+    }
+
+    /** Guzzle's message holds the URL and can hold header values; callers see neither. */
+    public function testTheRuntimeExceptionMessageCarriesNoUrlOrHeader(): void
+    {
+        $history = [];
+        $url = 'https://pubready.example/api/ojs-plugin/v1/submissions/42/comments/';
+        $transport = $this->transport([
+            new \GuzzleHttp\Exception\ConnectException('cURL error 28 for ' . $url . ' sig=deadbeef', new \GuzzleHttp\Psr7\Request('GET', $url)),
+        ], $history);
+        try {
+            $transport->send('GET', $url, ['X-Pubready-Signature' => 'deadbeef'], '', 5.0);
+            $this->fail('expected a RuntimeException');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('pubReady request failed', $e->getMessage());
+            $this->assertStringNotContainsString('pubready.example', $e->getMessage());
+            $this->assertStringNotContainsString('deadbeef', $e->getMessage());
+        }
+    }
+
     public function testNetworkFailureBecomesRuntimeException(): void
     {
         $history = [];
