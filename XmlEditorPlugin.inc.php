@@ -14,6 +14,10 @@
  *
  */
 
+use APP\plugins\generic\xmlEditor\comments\CommentNoticeController;
+use APP\plugins\generic\xmlEditor\comments\mailables\CommentsAuthorActionMail;
+use APP\plugins\generic\xmlEditor\comments\mailables\CommentsSharedMail;
+
 import('lib.pkp.classes.plugins.GenericPlugin');
 
 if (!defined('DAR_MANIFEST_FILE')) {
@@ -55,11 +59,61 @@ class XmlEditorPlugin extends GenericPlugin {
 				HookRegistry::register('LoadHandler', array($this, 'callbackLoadHandler'));
 				HookRegistry::register('TemplateManager::fetch', array($this, 'templateFetchCallback'));
 
+				// pubReady author comments (OJS 3.6 classes; see comments/AuthorComments.php)
+				\APP\plugins\generic\xmlEditor\comments\AuthorComments::register($this);
+
 				$this->_registerTemplateResource();
+				$this->registerCommentMails();
 			}
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Comment e-mails (OJS 3.4+ Mailables; built for OJS main): the two
+	 * mailables and the comment-notice API route. Without PKP\plugins\Hook
+	 * (older OJS) there are no Mailables or plugin API routes: do nothing.
+	 */
+	private function registerCommentMails() {
+		if (!class_exists('\PKP\plugins\Hook') || !class_exists('\PKP\mail\Mailable')) {
+			return;
+		}
+		\PKP\plugins\Hook::add('Mailer::Mailables', [$this, 'addCommentMailables']);
+		\PKP\plugins\Hook::add('APIHandler::endpoints::plugin', [$this, 'addCommentApiRoutes']);
+	}
+
+	/**
+	 * @param $hookName string
+	 * @param $args array [Collection of mailable class names, Context]
+	 * @return bool
+	 */
+	public function addCommentMailables($hookName, $args) {
+		$args[0]->push(CommentsSharedMail::class);
+		$args[0]->push(CommentsAuthorActionMail::class);
+		return false;
+	}
+
+	/**
+	 * @param $hookName string
+	 * @param $apiRouter \PKP\core\APIRouter
+	 * @return bool
+	 */
+	public function addCommentApiRoutes($hookName, $apiRouter) {
+		$apiRouter->registerPluginApiControllers([new CommentNoticeController()]);
+		return false;
+	}
+
+	/**
+	 * Default comment e-mail templates; OJS installs them on plugin install
+	 * and CommentMailer installs them on first use on an older install.
+	 * @copydoc Plugin::getInstallEmailTemplatesFile()
+	 */
+	function getInstallEmailTemplatesFile() {
+		if (!class_exists('\PKP\mail\Mailable')) {
+			return parent::getInstallEmailTemplatesFile();
+		}
+		return $this->getPluginPath() . '/emailTemplates.xml';
 	}
 
 	/**
@@ -255,6 +309,7 @@ class XmlEditorPlugin extends GenericPlugin {
 		$router = $request->getRouter();
 		import('lib.pkp.classes.linkAction.request.AjaxModal');
 		return array_merge(
+			\APP\plugins\generic\xmlEditor\comments\AuthorComments::actions($this, $request),
 			$this->getEnabled()?array(
 				new LinkAction(
 					'settings',
@@ -274,6 +329,10 @@ class XmlEditorPlugin extends GenericPlugin {
 	 * @copydoc Plugin::manage()
 	 */
 	public function manage($args, $request) {
+		$commentsSettings = \APP\plugins\generic\xmlEditor\comments\AuthorComments::manage($this, $request);
+		if ($commentsSettings !== null) {
+			return $commentsSettings;
+		}
 		switch ($request->getUserVar('verb')) {
 			case 'settings':
 				$context = $request->getContext();
