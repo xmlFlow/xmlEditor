@@ -115,4 +115,38 @@ class PubreadyCommentsViewTest extends TestCase
         $this->assertSame(4, PubreadyCommentsView::openCount(['openCount' => 4, 'comments' => []]));
         $this->assertSame(0, PubreadyCommentsView::openCount(['comments' => []]));
     }
+
+    public function testAReplyThatIsNotAnObjectIsDropped(): void
+    {
+        $c = PubreadyCommentsView::fromList(['comments' => [self::comment(['replies' => ['<b>x</b>', null, ['content' => 'kept']]])]])['comments'][0];
+
+        $this->assertSame([['id' => '', 'authorName' => '', 'content' => 'kept', 'createdAt' => '', 'via' => 'pubready']], $c['replies']);
+    }
+
+    public function testAResolvedBlockIsReadOnlyForAClosedCommentAndOnlyAsAnObject(): void
+    {
+        $open = PubreadyCommentsView::fromList(['comments' => [self::comment(['status' => 'open'])]])['comments'][0];
+        $notAnObject = PubreadyCommentsView::fromList(['comments' => [self::comment(['status' => 'wont_fix', 'resolved' => 'yes'])]])['comments'][0];
+        $emptyName = PubreadyCommentsView::fromList(['comments' => [self::comment(['resolved' => ['byName' => '', 'note' => '', 'at' => 'yesterday']])]])['comments'][0];
+
+        $this->assertNull($open['resolved']);
+        $this->assertNull($notAnObject['resolved']);
+        $this->assertSame(['byName' => null, 'at' => '', 'via' => 'pubready', 'note' => null], $emptyName['resolved']);
+    }
+
+    public function testHtmlFromPubreadyIsKeptAsTextForTheTemplateToEscape(): void
+    {
+        $c = PubreadyCommentsView::fromList(['comments' => [self::comment([
+            'content' => '<script>alert(1)</script>',
+            'authorName' => '<img src=x onerror=alert(1)>',
+            'quotedText' => '{{ 7*7 }}',
+            'sectionId' => '"><svg onload=alert(1)>',
+        ])]])['comments'][0];
+
+        // Unchanged, so nothing is double-escaped; pubreadyComments.tpl escapes every value.
+        $this->assertSame('<script>alert(1)</script>', $c['content']);
+        $this->assertSame('<img src=x onerror=alert(1)>', $c['authorName']);
+        $this->assertSame('{{ 7*7 }}', $c['quotedText']);
+        $this->assertSame('"><svg onload=alert(1)>', $c['sectionId']);
+    }
 }
