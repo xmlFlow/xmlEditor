@@ -77,7 +77,11 @@ class PubreadyCommentsService
             }
         }
 
-        $role = PubreadyCommentsAccess::roleFor($contextRoles, $stageRoles);
+        $role = PubreadyCommentsAccess::roleFor(
+            $contextRoles,
+            $stageRoles,
+            $roleDao->userHasRole(CONTEXT_SITE, (int) $user->getId(), ROLE_ID_SITE_ADMIN)
+        );
         $actor = $role === null ? null : PubreadyCommentsAccess::actor(
             (int) $user->getId(),
             $user->getFullName(),
