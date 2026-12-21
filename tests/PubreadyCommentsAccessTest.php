@@ -69,6 +69,49 @@ class PubreadyCommentsAccessTest extends TestCase
         $this->assertSame('OJS user 9', PubreadyCommentsAccess::actor(9, " \x01 ", 'editor')['name']);
     }
 
+    public function testActorNameWithInvalidUtf8FallsBack(): void
+    {
+        $this->assertSame('OJS user 5', PubreadyCommentsAccess::actor(5, "Jana \xff Novak", 'author')['name']);
+    }
+
+    public function testActorNameDropsDelAndEveryC0ControlCharacter(): void
+    {
+        $name = PubreadyCommentsAccess::actor(5, "A\x7fB\x1fC\r\nD", 'author')['name'];
+        $this->assertSame('A B C D', $name);
+        $this->assertDoesNotMatchRegularExpression('/[\x00-\x1F\x7F]/', $name);
+    }
+
+    public function testActorKeepsTheIdAndRoleItWasGiven(): void
+    {
+        $actor = PubreadyCommentsAccess::actor(2147483647, 'Anna "Ann" O\'Brien <b>', 'editor');
+        $this->assertSame(['ojsUserId' => 2147483647, 'name' => 'Anna "Ann" O\'Brien <b>', 'role' => 'editor'], $actor);
+    }
+
+    /**
+     * Contract §2.2: the actor header is at most 2048 characters, else
+     * pubReady answers 404 and the user can never use the page. json_encode
+     * writes U+2028/U+2029 as six-byte escapes even with UNESCAPED_UNICODE,
+     * so 255 of them made a 2107-character header. They are line breaks; the
+     * name is one line.
+     */
+    public function testTheActorHeaderOfAnyNameStaysWithinTheContractLimit(): void
+    {
+        require_once dirname(__FILE__) . '/../PubreadyCommentsSigner.php';
+        foreach ([
+            str_repeat("\u{2028}", 300),
+            str_repeat("x\u{2029}", 300),
+            str_repeat('"', 300),
+            str_repeat('\\', 300),
+            str_repeat("\u{1F600}", 300),
+        ] as $raw) {
+            $actor = PubreadyCommentsAccess::actor(2147483647, $raw, 'editor');
+            $header = \APP\plugins\generic\xmlEditor\PubreadyCommentsSigner::actorHeader($actor['ojsUserId'], $actor['name'], $actor['role']);
+            $this->assertLessThanOrEqual(2048, strlen($header), bin2hex(mb_substr($raw, 0, 2)));
+            $this->assertNotSame('', trim($actor['name']));
+        }
+        $this->assertSame('a b', PubreadyCommentsAccess::actor(1, "a\u{2028}b", 'author')['name']);
+    }
+
     /**
      * ONE rule on every plugin line (3.3, 3.4, 3.5, main; design Q4): an
      * editorial stage assignment, a journal manager or a site admin acts as
