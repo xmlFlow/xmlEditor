@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "plugins.generic.xmlEditor.commentMail.shared.name"
+msgstr "Comments shared with the authors"
+
+msgid "plugins.generic.xmlEditor.commentMail.shared.description"
+msgstr "Sent to the authors of a submission when the editorial team shares comments on the manuscript with them."
+
+msgid "plugins.generic.xmlEditor.commentMail.authorAction.name"
+msgstr "Author answered a comment"
+
+msgid "plugins.generic.xmlEditor.commentMail.authorAction.description"
+msgstr "Sent to the editors assigned to a submission when an author replies to, resolves or reopens a comment on the manuscript."
+
+msgid "plugins.generic.xmlEditor.commentMail.activity.replied"
+msgstr "replied to a comment"
+
+msgid "plugins.generic.xmlEditor.commentMail.activity.resolved"
+msgstr "resolved a comment"
+
+msgid "plugins.generic.xmlEditor.commentMail.activity.reopened"
+msgstr "reopened a comment"
+
+msgid "plugins.generic.xmlEditor.commentMail.variable.commentCount"
+msgstr "The number of comments that are waiting for the author"
+
+msgid "plugins.generic.xmlEditor.commentMail.variable.commentsUrl"
+msgstr "The link to the comments page of the submission"
+
+msgid "plugins.generic.xmlEditor.commentMail.variable.commentActorName"
+msgstr "The name of the author who answered the comment"
+
+msgid "plugins.generic.xmlEditor.commentMail.variable.commentActivity"
+msgstr "What the author did, for example \"replied to a comment\""
+
+msgid "emails.xmlEditorCommentsShared.subject"
+msgstr "Comments on your submission are waiting for you: {$submissionTitle}"
+
+msgid "emails.xmlEditorCommentsShared.body"
+msgstr ""
+"Dear {$recipientName},<br />\n"
+"<br />\n"
+"the editorial team has shared comments on your submission \"{$submissionTitle}\" with you.<br />\n"
+"<br />\n"
+"Comments waiting for you: {$commentCount}<br />\n"
+"<br />\n"
+"You can read them, reply and mark them as resolved here:<br />\n"
+"<a href=\"{$commentsUrl}\">{$commentsUrl}</a><br />\n"
+"<br />\n"
+"{$contextSignature}"
+
+msgid "emails.xmlEditorCommentsAuthorAction.subject"
+msgstr "{$commentActorName} answered a comment on: {$submissionTitle}"
+
+msgid "emails.xmlEditorCommentsAuthorAction.body"
+msgstr ""
+"Dear {$recipientName},<br />\n"
+"<br />\n"
+"{$commentActorName} {$commentActivity} on the submission \"{$submissionTitle}\".<br />\n"
+"<br />\n"
+"See the comments here:<br />\n"
+"<a href=\"{$commentsUrl}\">{$commentsUrl}</a><br />\n"
+"<br />\n"
+"{$contextSignature}"
