@@ -79,7 +79,7 @@ class CommentMailTemplatesTest extends TestCase
                 preg_match_all('/\{\$([A-Za-z]+)\}/', $text, $vars);
                 $this->assertSame([], array_diff($vars[1], self::ALLOWED[$key]), "$locale $key: unknown variable");
                 $this->assertSame([], array_diff(self::REQUIRED[$key], $vars[1]), "$locale $key: missing variable");
-                $this->assertStringContainsString('href="{$commentsUrl}"', $po[$attrs['body']]);
+                $this->assertStringContainsString('{$commentsUrl}', $po[$attrs['body']]);
             }
         }
     }
@@ -91,6 +91,37 @@ class CommentMailTemplatesTest extends TestCase
             "/function getInstallEmailTemplatesFile\(\)[^{]*\{\s*return \\\$this->getPluginPath\(\) \. '\/emailTemplates\.xml';/",
             $plugin
         );
+    }
+
+    /**
+     * OJS 3.3 turns every {$key} whose value is a URL into its own <a>
+     * (lib/pkp/classes/mail/MailTemplate.inc.php manageURLValues), except
+     * inside ="{$key}": an <a href="{$commentsUrl}">{$commentsUrl}</a> body
+     * became a link inside a link. Same algorithm as core, on the real bodies.
+     */
+    public function testOjs33RendersOneLinkPerCommentsUrl(): void
+    {
+        $url = CommentMailer::escape('https://ojs.example/index.php/j/xmlEditor/comments/4');
+        foreach (CommentMailer::TEMPLATE_LOCALES as $locale) {
+            $po = $this->po($locale);
+            foreach ($this->templates() as $key => $attrs) {
+                $body = self::ojs33ManageUrlValues($po[$attrs['body']], 'commentsUrl', $url);
+                $this->assertSame(1, substr_count($body, '<a '), "$locale $key: " . $body);
+                $this->assertStringContainsString("href='$url'", $body);
+                $this->assertDoesNotMatchRegularExpression('/<a [^>]*>[^<]*<a /', $body);
+            }
+        }
+    }
+
+    /** Copy of OJS 3.3 MailTemplate::manageURLValues (core, not loadable without a booted OJS). */
+    private static function ojs33ManageUrlValues(string $target, string $key, string $value): string
+    {
+        preg_match_all('/=[\\\'"]{\\$' . preg_quote($key) . '}/', $target, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        for ($i = count($matches) - 1; $i >= 0; $i--) {
+            $match = $matches[$i][0];
+            $target = substr_replace($target, str_replace('{$' . $key . '}', $value, $match[0]), $match[1], strlen($match[0]));
+        }
+        return str_replace('{$' . $key . '}', "<a href='$value' class='$key-style-class'>$value</a>", $target);
     }
 
     /** A rendered body: OJS replaces {$name} with the (already escaped) value. */
