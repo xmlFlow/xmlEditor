@@ -52,7 +52,7 @@ final class PubreadyCommentsSigner
         return implode("\n", [strtoupper($method), $path, $timestamp, $nonce, $actorHeader, self::bodySha256($body)]);
     }
 
-    public static function sign(string $keyBytes, string $canonical): string
+    public static function sign(#[\SensitiveParameter] string $keyBytes, string $canonical): string
     {
         return hash_hmac('sha256', $canonical, $keyBytes);
     }
@@ -72,6 +72,8 @@ final class PubreadyCommentsSigner
      * @return array<string, string>
      */
     public static function headers(
+        // Kept out of stack traces, like PubreadyCommentsConfig::$keyBytes.
+        #[\SensitiveParameter]
         string $keyBytes,
         string $journalId,
         string $method,
