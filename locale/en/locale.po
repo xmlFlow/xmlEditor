@@ -145,3 +145,57 @@ msgstr "This comment was changed in the meantime. The list shows its current sta
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.error.notFound"
 msgstr "This comment could not be found. The list shows the current comments."
+
+msgid "plugins.generic.xmlEditor.displayName"
+msgstr "XML Editor Plugin"
+
+msgid "plugins.generic.xmlEditor.description"
+msgstr "Edit JATS XML files with integrated media management and OJS metadata injection."
+
+msgid "plugins.generic.xmlEditor.name"
+msgstr "XML Editor"
+
+msgid "plugins.generic.xmlEditor.galley.created"
+msgstr "Galley created successfully"
+
+msgid "plugins.generic.xmlEditor.settings.sync"
+msgstr "OJS Metadata Synchronization"
+
+msgid "plugins.generic.xmlEditor.settings.ojsSynced"
+msgstr "OJS Synced"
+
+msgid "plugins.generic.xmlEditor.settings.notSynced"
+msgstr "Not Synced"
+
+msgid "plugins.generic.xmlEditor.settings.lastSynced"
+msgstr "Last synchronized"
+
+msgid "plugins.generic.xmlEditor.settings.syncNow"
+msgstr "Sync Now"
+
+msgid "plugins.generic.xmlEditor.settings.syncedMetadata"
+msgstr "Synced Journal Metadata"
+
+msgid "plugins.generic.xmlEditor.metadata.name"
+msgstr "Journal Name"
+
+msgid "plugins.generic.xmlEditor.metadata.slug"
+msgstr "Slug"
+
+msgid "plugins.generic.xmlEditor.metadata.urlPath"
+msgstr "URL Path"
+
+msgid "plugins.generic.xmlEditor.metadata.primaryLocale"
+msgstr "Primary Language"
+
+msgid "plugins.generic.xmlEditor.metadata.onlineIssn"
+msgstr "Online ISSN"
+
+msgid "plugins.generic.xmlEditor.metadata.printIssn"
+msgstr "Print ISSN"
+
+msgid "plugins.generic.xmlEditor.metadata.publisher"
+msgstr "Publisher"
+
+msgid "plugins.generic.xmlEditor.metadata.contactEmail"
+msgstr "Contact Email"
