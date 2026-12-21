@@ -56,8 +56,7 @@
 				{if $comment.resolved}
 					<p class="xpc__meta">
 						{translate key="plugins.generic.xmlEditor.pubreadyComments.closedBy"}
-						{if $comment.resolved.byName}{$comment.resolved.byName|escape}{/if}
-						{if $comment.resolved.at}, {$comment.resolved.at|escape}{/if}
+						{if $comment.resolved.byName}{$comment.resolved.byName|escape}{/if}{if $comment.resolved.at}, {$comment.resolved.at|escape}{/if}
 						{if $comment.resolved.viaOjs} ({translate key="plugins.generic.xmlEditor.pubreadyComments.viaOjs"}){/if}
 					</p>
 					{if $comment.resolved.note}<p class="xpc__text">{$comment.resolved.note|escape}</p>{/if}
