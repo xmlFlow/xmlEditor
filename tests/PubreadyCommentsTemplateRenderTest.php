@@ -2,6 +2,8 @@
 
 use PHPUnit\Framework\TestCase;
 
+require_once dirname(__FILE__) . '/../classes/PubreadyCommentsView.inc.php';
+
 /**
  * templates/pubreadyComments.tpl rendered by real Smarty with hostile values
  * from pubReady: markup in a comment, reply, author name or quoted passage
@@ -58,14 +60,19 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
             'sectionId' => '<b>sec</b>',
             'content' => self::EVIL . ' see https://evil.example/x and javascript:alert(5)',
             'authorName' => '<i onmouseover=alert(6)>Petra</i>',
+            'authorInitials' => '<I',
             'createdAt' => '2026-12-21 09:30 UTC',
+            'createdAtTs' => null,
             'resolved' => null,
             'replies' => [[
                 'authorName' => '</li><script>alert(7)</script>',
+                'authorInitials' => '<&',
                 'content' => '<a href="javascript:alert(8)">click</a>',
                 'createdAt' => '2026-12-21 10:00 UTC',
+                'createdAtTs' => null,
                 'viaOjs' => true,
             ]],
+            'number' => 1,
         ], $over);
     }
 
@@ -84,28 +91,45 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
             return $out . ']';
         });
         $smarty->registerPlugin('function', 'url', function ($params) {
-            return 'https://ojs.example/index.php/j/' . $params['page'] . '/' . $params['op'] . '/' . $params['path'];
+            $query = array_diff_key($params, ['page' => 1, 'op' => 1, 'path' => 1]);
+            return 'https://ojs.example/index.php/j/' . $params['page'] . '/' . $params['op'] . '/' . $params['path']
+                . ($query ? '?' . http_build_query($query) : '');
         });
         $smarty->registerPlugin('function', 'csrf', function () {
             return '<input type="hidden" name="csrfToken" value="token" />';
         });
-        $smarty->assign(array_merge([
+        $vars = array_merge([
             'submissionId' => 42,
             'submissionTitle' => 'Cells & <b>tissues</b>',
             'backUrl' => 'https://ojs.example/index.php/j/authorDashboard/submission/42',
             'unavailable' => false,
             'openCount' => 1,
             'comments' => [self::comment()],
+            'show' => 'open',
+            'done' => null,
             'errorKey' => null,
             'keep' => ['commentId' => '', 'content' => '', 'note' => ''],
-        ], $vars));
+            'keepAction' => null,
+            'datetimeFormatShort' => '%Y-%m-%d %H:%M',
+            'dateFormatShort' => '%Y-%m-%d',
+        ], $vars);
+        // What the handler derives from the list (PubreadyCommentsView::page()).
+        $page = PubreadyCommentsView::page($vars['comments'], $vars['show']);
+        $vars += [
+            'shownComments' => $page['shown'],
+            'openTotal' => $page['openTotal'],
+            'closedTotal' => $page['closedTotal'],
+            'total' => $page['total'],
+            'percentResolved' => $page['percent'],
+        ];
+        $smarty->assign($vars);
         return $smarty->fetch('pubreadyComments.tpl');
     }
 
     /** The page without the tags the template itself writes. */
     private static function dataOnly(string $html): string
     {
-        return preg_replace('/<(\/?)(main|h1|div|p|a|strong|section|h2|h3|blockquote|ol|li|span|form|input|label|textarea|button)\b[^>]*>/', '', $html);
+        return preg_replace('/<(\/?)(main|header|nav|article|footer|aside|figure|figcaption|details|summary|h1|div|p|a|strong|section|h2|h3|blockquote|ol|li|span|form|input|label|textarea|button)\b[^>]*>/', '', $html);
     }
 
     public function testMarkupFromPubreadyIsPrintedAsText(): void
@@ -117,7 +141,10 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
         $this->assertStringContainsString('&quot;&gt;&lt;svg onload=alert(4)&gt; quoted', $html);
         $this->assertStringContainsString('&lt;/li&gt;&lt;script&gt;alert(7)&lt;/script&gt;', $html);
         $this->assertStringContainsString('&lt;a href=&quot;javascript:alert(8)&quot;&gt;click&lt;/a&gt;', $html);
-        $this->assertStringContainsString('&lt;b&gt;sec&lt;/b&gt;', $html);
+        // The internal section id is never shown.
+        $this->assertStringNotContainsString('sec&lt;', $html);
+        $this->assertStringContainsString('&lt;I</span>', $html);
+        $this->assertStringContainsString('&lt;&amp;</span>', $html);
         $this->assertStringContainsString('Cells &amp; &lt;b&gt;tissues&lt;/b&gt;', $html);
         // Whatever the template writes itself removed, no tag is left.
         $this->assertStringNotContainsString('<', self::dataOnly($html));
@@ -128,7 +155,11 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
         $html = $this->render([]);
 
         preg_match_all('/<a\s[^>]*href="([^"]*)"/', $html, $m);
-        $this->assertSame(['https://ojs.example/index.php/j/authorDashboard/submission/42'], $m[1]);
+        $this->assertSame([
+            'https://ojs.example/index.php/j/authorDashboard/submission/42',
+            'https://ojs.example/index.php/j/xmlEditor/comments/42?show=open',
+            'https://ojs.example/index.php/j/xmlEditor/comments/42?show=resolved',
+        ], $m[1]);
         $this->assertStringNotContainsString('href="https://evil', $html);
         $this->assertStringNotContainsString('href="javascript', $html);
         preg_match_all('/<form[^>]*action="([^"]*)"/', $html, $f);
@@ -145,14 +176,20 @@ class PubreadyCommentsTemplateRenderTest extends TestCase
 
     public function testEveryFormCarriesTheCsrfTokenAndTheEscapedCommentId(): void
     {
-        $html = $this->render(['comments' => [self::comment(), self::comment([
-            'id' => 'c-2', 'status' => 'resolved', 'isOpen' => false,
-            'resolved' => ['byName' => '<b>Jana</b>', 'at' => '2026-12-21 11:00 UTC', 'viaOjs' => true, 'note' => '<u>done</u>'],
-        ])]]);
+        $comments = [self::comment(), self::comment([
+            'id' => 'c-2', 'status' => 'resolved', 'isOpen' => false, 'number' => 2,
+            'resolved' => ['byName' => '<b>Jana</b>', 'at' => '2026-12-21 11:00 UTC', 'atTs' => null, 'viaOjs' => true, 'note' => '<u>done</u>'],
+        ])];
+        $open = $this->render(['comments' => $comments]);
+        $this->assertSame(2, substr_count($open, '<form '));
+        $this->assertSame(2, substr_count($open, 'name="csrfToken"'));
+        $this->assertSame(['reply', 'resolve'], preg_match_all('/name="commentAction" value="([a-z]+)"/', $open, $m) ? $m[1] : []);
+        $this->assertStringNotContainsString('id="comment-c-2"', $open, 'a resolved comment is on the Resolved tab');
 
-        $this->assertSame(4, substr_count($html, '<form '));
-        $this->assertSame(4, substr_count($html, 'name="csrfToken"'));
-        $this->assertSame(['reply', 'resolve', 'reply', 'reopen'], preg_match_all('/name="commentAction" value="([a-z]+)"/', $html, $m) ? $m[1] : []);
+        $html = $this->render(['comments' => $comments, 'show' => 'resolved']);
+        $this->assertSame(1, substr_count($html, '<form '));
+        $this->assertSame(1, substr_count($html, 'name="csrfToken"'));
+        $this->assertSame(['reopen'], preg_match_all('/name="commentAction" value="([a-z]+)"/', $html, $m) ? $m[1] : []);
         $this->assertStringContainsString('id="comment-c-2"', $html);
         $this->assertStringContainsString('name=&lt;b&gt;Jana&lt;/b&gt;', $html, 'translate params are escaped before use');
         $this->assertStringContainsString('&lt;u&gt;done&lt;/u&gt;', $html);

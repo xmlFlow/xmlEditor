@@ -45,14 +45,19 @@ class PubreadyCommentsViewTest extends TestCase
             'sectionId' => 'sec-2',
             'content' => 'Please give the unit for table 2.',
             'authorName' => 'Dr. Petra Weber',
+            'authorInitials' => 'PW',
             'createdAt' => '2026-12-21 09:30 UTC',
+            'createdAtTs' => gmmktime(9, 30, 0, 12, 21, 2026),
             'resolved' => null,
             'replies' => [[
                 'authorName' => 'Jana Novak',
+                'authorInitials' => 'JN',
                 'content' => 'Added µm to the column head.',
                 'createdAt' => '2026-12-21 10:02 UTC',
+                'createdAtTs' => gmmktime(10, 2, 11, 12, 21, 2026),
                 'viaOjs' => true,
             ]],
+            'number' => 1,
         ], $view['comments'][0]);
     }
 
@@ -65,7 +70,7 @@ class PubreadyCommentsViewTest extends TestCase
 
         $this->assertFalse($view['comments'][0]['isOpen']);
         $this->assertSame(
-            ['byName' => 'Jana Novak', 'at' => '2026-12-21 11:00 UTC', 'viaOjs' => true, 'note' => 'Fixed'],
+            ['byName' => 'Jana Novak', 'at' => '2026-12-21 11:00 UTC', 'atTs' => gmmktime(11, 0, 0, 12, 21, 2026), 'viaOjs' => true, 'note' => 'Fixed'],
             $view['comments'][0]['resolved']
         );
     }

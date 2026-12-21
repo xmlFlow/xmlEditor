@@ -209,6 +209,13 @@ class TemplateManager
         $this->styleSheets[$name] = [$url, $args];
     }
 
+    public $scripts = [];
+
+    public function addJavaScript($name, $url, $args = [])
+    {
+        $this->scripts[$name] = [$url, $args];
+    }
+
     public function display($template)
     {
         $this->displayed[] = $template;
@@ -821,10 +828,13 @@ class FakeOjsRequest
         OjsStub::$events[] = 'redirect:' . $url;
     }
 
-    public function url($context = null, $page = null, $op = null, $path = null)
+    public function url($context = null, $page = null, $op = null, $path = null, $params = null, $anchor = null)
     {
         $contextPath = $this->context ? $this->context->getPath() : 'index';
-        return 'https://ojs.example/index.php/' . $contextPath . '/' . $page . '/' . $op . '/' . implode('/', (array) $path);
+        return 'https://ojs.example/index.php/' . $contextPath . '/' . $page . '/' . $op . '/' . implode('/', (array) $path)
+            . ($params ? '?' . http_build_query($params) : '')
+            // As PKPPageRouter::url() cleans it.
+            . (empty($anchor) ? '' : '#' . preg_replace('/[^a-zA-Z0-9\-\_\/\.\~]/', '', $anchor));
     }
 
     public function getBaseUrl()
