@@ -172,4 +172,26 @@ class PubreadyCommentsWiringTest extends TestCase
             self::read('locale/en_US/locale.po')
         );
     }
+
+    public function testTheActionHandsTheEditorsMailToPerform(): void
+    {
+        $handler = self::read('controllers/PubreadyCommentsHandler.inc.php');
+        $action = self::method($handler, 'commentAction');
+        $this->assertStringContainsString("import('plugins.generic.xmlEditor.classes.CommentMailer');", $action);
+        $this->assertMatchesRegularExpression(
+            '/new CommentMailer\(\$request\)\)->notifyEditorsAuthorAction\(\$submission, \(string\) \$actor\[\'name\'\], \$action\)/',
+            $action
+        );
+        $this->assertMatchesRegularExpression('/\$access\[\'actor\'\],\s*\$notifyEditors\s*\);/', $action);
+    }
+
+    public function testTheMailLinkIsTheRegisteredCommentsPage(): void
+    {
+        $plugin = self::read('XmlEditorPlugin.inc.php');
+        $this->assertStringContainsString("case 'xmlEditor/comments':", $plugin);
+        $handler = self::read('controllers/PubreadyCommentsHandler.inc.php');
+        $this->assertStringContainsString("\$request->url(null, 'xmlEditor', 'comments', [(int) \$submissionId])", $handler);
+        $mailer = self::method(self::read('classes/CommentMailer.inc.php'), 'commentsUrl', 800);
+        $this->assertMatchesRegularExpression("/ROUTE_PAGE,.*?'xmlEditor',\\s*'comments',\\s*\\[\\(int\\) \\\$submission->getId\\(\\)\\]/s", $mailer);
+    }
 }
