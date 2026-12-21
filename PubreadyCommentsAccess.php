@@ -30,15 +30,18 @@ final class PubreadyCommentsAccess
      */
     public static function roleFor(bool $isSiteAdmin, array $contextRoleIds, array $assignedRoleIds): ?string
     {
-        // On their own submission a user acts as its author, even when they
-        // also edit the journal.
-        if (in_array(self::ROLE_AUTHOR, $assignedRoleIds, true)) {
-            return 'author';
-        }
+        $contextRoleIds = array_map('intval', $contextRoleIds);
+        $assignedRoleIds = array_map('intval', $assignedRoleIds);
+        // Same rule on every plugin line (3.3, 3.4, 3.5, main): editorial
+        // rights win, so a journal manager who co-wrote the submission acts as
+        // editor. Section editors and assistants need an assignment.
         if ($isSiteAdmin
-            || array_intersect([self::ROLE_MANAGER, self::ROLE_SUB_EDITOR], $contextRoleIds) !== []
+            || in_array(self::ROLE_MANAGER, $contextRoleIds, true)
             || array_intersect([self::ROLE_MANAGER, self::ROLE_SUB_EDITOR, self::ROLE_ASSISTANT], $assignedRoleIds) !== []) {
             return 'editor';
+        }
+        if (in_array(self::ROLE_AUTHOR, $assignedRoleIds, true)) {
+            return 'author';
         }
         return null;
     }
