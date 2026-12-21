@@ -142,3 +142,6 @@ msgstr "The note can have at most 2000 characters and must not be only spaces."
 
 msgid "plugins.generic.xmlEditor.pubreadyComments.error.changed"
 msgstr "This comment was changed in the meantime. The list shows its current state."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.notFound"
+msgstr "This comment could not be found. The list shows the current comments."

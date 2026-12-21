@@ -98,6 +98,17 @@ class PubreadyCommentsHandlerTest extends TestCase
         $this->assertStringContainsString('->handleAuthorizationFailure($request, ', $this->methodBody('refuse'));
     }
 
+    /**
+     * pubReady answers not_found for a comment the user may not see (private,
+     * unshared, other submission): "changed in the meantime" was misleading.
+     */
+    public function testANotFoundCommentGetsItsOwnMessage(): void
+    {
+        $body = $this->methodBody('runAction');
+        $this->assertMatchesRegularExpression("/'not_found' => 'plugins\\.generic\\.xmlEditor\\.pubreadyComments\\.error\\.notFound'/", $body);
+        $this->assertDoesNotMatchRegularExpression("/'not_found'[^\\n]*error\\.changed/", $body);
+    }
+
     public function testCountUsesAShortTimeoutAndNeverFailsThePage(): void
     {
         $body = $this->methodBody('pubreadyCommentsCount');

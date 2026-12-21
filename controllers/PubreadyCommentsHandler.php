@@ -254,7 +254,8 @@ class PubreadyCommentsHandler extends Handler
         return match ($result['error']) {
             'invalid_content' => 'plugins.generic.xmlEditor.pubreadyComments.error.content',
             'invalid_note' => 'plugins.generic.xmlEditor.pubreadyComments.error.note',
-            'comment_not_open', 'comment_not_closed', 'not_found' => 'plugins.generic.xmlEditor.pubreadyComments.error.changed',
+            'comment_not_open', 'comment_not_closed' => 'plugins.generic.xmlEditor.pubreadyComments.error.changed',
+            'not_found' => 'plugins.generic.xmlEditor.pubreadyComments.error.notFound',
             default => 'plugins.generic.xmlEditor.pubreadyComments.unavailable',
         };
     }
