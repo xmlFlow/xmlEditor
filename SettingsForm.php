@@ -12,6 +12,9 @@ class SettingsForm extends Form
     private int $contextId;
     private XmlEditorPlugin $plugin;
 
+    /** pubReady settings checked in validate(), written in execute(). */
+    private array $pubreadyValues = [];
+
     public function __construct(XmlEditorPlugin $plugin, int $contextId)
     {
         parent::__construct($plugin->getTemplateResource('settingsForm.tpl'));
@@ -30,6 +33,10 @@ class SettingsForm extends Form
             'splitReferences' => (bool) $this->plugin->getSetting($this->contextId, 'splitReferences'),
             'processBrackets' => (bool) $this->plugin->getSetting($this->contextId, 'processBrackets'),
             'signingNoticeEnabled' => (bool) $this->plugin->getSetting($this->contextId, 'signingNoticeEnabled'),
+            PubreadySettings::BASE_URL => (string) $this->plugin->getSetting($this->contextId, PubreadySettings::BASE_URL),
+            PubreadySettings::JOURNAL_ID => (string) $this->plugin->getSetting($this->contextId, PubreadySettings::JOURNAL_ID),
+            // The secret is never sent back to the browser; a blank field keeps it.
+            PubreadySettings::SECRET => '',
         ];
     }
 
@@ -40,7 +47,33 @@ class SettingsForm extends Form
             'splitReferences',
             'processBrackets',
             'signingNoticeEnabled',
+            PubreadySettings::BASE_URL,
+            PubreadySettings::JOURNAL_ID,
+            PubreadySettings::SECRET,
         ]);
+    }
+
+    public function validate($callHooks = true)
+    {
+        $check = PubreadySettings::validate(
+            (string) $this->getData(PubreadySettings::BASE_URL),
+            (string) $this->getData(PubreadySettings::JOURNAL_ID),
+            (string) $this->getData(PubreadySettings::SECRET),
+            $this->hasStoredSecret()
+        );
+        foreach ($check['errors'] as $field => $messageKey) {
+            $this->addError($field, __($messageKey));
+            $this->addErrorField($field);
+        }
+        $this->pubreadyValues = $check['values'];
+        // Never echo a typed secret back into the form, valid or not.
+        $this->setData(PubreadySettings::SECRET, '');
+        return parent::validate($callHooks) && $check['errors'] === [];
+    }
+
+    private function hasStoredSecret(): bool
+    {
+        return (string) $this->plugin->getSetting($this->contextId, PubreadySettings::SECRET) !== '';
     }
 
     public function fetch($request, $template = null, $display = false)
@@ -56,6 +89,7 @@ class SettingsForm extends Form
             'syncStatus' => $syncStatus,
             'journalMetadata' => $metadata,
             'baseUrl' => $request->getBaseUrl(),
+            'pubreadyHasSecret' => $this->hasStoredSecret(),
         ]);
 
         return parent::fetch($request, $template, $display);
@@ -83,6 +117,9 @@ class SettingsForm extends Form
             'signingNoticeEnabled',
             (bool) $this->getData('signingNoticeEnabled')
         );
+        foreach ($this->pubreadyValues as $key => $value) {
+            $this->plugin->updateSetting($this->contextId, $key, $value);
+        }
 
         parent::execute(...$functionArgs);
     }
