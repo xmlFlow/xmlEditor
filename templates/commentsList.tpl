@@ -5,9 +5,11 @@
  *
  * Shared pubReady comments with their replies and the Reply / Resolve /
  * Reopen forms. Every value from pubReady is plain text and is escaped here,
- * without exception (pinned by CommentsTemplateTest).
+ * without exception (pinned by CommentsTemplateTest). The page sits inside
+ * backend.tpl's Vue app (#app), so the wrapper is v-pre: |escape leaves
+ * "{{ }}" alone and Vue would otherwise run it as an expression.
  *}
-<div class="xmlEditorComments">
+<div class="xmlEditorComments" v-pre>
 	{if $submissionTitle}
 		<p class="xmlEditorComments__submission">{$submissionTitle|escape}</p>
 	{/if}

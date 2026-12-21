@@ -127,6 +127,25 @@ class CommentsTemplateTest extends TestCase
         $this->assertStringContainsString('name="commentAction" value="reopen"', $html);
     }
 
+    /**
+     * The page sits inside backend.tpl's #app, which OJS mounts as a Vue 3
+     * template: |escape leaves "{{ }}" alone, so a comment holding
+     * "{{ constructor.constructor('...')() }}" would run as JavaScript. v-pre
+     * on the wrapper keeps every pubReady value out of Vue's compiler.
+     */
+    public function testPubreadyTextSitsInsideAVPreWrapper(): void
+    {
+        $html = $this->render([
+            'submissionTitle' => 'title {{ 1+1 }}',
+            'comments' => [self::comment(['content' => 'content {{ 7*7 }}'])],
+            'openCount' => 0,
+        ]);
+        $this->assertMatchesRegularExpression('/^\s*<div class="xmlEditorComments" v-pre>/', $html);
+        $wrapperStart = strpos($html, 'v-pre>');
+        $this->assertGreaterThan($wrapperStart, strpos($html, '{{ 1+1 }}'));
+        $this->assertGreaterThan($wrapperStart, strpos($html, '{{ 7*7 }}'));
+    }
+
     public function testStatesWithoutCommentsShowTheirMessage(): void
     {
         $this->assertStringContainsString('[plugins.generic.xmlEditor.comments.notConfigured]', $this->render(['commentsState' => 'unconfigured']));
