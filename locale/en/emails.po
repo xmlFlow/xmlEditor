@@ -18,12 +18,12 @@ msgid "emails.xmlEditor.commentsShared.description"
 msgstr "Sent to the authors of a submission when the editorial team shares comments on the manuscript with them."
 
 msgid "emails.xmlEditor.commentsShared.subject"
-msgstr "{$commentCount} comment(s) on your submission {$submissionTitle} are waiting for you"
+msgstr "Comments on your submission {$submissionTitle} are waiting for you"
 
 msgid "emails.xmlEditor.commentsShared.body"
 msgstr ""
 "<p>Dear {$recipientName},</p>"
-"<p>{$commentCount} comment(s) on your submission <em>{$submissionTitle}</em> are waiting for you.</p>"
+"<p>the editorial team has shared comments on your submission <em>{$submissionTitle}</em> with you. Comments waiting for you: {$commentCount}</p>"
 "<p>You can read them, reply and mark them as resolved here: <a href=\"{$commentsUrl}\">open the comments</a>.</p>"
 "<p>Kind regards,<br />{$contextName}</p>"
 

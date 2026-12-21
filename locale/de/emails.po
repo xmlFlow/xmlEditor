@@ -18,12 +18,12 @@ msgid "emails.xmlEditor.commentsShared.description"
 msgstr "Geht an die Autorinnen und Autoren einer Einreichung, wenn die Redaktion Kommentare zum Manuskript für sie freigibt."
 
 msgid "emails.xmlEditor.commentsShared.subject"
-msgstr "{$commentCount} Kommentar(e) zu Ihrer Einreichung {$submissionTitle} warten auf Sie"
+msgstr "Kommentare zu Ihrer Einreichung {$submissionTitle} warten auf Sie"
 
 msgid "emails.xmlEditor.commentsShared.body"
 msgstr ""
 "<p>Guten Tag {$recipientName},</p>"
-"<p>zu Ihrer Einreichung <em>{$submissionTitle}</em> warten {$commentCount} Kommentar(e) auf Sie.</p>"
+"<p>die Redaktion hat Kommentare zu Ihrer Einreichung <em>{$submissionTitle}</em> für Sie freigegeben. Offene Kommentare für Sie: {$commentCount}</p>"
 "<p>Hier können Sie sie lesen, beantworten und als erledigt markieren: <a href=\"{$commentsUrl}\">Kommentare öffnen</a>.</p>"
 "<p>Mit freundlichen Grüßen<br />{$contextName}</p>"
 
