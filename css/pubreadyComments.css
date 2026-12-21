@@ -3,15 +3,107 @@
  *
  * The pubReady comments page. Loaded with addStyleSheet: a <style> inside
  * the page would be dropped by the Vue compiler of backend.tpl.
+ *
+ * Colours follow the OJS backend (#006798 links, #222 text); every text and
+ * badge pair keeps at least 4.5:1, and no state is shown by colour alone.
  */
-.xmlEditorComments__comment { border: 1px solid #ddd; border-radius: 4px; padding: 1rem; margin: 0 0 1rem; background: #fff; }
-.xmlEditorComments__comment--closed { background: #f7f7f7; }
-.xmlEditorComments__status { display: inline-block; font-weight: 700; padding: 0 0.5rem; border: 1px solid currentColor; border-radius: 3px; }
-.xmlEditorComments__quote { margin: 0.75rem 0; padding: 0.5rem 1rem; border-left: 4px solid #006798; background: #f3f8fb; }
-.xmlEditorComments__meta { color: #555; font-size: 0.875rem; }
-.xmlEditorComments__replies { list-style: none; margin: 0.75rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid #ddd; }
-.xmlEditorComments__replies li { margin: 0 0 0.75rem; }
-.xmlEditorComments__form { margin-top: 0.75rem; }
-.xmlEditorComments__form textarea { width: 100%; box-sizing: border-box; }
+.xmlEditorComments { color: #222; max-width: 77.5rem; }
+.xmlEditorComments a { color: #006798; }
+.xmlEditorComments a:hover { color: #004c70; }
+.xmlEditorComments a:focus-visible,
+.xmlEditorComments summary:focus-visible,
+.xmlEditorComments button:focus-visible,
+.xmlEditorComments textarea:focus-visible { outline: 3px solid #f7bc4a; outline-offset: 2px; }
+
+/* Header */
+.xmlEditorComments__back { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; font-size: 0.875rem; }
+.xmlEditorComments__titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0 0 0.25rem; }
+.xmlEditorComments__titleRow .app__pageHeading { margin: 0; }
+.xmlEditorComments__source { font-size: 0.8125rem; background: #fff; border: 1px solid #ccd3d6; border-radius: 0.75rem; padding: 0.125rem 0.625rem; color: #3d4a50; }
+.xmlEditorComments__subtitle { margin: 0 0 1.25rem; font-size: 0.9375rem; color: #3d4a50; }
+
+/* Notices */
+.xmlEditorComments__success { display: flex; gap: 0.625rem; align-items: center; background: #e6f4ea; border: 1px solid #8bc59a; color: #1d5c2e; border-radius: 4px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.xmlEditorComments__tick { font-weight: 700; }
 .xmlEditorComments__error { padding: 0.75rem 1rem; border-left: 4px solid #d00a0a; background: #fdf3f3; margin: 0 0 1rem; }
 .xmlEditorComments__notice { padding: 0.75rem 1rem; border-left: 4px solid #006798; background: #f3f8fb; margin: 0 0 1rem; }
+.xmlEditorComments__empty { background: #fff; border: 1px solid #ccd3d6; border-radius: 4px; padding: 2.5rem 1rem; text-align: center; color: #3d4a50; }
+
+/* Layout: list beside the sidebar; the sidebar drops below on narrow screens */
+.xmlEditorComments__layout { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.xmlEditorComments__main { flex: 999 1 35rem; min-width: 0; }
+.xmlEditorComments__sidebar { flex: 1 1 17.5rem; display: flex; flex-direction: column; gap: 1rem; }
+
+/* Open / Resolved tabs (links) */
+.xmlEditorComments__tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 2px solid #ccd3d6; margin: 0 0 1rem; }
+.xmlEditorComments .xmlEditorComments__tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.125rem; margin-bottom: -2px; border-bottom: 3px solid transparent; color: #3d4a50; text-decoration: none; font-size: 0.9375rem; }
+.xmlEditorComments .xmlEditorComments__tab:hover { color: #004c70; border-bottom-color: #9fb3bc; }
+.xmlEditorComments .xmlEditorComments__tab--current { color: #006798; font-weight: 700; border-bottom-color: #006798; }
+.xmlEditorComments__tabCount { display: inline-block; min-width: 1.375rem; margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 0.6875rem; font-size: 0.8125rem; text-align: center; background: #dfe4e6; color: #222; }
+.xmlEditorComments__tab--current .xmlEditorComments__tabCount { background: #006798; color: #fff; }
+
+/* A comment card */
+.xmlEditorComments__comment { background: #fff; border: 1px solid #ccd3d6; border-radius: 4px; margin: 0 0 1rem; overflow: hidden; }
+.xmlEditorComments__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; margin: 0; padding: 0.875rem 1.25rem; border-bottom: 1px solid #e3e7e9; font-size: 0.8125rem; font-weight: 400; }
+.xmlEditorComments__number { margin-left: auto; color: #3d4a50; }
+.xmlEditorComments__status { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; padding: 0.1875rem 0.625rem; border-radius: 0.75rem; border: 1px solid currentColor; }
+.xmlEditorComments__status--open { background: #fff1d6; color: #7a4b00; border-color: #f0c060; }
+.xmlEditorComments__status--resolved { background: #e6f4ea; color: #1d5c2e; border-color: #8bc59a; }
+.xmlEditorComments__status--wont_fix { background: #eef1f2; color: #3d4a50; border-color: #9fb3bc; }
+.xmlEditorComments__body { padding: 1rem 1.25rem; }
+.xmlEditorComments__quote { margin: 0 0 0.875rem; padding: 0.625rem 0.875rem; background: #fdf6e3; border-left: 4px solid #e0c36a; border-radius: 4px; font-size: 0.875rem; line-height: 1.5; color: #3a3320; }
+.xmlEditorComments__quoteLabel { display: block; font-size: 0.75rem; font-weight: 600; color: #6b5a1e; margin-bottom: 0.25rem; }
+.xmlEditorComments__entry { display: flex; gap: 0.75rem; }
+.xmlEditorComments__entryText { min-width: 0; }
+.xmlEditorComments__avatar { flex: none; display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: #006798; color: #fff; font-size: 0.8125rem; font-weight: 700; }
+.xmlEditorComments__avatar--reply { width: 1.875rem; height: 1.875rem; background: #5c6b72; font-size: 0.75rem; }
+.xmlEditorComments__byline { margin: 0; font-size: 0.875rem; }
+.xmlEditorComments__meta { color: #3d4a50; }
+.xmlEditorComments__text { margin: 0.25rem 0 0; font-size: 0.9375rem; line-height: 1.55; overflow-wrap: anywhere; }
+.xmlEditorComments__via { display: inline-block; font-size: 0.75rem; border: 1px solid #9fb3bc; border-radius: 0.625rem; padding: 0 0.4375rem; color: #2d4b58; }
+.xmlEditorComments__replies { list-style: none; margin: 0; padding: 0; }
+.xmlEditorComments__entry--reply { margin: 0.875rem 0 0 3rem; padding-top: 0.875rem; border-top: 1px solid #eef1f2; }
+.xmlEditorComments__resolved { margin: 0.875rem 0 0 3rem; font-size: 0.875rem; color: #1d5c2e; }
+.xmlEditorComments__resolvedNote { margin: 0.25rem 0 0 3rem; font-size: 0.875rem; color: #3d4a50; overflow-wrap: anywhere; }
+
+/* Actions: each form opens in its own <details>, so only one textarea shows */
+.xmlEditorComments__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1.25rem; background: #f6f8f9; border-top: 1px solid #e3e7e9; }
+.xmlEditorComments__action[open] { flex: 1 1 100%; }
+.xmlEditorComments__button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.125rem; border-radius: 4px; border: 1px solid #006798; background: #fff; color: #006798; font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+summary.xmlEditorComments__button { list-style: none; }
+summary.xmlEditorComments__button::-webkit-details-marker { display: none; }
+.xmlEditorComments__button--primary { background: #006798; color: #fff; }
+.xmlEditorComments__button--primary:hover { background: #004c70; border-color: #004c70; }
+.xmlEditorComments__button--resolve { color: #1d5c2e; border-color: #1d7a3a; }
+.xmlEditorComments__button--resolve:hover,
+.xmlEditorComments__button--secondary:hover { background: #eef1f2; }
+.xmlEditorComments__button--done { background: #1d7a3a; border-color: #1d7a3a; color: #fff; }
+.xmlEditorComments__button--done:hover { background: #1d5c2e; border-color: #1d5c2e; }
+/* The open summary reads as "pressed": it now closes the form */
+.xmlEditorComments__action[open] > summary { background: #fff; color: #222; border-color: #5c6b72; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.12); }
+.xmlEditorComments__form { margin-top: 0.75rem; }
+.xmlEditorComments__form label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.375rem; }
+.xmlEditorComments__form textarea { display: block; width: 100%; box-sizing: border-box; border: 1px solid #5c6b72; border-radius: 4px; padding: 0.625rem; font: inherit; font-size: 0.9375rem; margin-bottom: 0.5rem; }
+.xmlEditorComments__form textarea::placeholder { color: #5c6b72; opacity: 1; }
+.xmlEditorComments__actions > .xmlEditorComments__form { margin-top: 0; }
+
+/* Sidebar */
+.xmlEditorComments__panel { background: #fff; border: 1px solid #ccd3d6; border-radius: 4px; padding: 1.125rem 1.25rem; font-size: 0.875rem; line-height: 1.55; color: #3d4a50; }
+.xmlEditorComments__panelTitle { margin: 0 0 0.5rem; font-size: 1rem; color: #222; }
+.xmlEditorComments__panelText { margin: 0 0 0.5rem; }
+.xmlEditorComments__panelText:last-child { margin-bottom: 0; }
+.xmlEditorComments__progress { height: 0.5rem; background: #e3e7e9; border-radius: 4px; overflow: hidden; }
+.xmlEditorComments__progressBar { height: 100%; background: #1d7a3a; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.xmlEditorComments__progressBar { transition: width 0.3s ease; }
+}
+
+@media (max-width: 40rem) {
+	.xmlEditorComments__entry--reply,
+	.xmlEditorComments__resolved,
+	.xmlEditorComments__resolvedNote { margin-left: 1rem; }
+	.xmlEditorComments__head,
+	.xmlEditorComments__body,
+	.xmlEditorComments__actions { padding-left: 1rem; padding-right: 1rem; }
+}

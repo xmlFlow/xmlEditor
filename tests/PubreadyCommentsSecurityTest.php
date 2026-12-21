@@ -407,7 +407,7 @@ class PubreadyCommentsSecurityTest extends TestCase
         // text itself, from a fixed list in the controller).
         preg_match_all('/\{translate [^}]*\}/', $template, $translates);
         preg_match_all('/\b(?!key=)[a-zA-Z]+=\$[A-Za-z0-9_.]+(\|[a-z0-9]+)*/', implode("\n", $translates[0]), $params);
-        $this->assertCount(5, $params[0]);
+        $this->assertCount(9, $params[0]);
         foreach ($params[0] as $param) {
             $this->assertStringEndsWith('|escape', $param, 'translate parameter without |escape: ' . $param);
         }
@@ -421,7 +421,7 @@ class PubreadyCommentsSecurityTest extends TestCase
         $template = (string) file_get_contents(self::ROOT . '/templates/pubreadyComments.tpl');
 
         preg_match_all('/(?:href|action|src)="([^"]*)"/', $template, $m);
-        $this->assertSame(['{$pubreadyBackUrl|escape}', '{$pubreadyActionUrl|escape}', '{$pubreadyActionUrl|escape}', '{$pubreadyActionUrl|escape}'], $m[1]);
+        $this->assertSame(['{$pubreadyBackUrl|escape}', '{$pubreadyOpenTabUrl|escape}', '{$pubreadyResolvedTabUrl|escape}', '{$pubreadyActionUrl|escape}', '{$pubreadyActionUrl|escape}', '{$pubreadyActionUrl|escape}'], $m[1]);
         // Comment text is never turned into links.
         $this->assertDoesNotMatchRegularExpression('/\$(comment|reply)\.[A-Za-z.]*\|[^}]*(url|link|markdown)/i', $template);
     }
@@ -431,9 +431,11 @@ class PubreadyCommentsSecurityTest extends TestCase
         $template = (string) file_get_contents(self::ROOT . '/templates/pubreadyComments.tpl');
 
         $this->assertMatchesRegularExpression('/<div class="xmlEditorComments" v-pre>/', $template);
-        // Everything after the heading sits inside that v-pre block.
-        $afterHeading = substr($template, strpos($template, '</h1>'));
-        $this->assertStringStartsWith('</h1>' . "\n\n\t" . '<div class="xmlEditorComments" v-pre>', $afterHeading);
+        // The whole page, heading and submission title included, sits inside that v-pre block.
+        $this->assertStringContainsString('{block name="page"}' . "\n" . '<div class="xmlEditorComments" v-pre>', $template);
+        $this->assertStringEndsWith('</div>' . "\n" . '{/block}' . "\n", $template);
+        $this->assertSame(1, substr_count($template, ' v-pre>'));
+        $this->assertLessThan(strpos($template, '<h1'), strpos($template, 'v-pre'));
     }
 
     public function testEveryPostFormOnThePageCarriesTheCsrfToken(): void
@@ -442,7 +444,8 @@ class PubreadyCommentsSecurityTest extends TestCase
 
         $forms = substr_count($template, '<form ');
         $this->assertSame(3, $forms);
-        $this->assertSame($forms, substr_count($template, "method=\"post\" action=\"{\$pubreadyActionUrl|escape}\">\n\t\t\t\t\t\t\t{csrf}") + substr_count($template, "method=\"post\" action=\"{\$pubreadyActionUrl|escape}\">\n\t\t\t\t\t\t{csrf}"));
+        // Each form's first line is {csrf} (the forms sit at different depths).
+        $this->assertSame($forms, preg_match_all('/<form [^>]*method="post" action="\{\$pubreadyActionUrl\|escape\}">\n\t+\{csrf\}\n/', $template));
     }
 
     /** @return array<string, array{0: string}> */
