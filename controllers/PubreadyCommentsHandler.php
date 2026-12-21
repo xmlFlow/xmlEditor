@@ -71,7 +71,12 @@ class PubreadyCommentsHandler extends Handler
     /** GET shows the comments; POST runs reply / resolve / reopen. */
     public function pubreadyComments(array $args, PKPRequest $request): void
     {
-        [$submission, $actor] = $this->authorise($args, $request);
+        try {
+            [$submission, $actor] = $this->authorise($args, $request);
+        } catch (AccessDeniedHttpException) {
+            $this->refuse($request);
+            return;
+        }
         $this->setupTemplate($request);
         $submissionId = (int) $submission->getId();
         $config = $this->config($request);
@@ -80,7 +85,8 @@ class PubreadyCommentsHandler extends Handler
 
         if ($request->isPost()) {
             if (!$request->checkCSRF()) {
-                throw new AccessDeniedHttpException();
+                $this->refuse($request);
+                return;
             }
             if ($config === null) {
                 $view['error'] = 'plugins.generic.xmlEditor.pubreadyComments.unavailable';
@@ -147,6 +153,15 @@ class PubreadyCommentsHandler extends Handler
             'maxNote' => PubreadyCommentsInput::MAX_NOTE,
         ]);
         $templateMgr->display($this->plugin->getTemplateResource('pubreadyComments.tpl'));
+    }
+
+    /**
+     * OJS's own "not allowed" page (login first when logged out). An
+     * AccessDeniedHttpException is not caught by OJS 3.5 and ends as an empty 500.
+     */
+    private function refuse(PKPRequest $request): void
+    {
+        $request->getRouter()->handleAuthorizationFailure($request, 'user.authorization.accessDenied');
     }
 
     /**

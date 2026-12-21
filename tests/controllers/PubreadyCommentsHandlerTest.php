@@ -84,6 +84,20 @@ class PubreadyCommentsHandlerTest extends TestCase
         $this->assertStringContainsString('isPost()', $body);
     }
 
+    /**
+     * OJS 3.5's PKPApplication catches only the 404 and 410 exceptions: an
+     * AccessDeniedHttpException thrown out of the page op ended as an empty
+     * HTTP 500. The page refuses through the router's own "not allowed" page.
+     */
+    public function testThePageRefusesThroughTheRouterNotAnUncaughtException(): void
+    {
+        $body = $this->methodBody('pubreadyComments');
+        $this->assertStringNotContainsString('throw new AccessDeniedHttpException', $body);
+        $this->assertMatchesRegularExpression('/catch \(AccessDeniedHttpException\)/', $body);
+        $this->assertStringContainsString('$this->refuse($request)', $body);
+        $this->assertStringContainsString('->handleAuthorizationFailure($request, ', $this->methodBody('refuse'));
+    }
+
     public function testCountUsesAShortTimeoutAndNeverFailsThePage(): void
     {
         $body = $this->methodBody('pubreadyCommentsCount');
