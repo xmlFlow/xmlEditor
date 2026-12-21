@@ -19,3 +19,126 @@ msgstr "On the last step of the submission form, tell authors that the publishin
 
 msgid "plugins.generic.xmlEditor.signingNotice.review"
 msgstr "After you submit, the publisher will send you the publishing agreement for electronic signature by e-mail."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyComments"
+msgstr "pubReady comments for authors"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyComments.description"
+msgstr "Shows the comments that pubReady editors shared with the authors on the submission's workflow page, where authors and editors can reply, resolve and reopen them. Leave all three fields empty to turn this off."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl"
+msgstr "pubReady address"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl.description"
+msgstr "The https address of your pubReady installation, without a path."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl.placeholder"
+msgstr "https://www.pubready.app"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyBaseUrl.invalid"
+msgstr "Enter an https address without a path, for example https://www.pubready.app."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyJournalId"
+msgstr "pubReady journal ID"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyJournalId.description"
+msgstr "Shown in pubReady in the journal's OJS settings."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyJournalId.invalid"
+msgstr "Enter the journal ID exactly as pubReady shows it (letters, digits, - and _ only)."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret"
+msgstr "pubReady comments key"
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.description"
+msgstr "Paste the key that pubReady showed when it was created. It is not shown here again."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.stored"
+msgstr "A key is saved. Leave this field empty to keep it, or paste a new key to replace it."
+
+msgid "plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.invalid"
+msgstr "This is not a valid pubReady key. Copy the whole key (43 characters) from pubReady."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.title"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.entry"
+msgstr "pubReady comments"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.entryCount"
+msgstr "pubReady comments ({$count} open)"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.submission"
+msgstr "Submission"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.openCount"
+msgstr "Open comments: {$count}"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.none"
+msgstr "There are no comments for you on this submission."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.notConfigured"
+msgstr "pubReady comments are not set up for this journal."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.unavailable"
+msgstr "Comments are not available right now. Please try again later."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.yourText"
+msgstr "Your text (not sent)"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.status.open"
+msgstr "Open"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.status.resolved"
+msgstr "Resolved"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.status.wontFix"
+msgstr "Will not be changed"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.section"
+msgstr "Section"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.closedBy"
+msgstr "Closed by"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.viaOjs"
+msgstr "via OJS"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.replies"
+msgstr "Replies"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.reply"
+msgstr "Your reply"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.sendReply"
+msgstr "Send reply"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.note"
+msgstr "Note (optional)"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.resolve"
+msgstr "Mark as resolved"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.reopen"
+msgstr "Reopen"
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.done.reply"
+msgstr "Your reply was sent."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.done.resolve"
+msgstr "The comment is marked as resolved."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.done.reopen"
+msgstr "The comment is open again."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.request"
+msgstr "This action could not be done. Please reload the page and try again."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.content"
+msgstr "Please write a reply of at most 5000 characters."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.note"
+msgstr "The note can have at most 2000 characters and must not be only spaces."
+
+msgid "plugins.generic.xmlEditor.pubreadyComments.error.changed"
+msgstr "This comment was changed in the meantime. The list shows its current state."

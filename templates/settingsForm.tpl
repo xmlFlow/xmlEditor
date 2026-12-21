@@ -222,6 +222,24 @@
 		{/fbvFormSection}
 	{/fbvFormArea}
 
+	{fbvFormArea id="xmlEditorPubreadyCommentsArea" title="plugins.generic.xmlEditor.settings.pubreadyComments"}
+		<p>{translate key="plugins.generic.xmlEditor.settings.pubreadyComments.description"}</p>
+		{fbvFormSection title="plugins.generic.xmlEditor.settings.pubreadyBaseUrl"}
+			{fbvElement type="text" id="pubreadyBaseUrl" value=$pubreadyBaseUrl maxlength="255" placeholder="plugins.generic.xmlEditor.settings.pubreadyBaseUrl.placeholder" label="plugins.generic.xmlEditor.settings.pubreadyBaseUrl.description"}
+		{/fbvFormSection}
+		{fbvFormSection title="plugins.generic.xmlEditor.settings.pubreadyJournalId"}
+			{fbvElement type="text" id="pubreadyJournalId" value=$pubreadyJournalId maxlength="64" label="plugins.generic.xmlEditor.settings.pubreadyJournalId.description"}
+		{/fbvFormSection}
+		{fbvFormSection title="plugins.generic.xmlEditor.settings.pubreadyCommentsSecret"}
+			{if $pubreadyHasSecret}
+				{assign var=pubreadySecretHelp value="plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.stored"}
+			{else}
+				{assign var=pubreadySecretHelp value="plugins.generic.xmlEditor.settings.pubreadyCommentsSecret.description"}
+			{/if}
+			{fbvElement type="text" password="true" id="pubreadyCommentsSecret" value="" maxlength="64" autocomplete="new-password" label=$pubreadySecretHelp}
+		{/fbvFormSection}
+	{/fbvFormArea}
+
 	{fbvFormButtons}
 </form>
 
