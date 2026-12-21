@@ -132,6 +132,12 @@ class PubreadyCommentsHandler extends Handler
 
         $this->setupTemplate($request);
         $templateMgr = TemplateManager::getManager($request);
+        // A <style> in the template would be dropped by the Vue compiler of backend.tpl.
+        $templateMgr->addStyleSheet(
+            'xmlEditorPubreadyComments',
+            $request->getBaseUrl() . '/' . $this->plugin->getPluginPath() . '/css/pubreadyComments.css',
+            ['contexts' => 'backend']
+        );
         $templateMgr->assign([
             'pageTitle' => __('plugins.generic.xmlEditor.comments.title'),
             'pubreadyState' => $page['state'],

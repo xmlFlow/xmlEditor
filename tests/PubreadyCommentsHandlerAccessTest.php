@@ -66,4 +66,24 @@ class PubreadyCommentsHandlerAccessTest extends TestCase
         $this->assertStringContainsString("\$text = \$_POST['text'] ?? null;", $body);
         $this->assertStringNotContainsString("getUserVar('text')", $body);
     }
+
+    /**
+     * backend.tpl's #app is compiled by Vue 2, which drops a <style> in the
+     * page; the rules travel as a stylesheet, as on 3.3 and 3.5.
+     */
+    public function testTheStylesAreAStylesheetNotAStyleTagInThePage(): void
+    {
+        $root = dirname(__FILE__) . '/../';
+        $this->assertStringNotContainsString('<style', (string) file_get_contents($root . 'templates/pubreadyComments.tpl'));
+        $css = (string) @file_get_contents($root . 'css/pubreadyComments.css');
+        foreach (['.xmlEditorComments__comment ', '.xmlEditorComments__status ', '.xmlEditorComments__quote ', '.xmlEditorComments__error '] as $rule) {
+            $this->assertStringContainsString($rule, $css);
+        }
+        $render = self::method('render');
+        $add = strpos($render, "\$templateMgr->addStyleSheet(");
+        $this->assertNotFalse($add);
+        $this->assertStringContainsString("'/css/pubreadyComments.css'", $render);
+        $this->assertStringContainsString("['contexts' => 'backend']", $render);
+        $this->assertLessThan(strpos($render, '->display('), $add);
+    }
 }
