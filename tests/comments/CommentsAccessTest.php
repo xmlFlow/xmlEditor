@@ -106,4 +106,43 @@ class CommentsAccessTest extends TestCase
         $this->assertNull(CommentsAccess::actor(17, 'A', 'a', 'reviewer'));
         $this->assertNull(CommentsAccess::actor(17, '', '', 'author'));
     }
+
+    /**
+     * ONE rule on every plugin line (3.3, 3.4, 3.5, main; design Q4): an
+     * editorial stage assignment, a journal manager or a site admin acts as
+     * editor; otherwise an author assignment acts as author; an unassigned
+     * section editor or assistant is refused. The same rows are pinned on
+     * each line, so one OJS user gets the same answer on every version.
+     *
+     * @return array<string, array{bool, int[], array<int|string>, ?string}>
+     *  [isSiteAdmin, contextRoleIds, stageRoleIds, expected]
+     */
+    public static function sameRuleOnEveryLine(): array
+    {
+        $manager = 16; $subEditor = 17; $assistant = 4097; $author = 65536; $reviewer = 4096; $reader = 1048576;
+        return [
+            'assigned author' => [false, [$author], [$author], 'author'],
+            'assigned section editor' => [false, [$subEditor], [$subEditor], 'editor'],
+            'assigned assistant' => [false, [$assistant], [$assistant], 'editor'],
+            'assigned manager' => [false, [$manager], [$manager], 'editor'],
+            'journal manager, unassigned' => [false, [$manager], [], 'editor'],
+            'site admin, no journal role' => [true, [], [], 'editor'],
+            'journal manager who is the author' => [false, [$manager, $author], [$author], 'editor'],
+            'site admin who is the author' => [true, [$author], [$author], 'editor'],
+            'author and section editor on it' => [false, [$author, $subEditor], [$author, $subEditor], 'editor'],
+            'unassigned section editor' => [false, [$subEditor], [], null],
+            'unassigned assistant' => [false, [$assistant], [], null],
+            'author of other submissions' => [false, [$author], [], null],
+            'reviewer' => [false, [$reviewer], [$reviewer], null],
+            'reader' => [false, [$reader], [], null],
+            'nobody' => [false, [], [], null],
+            'role ids as strings' => [false, [], ['65536'], 'author'],
+        ];
+    }
+
+    /** @dataProvider sameRuleOnEveryLine */
+    public function testTheSameRuleAsEveryOtherLine(bool $isSiteAdmin, array $context, array $stage, ?string $expected): void
+    {
+        $this->assertSame($expected, CommentsAccess::roleFor(true, $isSiteAdmin, in_array(16, $context, true), $stage));
+    }
 }
