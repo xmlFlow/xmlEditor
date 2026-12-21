@@ -3,6 +3,7 @@
 use PHPUnit\Framework\TestCase;
 
 require_once dirname(__FILE__) . '/../classes/CommentMailer.inc.php';
+require_once dirname(__FILE__) . '/support/ErrorLogCapture.php';
 
 /** A user as OJS hands it out: only the getters CommentMailer reads. */
 class CommentMailerFakeUser
@@ -103,24 +104,7 @@ class TestableCommentMailer extends CommentMailer
 
 class CommentMailerTest extends TestCase
 {
-    /** @var string */
-    private $errorLog;
-    /** @var string|false */
-    private $previousErrorLog;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->errorLog = tempnam(sys_get_temp_dir(), 'cm-log');
-        $this->previousErrorLog = ini_set('error_log', $this->errorLog);
-    }
-
-    protected function tearDown(): void
-    {
-        ini_set('error_log', (string) $this->previousErrorLog);
-        @unlink($this->errorLog);
-        parent::tearDown();
-    }
+    use ErrorLogCapture;
 
     private function mailer(): TestableCommentMailer
     {
@@ -213,30 +197,32 @@ class CommentMailerTest extends TestCase
 
     public function testAFailedOrThrowingSendIsCountedOutAndNeverThrownOrLoggedWithAddresses(): void
     {
-        $m = $this->mailer();
-        $m->assigned['author'] = [1, 2];
-        $m->throwFor = [1];
+        $log = self::errorLogOf(function () {
+            $m = $this->mailer();
+            $m->assigned['author'] = [1, 2];
+            $m->throwFor = [1];
 
-        $this->assertSame(1, $m->notifyAuthorsShared(new CommentMailerFakeSubmission(), 1));
+            $this->assertSame(1, $m->notifyAuthorsShared(new CommentMailerFakeSubmission(), 1));
 
-        $m2 = $this->mailer();
-        $m2->assigned['author'] = [1, 2];
-        $m2->failFor = [2];
-        $this->assertSame(1, $m2->notifyAuthorsShared(new CommentMailerFakeSubmission(), 1));
+            $m2 = $this->mailer();
+            $m2->assigned['author'] = [1, 2];
+            $m2->failFor = [2];
+            $this->assertSame(1, $m2->notifyAuthorsShared(new CommentMailerFakeSubmission(), 1));
+        });
 
-        $log = (string) file_get_contents($this->errorLog);
         $this->assertStringContainsString('XML Editor comment mail', $log);
         $this->assertStringNotContainsString('@example.org', $log);
     }
 
     public function testALookupFailureSendsNothingAndDoesNotThrow(): void
     {
-        $m = $this->mailer();
-        $m->throwOnLookup = true;
+        $log = self::errorLogOf(function () {
+            $m = $this->mailer();
+            $m->throwOnLookup = true;
 
-        $this->assertSame(0, $m->notifyAuthorsShared(new CommentMailerFakeSubmission(), 2));
-        $this->assertSame(0, $m->notifyEditorsAuthorAction(new CommentMailerFakeSubmission(), 'Ana', 'resolved'));
-        $log = (string) file_get_contents($this->errorLog);
+            $this->assertSame(0, $m->notifyAuthorsShared(new CommentMailerFakeSubmission(), 2));
+            $this->assertSame(0, $m->notifyEditorsAuthorAction(new CommentMailerFakeSubmission(), 'Ana', 'resolved'));
+        });
         $this->assertStringContainsString('XML Editor comment mail', $log);
         // Exception messages can carry addresses or SQL; only the class is logged.
         $this->assertStringNotContainsString('database is down', $log);
