@@ -34,7 +34,7 @@
 		{elseif !$pubreadyComments}
 			<p>{translate key="plugins.generic.xmlEditor.comments.none"}</p>
 		{else}
-			<p>{translate key="plugins.generic.xmlEditor.comments.openCount" count=$pubreadyOpenCount|escape}</p>
+			<p>{translate key="plugins.generic.xmlEditor.comments.openCount" openCount=$pubreadyOpenCount|escape}</p>
 
 			{foreach from=$pubreadyComments item=comment}
 				{assign var=keptHere value=($pubreadyKept.commentId === $comment.id)}

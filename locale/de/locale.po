@@ -63,7 +63,7 @@ msgid "plugins.generic.xmlEditor.comments.none"
 msgstr "Zu dieser Einreichung gibt es keine Kommentare für Sie."
 
 msgid "plugins.generic.xmlEditor.comments.openCount"
-msgstr "Offene Kommentare: {$count}"
+msgstr "Offene Kommentare: {$openCount}"
 
 msgid "plugins.generic.xmlEditor.comments.status.open"
 msgstr "Offen"
