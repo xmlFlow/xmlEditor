@@ -150,7 +150,7 @@ msgid "plugins.generic.xmlEditor.comments.none"
 msgstr "There are no comments for you on this submission."
 
 msgid "plugins.generic.xmlEditor.comments.openCount"
-msgstr "Open comments: {$count}"
+msgstr "Open comments: {$openCount}"
 
 msgid "plugins.generic.xmlEditor.comments.status.open"
 msgstr "Open"
