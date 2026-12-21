@@ -54,4 +54,16 @@ class PubreadyCommentsHandlerAccessTest extends TestCase
         $render = self::method('render');
         $this->assertMatchesRegularExpression("/'pubreadySubmissionTitle' => \\\$page\\['state'\\] === 'forbidden'\\s*\\?\\s*''/", $render);
     }
+
+    /**
+     * Contract §3.3: reply and note texts reach pubReady unchanged. OJS's
+     * getUserVar() trims every string, so an author's leading indent or
+     * trailing newline would be lost; the handler reads them from $_POST.
+     */
+    public function testTheTextIsReadUntrimmedFromPost(): void
+    {
+        $body = self::method('commentAction');
+        $this->assertStringContainsString("\$text = \$_POST['text'] ?? null;", $body);
+        $this->assertStringNotContainsString("getUserVar('text')", $body);
+    }
 }

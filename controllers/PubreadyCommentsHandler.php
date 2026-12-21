@@ -65,7 +65,8 @@ class PubreadyCommentsHandler extends Handler
         }
         $action = (string) $request->getUserVar('action');
         $commentId = (string) $request->getUserVar('commentId');
-        $text = $request->getUserVar('text');
+        // Raw POST, not getUserVar(): that trims, and contract §3.3 keeps texts unchanged.
+        $text = $_POST['text'] ?? null;
         $text = is_string($text) ? $text : '';
 
         $result = $controller->act((int) $submission->getId(), $action, $commentId, $text);
