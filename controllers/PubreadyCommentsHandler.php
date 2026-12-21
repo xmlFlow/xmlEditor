@@ -29,8 +29,11 @@ use APP\plugins\generic\xmlEditor\PubreadyCommentsView;
 use APP\plugins\generic\xmlEditor\XmlEditorPlugin;
 use APP\submission\Submission;
 use APP\template\TemplateManager;
+use Carbon\Carbon;
 use PKP\core\JSONMessage;
 use PKP\core\PKPRequest;
+use PKP\core\PKPString;
+use PKP\facades\Locale;
 use PKP\security\authorization\ContextAccessPolicy;
 use PKP\security\Role;
 use PKP\stageAssignment\StageAssignment;
@@ -102,7 +105,9 @@ class PubreadyCommentsHandler extends Handler
                 if ($input['ok']) {
                     $error = $this->runAction($this->client($config), $submission, $actor, $input);
                     if ($error === null) {
-                        $request->redirectUrl($request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId], ['done' => $input['action']]));
+                        // A resolved comment has left the Open tab: land on the notice, else on the comment.
+                        $anchor = $input['action'] === 'resolve' ? null : 'xpc-comment-' . $input['commentId'];
+                        $request->redirectUrl($request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId], ['done' => $input['action']], $anchor));
                         return;
                     }
                     $view['error'] = $error;
@@ -128,6 +133,10 @@ class PubreadyCommentsHandler extends Handler
         }
 
         $done = $request->getUserVar('done');
+        // Whitelisted: only these words reach the template. After a failed
+        // reopen the comment is still in the Resolved tab, with the message.
+        $show = $request->getUserVar('show') === 'resolved' || ($request->isPost() && $view['keptAction'] === 'reopen') ? 'resolved' : 'open';
+        $shown = PubreadyCommentsView::forPage($list['comments'] ?? [], $this->dateFormatter($request));
         $templateMgr = TemplateManager::getManager($request);
         // A <style> in the template would be dropped by the Vue compiler of backend.tpl.
         $templateMgr->addStyleSheet(
@@ -142,7 +151,15 @@ class PubreadyCommentsHandler extends Handler
             'configured' => $config !== null,
             'unavailable' => $unavailable,
             'openCount' => $list['openCount'] ?? 0,
-            'comments' => $list['comments'] ?? [],
+            'comments' => $shown['comments'],
+            'openTotal' => $shown['openTotal'],
+            'resolvedTotal' => $shown['resolvedTotal'],
+            'total' => $shown['total'],
+            'progressPct' => $shown['progressPct'],
+            'show' => $show,
+            'backUrl' => $request->url(null, 'dashboard', $actor['role'] === 'editor' ? 'editorial' : 'mySubmissions', null, ['workflowSubmissionId' => $submissionId]),
+            'openTabUrl' => $request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId]),
+            'resolvedTabUrl' => $request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId], ['show' => 'resolved']),
             'actionUrl' => $request->url(null, 'xmlEditor', 'pubreadyComments', [(string) $submissionId]),
             'doneKey' => is_string($done) ? (self::DONE_KEYS[$done] ?? null) : null,
             'errorKey' => $view['error'],
@@ -153,6 +170,36 @@ class PubreadyCommentsHandler extends Handler
             'maxNote' => PubreadyCommentsInput::MAX_NOTE,
         ]);
         $templateMgr->display($this->plugin->getTemplateResource('pubreadyComments.tpl'));
+    }
+
+    /**
+     * A "Y-m-d H:i UTC" date in the journal's short date-time format, the
+     * user's language and OJS's time zone, as OJS prints its own dates; the
+     * UTC text when that cannot be done.
+     *
+     * @return \Closure(string): string
+     */
+    private function dateFormatter(PKPRequest $request): \Closure
+    {
+        try {
+            $format = PKPString::convertStrftimeFormat((string) $request->getContext()->getLocalizedDateTimeFormatShort());
+            $locale = (string) Locale::getLocale();
+        } catch (\Throwable) {
+            $format = '';
+            $locale = '';
+        }
+        return function (string $utc) use ($format, $locale): string {
+            if ($format !== '') {
+                try {
+                    $date = Carbon::createFromFormat('Y-m-d H:i \U\T\C', $utc, 'UTC');
+                    if ($date) {
+                        return $date->setTimezone(date_default_timezone_get())->locale($locale)->translatedFormat($format);
+                    }
+                } catch (\Throwable) {
+                }
+            }
+            return $utc;
+        };
     }
 
     /**

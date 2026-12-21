@@ -18,7 +18,7 @@ class CommentCosmeticsTest extends TestCase
     public function testNoSpaceBeforeTheCommaAfterTheClosersName(): void
     {
         $tpl = (string) file_get_contents(__DIR__ . '/../templates/pubreadyComments.tpl');
-        $this->assertDoesNotMatchRegularExpression('/\{\/if\}\s+\{if \$comment\.resolved\.at\}, /', $tpl);
-        $this->assertStringContainsString('{/if}{if $comment.resolved.at}, ', $tpl);
+        $this->assertDoesNotMatchRegularExpression('/\{\/if\}\s+\{if \$comment\.resolved\.atLabel\}, /', $tpl);
+        $this->assertStringContainsString('{/if}{if $comment.resolved.atLabel}, ', $tpl);
     }
 }
